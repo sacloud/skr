@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.4.1](https://github.com/sacloud/skr/compare/v0.4.0...v0.4.1) - 2026-11-30
+
+### 📦 Dependency Updates
+- go: bump github.com/sacloud/sakumock from 0.15.0 to 0.15.1 by @dependabot[bot] in https://github.com/sacloud/skr/pull/301
+
 ## [v0.4.0](https://github.com/sacloud/skr/compare/v0.3.0...v0.4.0) - 2026-11-24
 
 ### 🚀 Changes
