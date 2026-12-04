@@ -21,10 +21,10 @@ default: $(DEFAULT_GOALS)
 # mise がない環境では、従来どおり dev-tools で GOPATH/bin に導入したツールを使います。
 MISE := $(shell command -v mise 2>/dev/null)
 ifneq ($(MISE),)
-MISE_BIN_PATHS := $(shell mise bin-paths 2>/dev/null | paste -sd: -)
-ifneq ($(MISE_BIN_PATHS),)
-export PATH := $(MISE_BIN_PATHS):$(PATH)
-endif
+# PATH はレシピの実行時に評価します。同じ make の実行内で tools が導入したツールも、
+# 後続のターゲットから使えます。
+ORIGINAL_PATH := $(PATH)
+export PATH = $(addsuffix :,$(shell PATH="$(ORIGINAL_PATH)" mise bin-paths 2>/dev/null | paste -sd: -))$(ORIGINAL_PATH)
 endif
 
 .PHONY: tools
