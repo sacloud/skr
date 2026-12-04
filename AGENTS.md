@@ -95,6 +95,7 @@
 - Go のコードを変更した場合は `gofmt` で整形してください。
 - 変更したパッケージを対象にテストを実行し、必要に応じて `go test ./...` も実行してください。
 - Makefile には `make test`、`make lint-go`、`make lint-text` があります。外部ツールへの依存やファイル変更の有無を確認してから実行してください。
+- 開発ツールは `make tools` で導入します。`mise` が使える環境では `mise.toml` に従って mise の管理領域へ導入し、`make` の各ターゲットはそのツールを優先して使います。`mise` がない環境では `GOPATH/bin` に導入します ([ADR 0099](docs/adr/0099-install-dev-tools-with-mise.md))。golangci-lint のバージョンを変更する場合は、`mise.toml` と `includes/go/common.mk` の両方を更新してください。
 
 ## Pull Request のレビュー対応
 

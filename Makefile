@@ -15,7 +15,25 @@ include includes/go/single.mk
 #====================
 
 default: $(DEFAULT_GOALS)
+
+# mise が使える環境では、開発ツールを mise.toml に従って mise の管理領域へ導入し、
+# make の各ターゲットからそのツールを優先して使います。GOPATH/bin のツールは更新しません。
+# mise がない環境では、従来どおり dev-tools で GOPATH/bin に導入したツールを使います。
+MISE := $(shell command -v mise 2>/dev/null)
+ifneq ($(MISE),)
+MISE_BIN_PATHS := $(shell mise bin-paths 2>/dev/null | paste -sd: -)
+ifneq ($(MISE_BIN_PATHS),)
+export PATH := $(MISE_BIN_PATHS):$(PATH)
+endif
+endif
+
+.PHONY: tools
+ifneq ($(MISE),)
+tools:
+	mise install
+else
 tools: dev-tools
+endif
 
 .PHONY: lint-adr
 lint-adr:
