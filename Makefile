@@ -1,39 +1,121 @@
-#====================
-AUTHOR         ?= The sacloud/skr Authors
-COPYRIGHT_YEAR ?= 2022-2026
+# skr の開発用 Makefile です。
+#
+# test、fmt、lint、build などの基本ターゲットは、sacloud プロダクト共通の Makefile
+# (https://github.com/sacloud/makefile、Apache License 2.0、
+# Copyright 2022-2025 The sacloud/makefile Authors) を取り込んで skr 向けに変更したものです。
 
-BIN            ?= skr
-GO_FILES       ?= $(shell find . -name '*.go')
-GO_ENTRY_FILE  ?= ./cmd/skr
-GO_INSTALL_PACKAGE ?= ./cmd/skr
-COPYRIGHT_FILES ?= $$(find . -name "*.go" -print | grep -v "/vendor/" | grep -v "_generated\.go$$")
-GO_LICENSES_PACKAGE ?= ./...
-DOCS_OUTPUT    ?= _site
+AUTHOR         := The sacloud/skr Authors
+COPYRIGHT_YEAR := 2022-2026
 
-include includes/go/common.mk
-include includes/go/single.mk
-#====================
+GO  ?= go
+BIN := skr
+GO_ENTRY_FILE := ./cmd/skr
+GO_FILES      := $(shell find . -name '*.go')
+BUILD_LDFLAGS ?=
+TESTARGS      ?=
+DOCS_OUTPUT   ?= _site
 
-default: $(DEFAULT_GOALS)
+# service/ 配下の独立モジュールです。ルートの go.mod から replace で参照します (ADR 0077)。
+SUBMODULES := service/apprun-dedicated-service-go service/eventbus-service-go
 
-# mise が使える環境では、開発ツールを mise.toml に従って mise の管理領域へ導入し、
-# make の各ターゲットからそのツールを優先して使います。GOPATH/bin のツールは更新しません。
-# mise がない環境では、従来どおり dev-tools で GOPATH/bin に導入したツールを使います。
+TEXTLINT_ACTION_VERSION := v0.1.0
+
+# 開発ツール (golangci-lint、govulncheck など) とそのバージョンは mise.toml で管理します (ADR 0099)。
+# mise が使える環境では、mise で導入したツールを PATH の先頭に追加します。シェルで mise を
+# 有効化していなくても、各ターゲットは mise.toml のツールを使います。PATH はレシピの実行時に
+# 評価するため、同じ make の実行内で tools が導入したツールも後続のターゲットから使えます。
+# mise がない環境では PATH を変更せず、PATH にあるツールをそのまま使います。
 MISE := $(shell command -v mise 2>/dev/null)
 ifneq ($(MISE),)
-# PATH はレシピの実行時に評価します。同じ make の実行内で tools が導入したツールも、
-# 後続のターゲットから使えます。
 ORIGINAL_PATH := $(PATH)
 export PATH = $(addsuffix :,$(shell PATH="$(ORIGINAL_PATH)" mise bin-paths 2>/dev/null | paste -sd: -))$(ORIGINAL_PATH)
 endif
 
+.DEFAULT_GOAL := default
+
+.PHONY: default
+default: fmt set-license go-licenses-check goimports lint vulncheck test build
+
 .PHONY: tools
-ifneq ($(MISE),)
 tools:
+	@command -v mise >/dev/null 2>&1 || { echo "mise が見つかりません。開発ツールは mise.toml で管理しています。https://mise.jdx.dev/ から mise を導入するか、mise.toml に記載したツールを PATH に用意してください。" >&2; exit 1; }
 	mise install
-else
-tools: dev-tools
-endif
+
+.PHONY: build
+build: $(BIN)
+
+$(BIN): $(GO_FILES) go.mod go.sum
+	@echo "running 'go build'..."
+	@GOOS=$${OS:-"`$(GO) env GOOS`"} GOARCH=$${ARCH:-"`$(GO) env GOARCH`"} CGO_ENABLED=0 $(GO) build -ldflags=$(BUILD_LDFLAGS) -o $(BIN) $(GO_ENTRY_FILE)
+
+.PHONY: install
+install:
+	@echo "running 'go install'..."
+	$(GO) install $(GO_ENTRY_FILE)
+
+.PHONY: clean
+clean:
+	@echo "cleaning..."
+	rm -f $(BIN)
+
+.PHONY: test
+test:
+	@echo "running 'go test'..."
+	$(GO) test ./... $(TESTARGS) -v -timeout=120m -parallel=8 -race
+	@for submodule in $(SUBMODULES); do \
+		echo "running 'go test' for $$submodule..."; \
+		(cd $$submodule && $(GO) test ./... $(TESTARGS) -v -timeout=120m -parallel=8 -race) || exit 1; \
+	done
+
+.PHONY: fmt
+fmt:
+	@echo "running gofmt..."
+	@find . -name '*.go' | grep -v vendor | xargs gofmt -s -w
+
+.PHONY: goimports
+goimports: fmt
+	@echo "running gosimports..."
+	@gosimports -l -w .
+
+.PHONY: set-license
+set-license:
+	@addlicense -c "$(AUTHOR)" -y "$(COPYRIGHT_YEAR)" $$(find . -name "*.go" -print | grep -v "/vendor/" | grep -v "_generated\.go$$")
+
+.PHONY: go-licenses-check
+go-licenses-check:
+	@echo "running go-licenses..."
+	@go-licenses check ./...
+
+.PHONY: lint
+lint: lint-go lint-text lint-action
+
+.PHONY: lint-go
+lint-go:
+	@echo "running golanci-lint..."
+	@golangci-lint run --fix ./...
+	@for submodule in $(SUBMODULES); do \
+		echo "running golangci-lint for $$submodule..."; \
+		(cd $$submodule && golangci-lint run --fix ./...) || exit 1; \
+	done
+
+.PHONY: lint-text
+lint-text: lint-adr
+	@echo "running textlint..."
+	@docker run -t --rm -v $$PWD:/work -w /work ghcr.io/sacloud/textlint-action:$(TEXTLINT_ACTION_VERSION) .
+
+.PHONY: lint-action
+lint-action:
+	@echo "running rhysd/actionlint..."
+	@actionlint
+
+.PHONY: vulncheck
+vulncheck:
+	@echo "running govulncheck..."
+	@govulncheck ./...
+	@for submodule in $(SUBMODULES); do \
+		echo "running govulncheck for $$submodule..."; \
+		(cd $$submodule && govulncheck ./...) || exit 1; \
+	done
 
 .PHONY: lint-adr
 lint-adr:
@@ -53,7 +135,6 @@ lint-adr:
 		exit failed; \
 	}' docs/adr/[0-9][0-9][0-9][0-9]-*.md
 
-lint-text: lint-adr
 
 .PHONY: e2e-coverage
 e2e-coverage:

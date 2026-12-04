@@ -47,7 +47,7 @@
 - 生成器では、コマンド、API、factory、Runtime、操作ごとの型を含む生成型名全体の衝突を設定検証で拒否してください。検証のテストに加え、再生成したコードのビルドと設定との一致を確認してください。
 - 生成された IaaS リソースコマンド、リソース固有の検証、手書きハンドラーは同じ `internal/iaas/<resource>api/` package に配置します。たとえば Switch 固有の処理は `internal/iaas/switchapi/` に置きます。複数リソースで共有するクライアントとゾーン名の検証は `internal/iaas/client/` と `internal/iaas/zones/` に配置します。
 - Ogen 系の非 IaaS API コマンドは `internal/<domain>api/` に配置します。SimpleMQ のように生成コマンドとドメイン固有の手書きハンドラーが混在する場合は、両方を同じドメインパッケージに置き、公開する Commands 型、API interface、factory、Runtime を通じて接続します。生成コードは設定から再生成し、直接編集しません。
-- 高レベルコマンドの service 層を切り出す場合は、CLI 非依存の独立モジュールとして `service/<name>-service-go/` 配下に置きます (例: `service/eventbus-service-go/`)。ライブラリは kong や CLI の Runtime、出力処理に依存せず、出力射影などの利用者向けの共通処理もライブラリが提供します。ルートの `go.mod` は `replace` で参照し、`includes/go/common.mk` の `SUBMODULES` 変数に列挙して `make test`・`make lint-go`・`make vulncheck` をモジュールにも実行します。切り出しの判断と構成は [ADR 0077](docs/adr/0077-eventbus-service-library.md) を参照してください。service/ 配下のファイルと README では、skr の ADR を参照しません。判断の背景はリポジトリ側の設計文書で追跡し、モジュール内には持ち込みません。
+- 高レベルコマンドの service 層を切り出す場合は、CLI 非依存の独立モジュールとして `service/<name>-service-go/` 配下に置きます (例: `service/eventbus-service-go/`)。ライブラリは kong や CLI の Runtime、出力処理に依存せず、出力射影などの利用者向けの共通処理もライブラリが提供します。ルートの `go.mod` は `replace` で参照し、`Makefile` の `SUBMODULES` 変数に列挙して `make test`・`make lint-go`・`make vulncheck` をモジュールにも実行します。切り出しの判断と構成は [ADR 0077](docs/adr/0077-eventbus-service-library.md) を参照してください。service/ 配下のファイルと README では、skr の ADR を参照しません。判断の背景はリポジトリ側の設計文書で追跡し、モジュール内には持ち込みません。
 - `cmd/skr` の `package main` は `internal/cli` の CLI 実行関数を呼び出すエントリーポイントです。CLI の登録と Runtime callback／SDK factory の接続は `internal/cli` が担当し、生成パッケージから CLI の非公開処理へ依存させません。生成コマンド群の依存は `New...Commands(runtime, factory)` で一括注入し、setter による段階的な初期化は使いません。
 - ドメイン固有のコマンド実装と単体テストはドメインパッケージに置きます。CLI のコマンド構成、接続処理と CLI 全体の登録・実行を検証するテストは `internal/cli` に置きます。
 - 個別パッケージの単体テストは、検証対象のパッケージと同じディレクトリに配置します。
@@ -95,7 +95,7 @@
 - Go のコードを変更した場合は `gofmt` で整形してください。
 - 変更したパッケージを対象にテストを実行し、必要に応じて `go test ./...` も実行してください。
 - Makefile には `make test`、`make lint-go`、`make lint-text` があります。外部ツールへの依存やファイル変更の有無を確認してから実行してください。
-- 開発ツールは `make tools` で導入します。`mise` が使える環境では `mise.toml` に従って mise の管理領域へ導入し、`make` の各ターゲットはそのツールを優先して使います。`mise` がない環境では `GOPATH/bin` に導入します ([ADR 0099](docs/adr/0099-install-dev-tools-with-mise.md))。golangci-lint のバージョンを変更する場合は、`mise.toml` と `includes/go/common.mk` の両方を更新してください。
+- 開発ツール (golangci-lint、govulncheck など) とそのバージョンは `mise.toml` で管理します ([ADR 0099](docs/adr/0099-manage-dev-tools-with-mise.md))。`make tools` は `mise install` を実行し、`mise` が使える環境では `make` の各ターゲットが `mise.toml` のツールを使います。CI も `mise.toml` からツールを導入します。ツールやバージョンを変更する場合は `mise.toml` を更新してください。
 
 ## Pull Request のレビュー対応
 

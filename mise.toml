@@ -1,14 +1,10 @@
 [tools]
 go = "1.27.4"
 
-# 開発ツールです。mise が使える環境では make tools がここから導入します。
-# mise がない環境と CI では includes/go/common.mk の dev-tools が同じツールを GOPATH/bin に導入します。
-# golangci-lint のバージョンは includes/go/common.mk の GOLANG_CI_LINT_VERSION に合わせます。
+# 開発ツールです。make tools (mise install) と CI がここから導入します (ADR 0099)。
 golangci-lint = "2.14.0"
 actionlint = "latest"
 "go:golang.org/x/vuln/cmd/govulncheck" = "latest"
 "go:github.com/rinchsan/gosimports/cmd/gosimports" = "latest"
-"go:golang.org/x/tools/cmd/stringer" = "latest"
 "go:github.com/sacloud/addlicense" = "latest"
-"go:github.com/client9/misspell/cmd/misspell" = "latest"
 "go:github.com/google/go-licenses" = "1.0.0"
