@@ -223,10 +223,11 @@ func TestSimpleMQSendReceiveWithSakumock(t *testing.T) {
 	require.Equal(t, "cmF3IGNoZWNr", string(lowLevel[0].Content))
 
 	// --wait と --wait-timeout: メッセージがなければ上限まで待ち、空の配列を出力して正常終了します。
+	// 上限が既定の間隔 (1 秒) より短くても、上限まで待ちます。
 	runCommand("simplemq-api", "clear-queue", queueID)
 	start := time.Now()
-	require.Empty(t, receive("--wait", "--wait-timeout", "300ms", "--interval", "100ms"))
-	require.GreaterOrEqual(t, time.Since(start), 150*time.Millisecond)
+	require.Empty(t, receive("--wait", "--wait-timeout", "300ms"))
+	require.GreaterOrEqual(t, time.Since(start), 300*time.Millisecond)
 
 	// 誤った API キーでは送信に失敗し、エラーを返します。
 	badKeyPath := filepath.Join(t.TempDir(), "bad.key")

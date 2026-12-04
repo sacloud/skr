@@ -155,9 +155,35 @@ func TestReceiveWaitTimeout(t *testing.T) {
 	})
 	require.NoError(t, err, "上限を過ぎた場合はエラーにせず、受信済みのメッセージを返します")
 	require.Equal(t, []string{"m1"}, ids(received))
-	// 0 秒に受信、空の応答のたびに 2 秒待ちます。次に待つと上限の 5 秒以上になる時点で終了します。
-	require.Equal(t, []time.Duration{2 * time.Second, 2 * time.Second}, clock.sleeps)
-	require.Equal(t, 4, api.receiveN)
+	// 0 秒に受信、空の応答のたびに 2 秒待ちます。最後は残りの 1 秒だけ待ち、期限の時点でもう一度受信して終了します。
+	require.Equal(t, []time.Duration{2 * time.Second, 2 * time.Second, time.Second}, clock.sleeps)
+	require.Equal(t, 5, api.receiveN)
+}
+
+// TestReceiveWaitTimeoutShorterThanInterval は、上限が間隔より短くても上限まで待つことを確認します。
+func TestReceiveWaitTimeoutShorterThanInterval(t *testing.T) {
+	api := &fakeAPI{receives: [][]message.Message{nil, {encoded("m1", "a")}}}
+	clock := &fakeClock{current: time.Unix(1000, 0)}
+	received, err := Receive(t.Context(), api, ReceiveOptions{
+		Count: 1, Wait: true, WaitTimeout: 500 * time.Millisecond, Interval: time.Second, now: clock.now, sleep: clock.sleep,
+	})
+	require.NoError(t, err)
+	require.Equal(t, []time.Duration{500 * time.Millisecond}, clock.sleeps)
+	require.Equal(t, []string{"m1"}, ids(received), "期限の時点で届いていたメッセージを受信します")
+}
+
+// TestReceiveWaitTimeoutStopsWhileMessagesKeepArriving は、メッセージが届き続けていても
+// 上限を過ぎたら受信を続けないことを確認します。
+func TestReceiveWaitTimeoutStopsWhileMessagesKeepArriving(t *testing.T) {
+	api := &fakeAPI{receives: [][]message.Message{nil, {encoded("m1", "a")}, {encoded("m2", "b")}, {encoded("m3", "c")}}}
+	clock := &fakeClock{current: time.Unix(1000, 0)}
+	received, err := Receive(t.Context(), api, ReceiveOptions{
+		Count: 5, Wait: true, WaitTimeout: time.Second, Interval: time.Second, Delete: true, now: clock.now, sleep: clock.sleep,
+	})
+	require.NoError(t, err)
+	require.Equal(t, []string{"m1"}, ids(received))
+	require.Equal(t, []string{"m1"}, api.deleted, "受信済みのメッセージは期限を過ぎていても削除します")
+	require.Equal(t, 2, api.receiveN)
 }
 
 func TestReceiveDeletesMessages(t *testing.T) {

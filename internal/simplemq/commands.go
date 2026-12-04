@@ -161,7 +161,7 @@ type ReceiveCommand struct {
 	queueFlags
 	Count       int           `flag:"" name:"count" default:"1" help:"受信するメッセージの件数。この件数に達すると終了します。--wait を指定しない場合は、メッセージがなくなった時点でも終了します。"`
 	Wait        bool          `flag:"" name:"wait" help:"メッセージがないときに、--count の件数に達するまで受信を繰り返します。省略時は、メッセージがなければすぐに終了します。"`
-	WaitTimeout time.Duration `flag:"" name:"wait-timeout" placeholder:"DURATION" help:"--wait で待つ時間の上限 (例: 30s、5m)。上限を過ぎると、それまでに受信したメッセージを出力して終了します。省略時は上限なしで待ちます。"`
+	WaitTimeout time.Duration `flag:"" name:"wait-timeout" placeholder:"DURATION" help:"--wait で待つ時間の上限 (例: 30s、5m)。上限を過ぎると、それまでに受信したメッセージを出力して終了します。進行中の受信と削除は上限で打ち切りません。省略時は上限なしで待ちます。"`
 	Interval    time.Duration `flag:"" name:"interval" default:"1s" placeholder:"DURATION" help:"--wait でメッセージがないときに、次の受信まで空ける時間。"`
 	Delete      bool          `flag:"" name:"delete" help:"受信したメッセージをキューから削除します。省略時は削除せず、可視性タイムアウトの経過後に再び配信されます。"`
 

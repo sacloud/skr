@@ -96,7 +96,8 @@ func sleepContext(ctx context.Context, d time.Duration) error {
 
 // Receive はメッセージを受信します。受信したメッセージが Count 件に達するか、
 // メッセージがなくなると終了します。Wait が true の場合は、メッセージがなくても
-// Count 件に達するか WaitTimeout が過ぎるまで受信を繰り返します。
+// Count 件に達するか WaitTimeout が過ぎるまで受信を繰り返します。WaitTimeout が過ぎた場合は、
+// エラーにせず受信済みのメッセージを返します。
 // 途中で失敗した場合は、それまでに受信したメッセージとエラーを返します。
 // 受信済みのメッセージは可視性タイムアウトまで再配信されないため、呼び出し元は
 // エラーの場合も返されたメッセージを出力してください。
@@ -113,6 +114,13 @@ func Receive(ctx context.Context, api MessageAPI, opts ReceiveOptions) ([]Receiv
 		deadline = now().Add(opts.WaitTimeout)
 	}
 
+	// expired は、メッセージを受信できた後に期限を過ぎているかを判定します。
+	// 進行中の受信と削除は期限で打ち切りません。応答を受け取る前に通信を打ち切ると、
+	// 配信済みのメッセージを出力できないまま可視性タイムアウトに入るためです。
+	expired := func() bool {
+		return !deadline.IsZero() && !now().Before(deadline)
+	}
+
 	received := []ReceivedMessage{}
 	for len(received) < opts.Count {
 		if err := ctx.Err(); err != nil {
@@ -126,10 +134,16 @@ func Receive(ctx context.Context, api MessageAPI, opts ReceiveOptions) ([]Receiv
 			if !opts.Wait {
 				break
 			}
-			if !deadline.IsZero() && !now().Add(opts.Interval).Before(deadline) {
-				break
+			// 期限がある場合は残り時間までしか待たず、期限の時点でもう一度だけ受信します。
+			wait := opts.Interval
+			if !deadline.IsZero() {
+				remaining := deadline.Sub(now())
+				if remaining <= 0 {
+					break
+				}
+				wait = min(wait, remaining)
 			}
-			if err := sleep(ctx, opts.Interval); err != nil {
+			if err := sleep(ctx, wait); err != nil {
 				return received, err
 			}
 			continue
@@ -140,14 +154,14 @@ func Receive(ctx context.Context, api MessageAPI, opts ReceiveOptions) ([]Receiv
 		for _, msg := range messages {
 			received = append(received, convertMessage(msg))
 		}
-		if !opts.Delete {
-			continue
-		}
-		for i := first; i < len(received); i++ {
+		for i := first; opts.Delete && i < len(received); i++ {
 			if err := api.Delete(ctx, received[i].ID); err != nil {
 				return received, fmt.Errorf("メッセージ %s の削除に失敗しました: %w", received[i].ID, err)
 			}
 			received[i].Deleted = true
+		}
+		if expired() {
+			break
 		}
 	}
 	return received, nil

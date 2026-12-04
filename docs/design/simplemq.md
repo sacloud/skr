@@ -46,8 +46,10 @@ service 層の関数は `MessageAPI` interface (`Send`、`Receive`、`Delete`) �
 1. 受信済みの件数が `Count` に達していれば終了します。
 2. context がキャンセルされていれば、受信済みのメッセージとエラーを返します。
 3. API で受信します。失敗した場合は、受信済みのメッセージとエラーを返します。
-4. 応答が空の場合、`Wait` が無効なら終了します。有効なら、次の待機で `WaitTimeout` の期限に達するときは終了し、そうでなければ `Interval` だけ待って 1. に戻ります。
-5. 応答のメッセージをすべて結果に加えます。`Delete` が有効なら、加えたメッセージを順に削除します。削除に失敗した場合は、受信済みのメッセージとエラーを返します。
+4. 応答が空の場合、`Wait` が無効なら終了します。有効なら、`WaitTimeout` の期限を過ぎていれば終了します。過ぎていなければ、`Interval` と期限までの残り時間の短いほうだけ待って 1. に戻ります。期限の時点でもう一度受信するためです。
+5. 応答のメッセージをすべて結果に加えます。`Delete` が有効なら、加えたメッセージを順に削除します。削除に失敗した場合は、受信済みのメッセージとエラーを返します。削除のあと `WaitTimeout` の期限を過ぎていれば終了します。
+
+`WaitTimeout` の期限は待機と次の受信の開始に適用し、進行中の受信と削除の通信には適用しません。応答を受け取る前に通信を打ち切ると、配信済みのメッセージを出力できないまま可視性タイムアウトに入るためです。通信そのもののタイムアウトは SDK の設定に従います。期限切れは正常終了、外部からのキャンセルはエラーです。
 
 コマンドは `SIGINT` と `SIGTERM` で context をキャンセルします。エラーの場合も、受信済みのメッセージが 1 件以上あれば出力してからエラーを返します。`send` も同じく、送信済みのメッセージがあれば出力します。
 
@@ -78,5 +80,7 @@ $ SKR_E2E=1 SAKURA_PROFILE_DIR=/tmp/dryrun-profile \
     SAKURA_ENDPOINTS_SIMPLE_MQ_MESSAGE=http://127.0.0.1:18089 \
     go test ./test/e2e/simplemq/ -run 'TestScenarioSimpleMQSendReceive$' -count=1
 ```
+
+ドライランでも helper は `test/e2e/simplemq/e2e-output/simplemq-<実行日時>.md` に実行記録を保存します。網羅表のテスト (`TestReportEvidenceCoverage`) は実行記録をライブの記録として収集し、`implemented` のコマンドが現れると失敗します。ドライランを終えたら、今回生成された記録のファイルだけを削除してください。helper がテストの出力に `report file:` として表示するパスが対象です。sakumock での成功を理由に、網羅表を `live` に変更しないでください。
 
 `SAKURA_PROFILE_DIR` にダミーの `skr-e2e` プロファイルを置くことで、実環境の認証情報を使わずに helper の前提を満たします。既存の `TestScenarioSimpleMQ` は sakumock との差分のためドライランできません ([sakumock の既知の差分と未整備](sakumock-gaps.md))。
