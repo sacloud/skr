@@ -18,6 +18,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/sacloud/skr/test/e2e/internal/helper"
@@ -169,4 +171,40 @@ func writeSecretValueFile(t *testing.T, value string) string {
 	path := filepath.Join(t.TempDir(), "secret-value.txt")
 	require.NoError(t, os.WriteFile(path, []byte(value), 0o600), "write secret value file")
 	return path
+}
+
+// secretManagerExpectedValueEnv は exec で実行するコマンドへ期待値を渡す環境変数名です。
+// 期待値を引数に含めると実行記録に残るため、環境変数で渡します。
+//
+//nolint:gosec // 環境変数名で、認証情報ではありません。
+const secretManagerExpectedValueEnv = "SKR_E2E_SECRETMANAGER_EXPECTED_VALUE"
+
+var secretManagerEnvNameInvalidChars = regexp.MustCompile(`[^A-Za-z0-9_]`)
+
+// secretManagerEnvName は skr secretmanager がシークレット名から決める環境変数名を返します。
+// 英数字とアンダースコア以外の文字をアンダースコアに置き換え、大文字にします。
+func secretManagerEnvName(secretName string) string {
+	return strings.ToUpper(secretManagerEnvNameInvalidChars.ReplaceAllString(secretName, "_"))
+}
+
+// exportSecretManagerSecret は skr CLI でシークレットを export 文として出力します。
+// stdout に秘密情報が含まれるため、実行記録からは非表示にします。
+func exportSecretManagerSecret(t *testing.T, h *helper.Helper, vaultID, secret string) string {
+	t.Helper()
+
+	data := h.CallHidingStdout(t, "シークレットを export 文として出力する (stdout は非表示)",
+		"secretmanager", "export", "--vault-id", vaultID, "--secret", secret)
+	return string(data)
+}
+
+// execSecretManagerSecretMatches は skr CLI でシークレットを環境変数に設定して sh を実行し、
+// 環境変数 envName の値が expected と一致することを確認します。一致しない場合は sh が
+// 0 以外で終了し、テストは失敗します。値は引数にも出力にも含めません。
+func execSecretManagerSecretMatches(t *testing.T, h *helper.Helper, vaultID, secret, envName, expected, description string) {
+	t.Helper()
+
+	t.Setenv(secretManagerExpectedValueEnv, expected)
+	h.Call(t, description,
+		"secretmanager", "exec", "--vault-id", vaultID, "--secret", secret,
+		"--", "sh", "-c", `test -n "$1" && test "$(printenv "$1")" = "$`+secretManagerExpectedValueEnv+`"`, "sh", envName)
 }
