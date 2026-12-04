@@ -1,5 +1,5 @@
 [tools]
-go = "1.27.3"
+go = "1.27.4"
 
 # 開発ツールです。mise が使える環境では make tools がここから導入します。
 # mise がない環境と CI では includes/go/common.mk の dev-tools が同じツールを GOPATH/bin に導入します。
