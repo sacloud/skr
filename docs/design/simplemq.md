@@ -17,7 +17,7 @@ skr simplemq receive --queue-name NAME --api-key-file FILE|- [--count N] [--wait
 
 | ファイル | 役割 |
 | --- | --- |
-| `internal/simplemq/send.go` | 入力の分割 (`SplitContents`) と、Base64 エンコードを伴う送信 (`Send`) |
+| `internal/simplemq/send.go` | 入力を 1 件ずつ返す分割 (`Contents`) と、Base64 エンコードを伴う逐次送信 (`Send`) |
 | `internal/simplemq/receive.go` | 受信の繰り返し、Base64 デコード、削除 (`Receive`) |
 | `internal/simplemq/commands.go` | kong のコマンド定義、入力の検証、出力 |
 | `internal/cli/simplemq_highlevel.go` | Runtime と API クライアント構築処理の接続 |
@@ -35,7 +35,11 @@ service 層の関数は `MessageAPI` interface (`Send`、`Receive`、`Delete`) �
 | `--content-file` と `--each-line` | 1 行を 1 件。行末の改行 (`\n`、`\r\n`) を除き、空行は送信しません |
 | `--content-file` と `--each-json` | JSON 値 1 つを 1 件。値の表記は入力のまま保持します |
 
-入力の検証と分割を終えてから API クライアントを構築するため、入力に誤りがある場合は API キーを読み込みません。`Send` は送信を始める前に、Base64 にエンコードした本文すべてを API 定義から生成された検証 (`message.MessageContent` の `Validate`) にかけ、長さの上限を超える本文があれば 1 件も送信せずエラーにします。上限の値はコードに持たず、SDK の更新に追従します。`--each-line` の行の読み込みには、これとは別にメモリ保護のための実装上の上限があります。エラーメッセージには入力の内容を含めません。
+フラグの組み合わせの検証とファイルを開く処理を終えてから API クライアントを構築するため、指定に誤りがある場合は API キーを読み込みません。
+
+`Contents` は本文を 1 件ずつ返すイテレーターです。`--each-line` と `--each-json` では、入力を最後まで読まず 1 件ごとに返します。`Send` は 1 件を受け取るたびに Base64 へエンコードします。続けて、API 定義から生成された検証 (`message.MessageContent` の `Validate`) で長さを確認し、送信して結果を出力します。上限の値はコードに持たず、SDK の更新に追従します。読み取り、解析、検証、送信、出力のいずれかに失敗した時点でエラーを返し、残りの入力は処理しません。入力を最後まで読んでも本文が 1 件もない場合は、エラーです。エラーメッセージには入力の内容を含めません。`--each-line` の行の読み込みには、メモリ保護のための実装上の上限があります。
+
+`send` は割り込みシグナルを捕捉しません。標準入力の読み取りを待っているあいだは context のキャンセルで中断できないため、シグナルの既定の動作でプロセスを終了させます。
 
 `receive` は `--count` が 1 以上、`--interval` が 0 より大きいこと、`--wait-timeout` が 0 以上で `--wait` と組み合わされていることを検証します。
 
@@ -51,11 +55,11 @@ service 層の関数は `MessageAPI` interface (`Send`、`Receive`、`Delete`) �
 
 `WaitTimeout` の期限は待機と次の受信の開始に適用し、進行中の受信と削除の通信には適用しません。応答を受け取る前に通信を打ち切ると、配信済みのメッセージを出力できないまま可視性タイムアウトに入るためです。通信そのもののタイムアウトは SDK の設定に従います。期限切れは正常終了、外部からのキャンセルはエラーです。
 
-コマンドは `SIGINT` と `SIGTERM` で context をキャンセルします。エラーの場合も、受信済みのメッセージが 1 件以上あれば出力してからエラーを返します。`send` も同じく、送信済みのメッセージがあれば出力します。
+コマンドは `SIGINT` と `SIGTERM` で context をキャンセルします。エラーの場合も、受信済みのメッセージが 1 件以上あれば出力してからエラーを返します。`send` は 1 件を送信するたびに出力するため、エラーの時点で送信済みの分は出力済みです。
 
 ## 出力
 
-`send` は `ID`、`CreatedAt`、`UpdatedAt`、`ExpiresAt` を持つ要素の配列を出力します。`receive` は `ID`、`Content`、`Decoded`、`Deleted`、`CreatedAt`、`UpdatedAt`、`ExpiresAt`、`AcquiredAt`、`VisibilityTimeoutAt` を持つ要素の配列を出力します。時刻は API のエポックミリ秒を日時に変換します。`receive` はメッセージがない場合も `null` ではなく空の配列を出力します。
+`send` は `ID`、`CreatedAt`、`UpdatedAt`、`ExpiresAt` を持つ JSON オブジェクトを、送信した 1 件ごとに出力します。`receive` は `ID`、`Content`、`Decoded`、`Deleted`、`CreatedAt`、`UpdatedAt`、`ExpiresAt`、`AcquiredAt`、`VisibilityTimeoutAt` を持つ要素の配列を出力します。時刻は API のエポックミリ秒を日時に変換します。`receive` はメッセージがない場合も `null` ではなく空の配列を出力します。
 
 ## 検証
 

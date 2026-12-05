@@ -61,6 +61,19 @@ func runCommands(t *testing.T, api MessageAPI, call *factoryCall, stdin string, 
 	return stdout.String(), err
 }
 
+// decodeStream は、1 件ずつ出力された JSON 値の列を解釈します。
+func decodeStream(t *testing.T, output string) []map[string]any {
+	t.Helper()
+	var values []map[string]any
+	decoder := json.NewDecoder(strings.NewReader(output))
+	for decoder.More() {
+		var value map[string]any
+		require.NoError(t, decoder.Decode(&value))
+		values = append(values, value)
+	}
+	return values
+}
+
 func decodeSent(t *testing.T, api *fakeAPI) []string {
 	t.Helper()
 	result := make([]string, 0, len(api.sent))
@@ -102,9 +115,8 @@ func TestSendCommandInputs(t *testing.T) {
 			require.Equal(t, test.want, decodeSent(t, api))
 			require.Equal(t, factoryCall{queueName: "my-queue", apiKeyFile: "key.txt", called: true}, call)
 
-			var output []map[string]any
-			require.NoError(t, json.Unmarshal([]byte(stdout), &output))
-			require.Len(t, output, len(test.want))
+			output := decodeStream(t, stdout)
+			require.Len(t, output, len(test.want), "1 件ごとに JSON オブジェクトを出力します")
 			require.Equal(t, "id-1", output[0]["ID"])
 			for _, key := range []string{"CreatedAt", "UpdatedAt", "ExpiresAt"} {
 				require.Contains(t, output[0], key)
@@ -120,6 +132,8 @@ func TestSendCommandErrors(t *testing.T) {
 		stdin string
 		args  []string
 		want  string
+		// readsInput は、入力の内容を読み取ってから判明するエラーです。API キーの読み込み後に起きます。
+		readsInput bool
 	}{
 		{name: "no content", args: nil, want: "メッセージ本文を位置引数または --content-file で指定してください"},
 		{name: "content and file", args: []string{"--content-file", "f.txt", "hello"}, want: "併用できません"},
@@ -127,8 +141,8 @@ func TestSendCommandErrors(t *testing.T) {
 		{name: "each-json without file", args: []string{"--each-json", "hello"}, want: "--content-file と組み合わせて"},
 		{name: "each-line and each-json", args: []string{"--content-file", "-", "--each-line", "--each-json"}, want: "--each-line と --each-json は併用できません"},
 		{name: "missing file", args: []string{"--content-file", "/nonexistent/skr-test-file"}, want: "メッセージ本文のファイルを読み込めません"},
-		{name: "empty stdin", stdin: "", args: []string{"--content-file", "-"}, want: "本文が空です"},
-		{name: "invalid json", stdin: "{do-not-print", args: []string{"--content-file", "-", "--each-json"}, want: "JSON 値を解析できません"},
+		{name: "empty stdin", stdin: "", args: []string{"--content-file", "-"}, want: "本文が空です", readsInput: true},
+		{name: "invalid json", stdin: "{do-not-print", args: []string{"--content-file", "-", "--each-json"}, want: "JSON 値を解析できません", readsInput: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			api := &fakeAPI{}
@@ -139,7 +153,7 @@ func TestSendCommandErrors(t *testing.T) {
 			require.NotContains(t, err.Error(), "do-not-print")
 			require.Empty(t, api.sent)
 			require.Empty(t, stdout)
-			require.False(t, call.called, "入力の誤りでは API キーを読み込みません")
+			require.Equal(t, test.readsInput, call.called, "入力の指定の誤りでは API キーを読み込みません")
 		})
 	}
 }
@@ -174,9 +188,7 @@ func TestSendCommandOutputsSentMessagesOnFailure(t *testing.T) {
 	var call factoryCall
 	stdout, err := runCommands(t, api, &call, "a\nb\nc\n", "send", "--queue-name", "q", "--api-key-file", "k", "--content-file", "-", "--each-line")
 	require.ErrorIs(t, err, errFake)
-	var output []map[string]any
-	require.NoError(t, json.Unmarshal([]byte(stdout), &output), "送信済みのメッセージを出力します")
-	require.Len(t, output, 1)
+	require.Len(t, decodeStream(t, stdout), 1, "送信済みのメッセージは出力済みです")
 
 	// 1 件も送信できなかった場合は何も出力しません。
 	api = &fakeAPI{sendErrAt: 1}

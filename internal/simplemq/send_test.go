@@ -19,6 +19,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 	"testing"
@@ -75,6 +76,35 @@ func (f *fakeAPI) Delete(_ context.Context, id string) error {
 	return nil
 }
 
+// splitAll は Contents が返す本文をすべて集めます。エラーが返った時点で終了します。
+func splitAll(r io.Reader, mode SplitMode) ([][]byte, error) {
+	var contents [][]byte
+	for content, err := range Contents(r, mode) {
+		if err != nil {
+			return contents, err
+		}
+		contents = append(contents, content)
+	}
+	return contents, nil
+}
+
+// sendAll は contents を順に送信し、emit で受け取った結果を集めます。
+func sendAll(t *testing.T, api MessageAPI, contents [][]byte) ([]SentMessage, error) {
+	t.Helper()
+	var sent []SentMessage
+	err := Send(t.Context(), api, func(yield func([]byte, error) bool) {
+		for _, content := range contents {
+			if !yield(content, nil) {
+				return
+			}
+		}
+	}, func(message SentMessage) error {
+		sent = append(sent, message)
+		return nil
+	})
+	return sent, err
+}
+
 func texts(contents [][]byte) []string {
 	result := make([]string, 0, len(contents))
 	for _, content := range contents {
@@ -83,7 +113,7 @@ func texts(contents [][]byte) []string {
 	return result
 }
 
-func TestSplitContents(t *testing.T) {
+func TestContents(t *testing.T) {
 	for _, test := range []struct {
 		name  string
 		input string
@@ -96,14 +126,14 @@ func TestSplitContents(t *testing.T) {
 		{name: "multi-line json value keeps its text", input: "{\n  \"a\": 1\n}\n", mode: SplitJSON, want: []string{"{\n  \"a\": 1\n}"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			contents, err := SplitContents(strings.NewReader(test.input), test.mode)
+			contents, err := splitAll(strings.NewReader(test.input), test.mode)
 			require.NoError(t, err)
 			require.Equal(t, test.want, texts(contents))
 		})
 	}
 }
 
-func TestSplitContentsErrors(t *testing.T) {
+func TestContentsErrors(t *testing.T) {
 	for _, test := range []struct {
 		name  string
 		input string
@@ -115,27 +145,27 @@ func TestSplitContentsErrors(t *testing.T) {
 		{name: "no json values", input: " \n", mode: SplitJSON, want: "本文が空です"},
 		{name: "invalid json", input: `{"a":1} {do-not-print`, mode: SplitJSON, want: "2 件目の JSON 値を解析できません"},
 		{name: "truncated json", input: `{"a":"do-not-print`, mode: SplitJSON, want: "1 件目の JSON 値を解析できません"},
-		{name: "line too long", input: strings.Repeat("x", maxLineBytes+1), mode: SplitLines, want: "1 行が長すぎます"},
+		{name: "line too long", input: strings.Repeat("x", maxLineBytes+1), mode: SplitLines, want: "1 件目の行が長すぎます"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := SplitContents(strings.NewReader(test.input), test.mode)
+			_, err := splitAll(strings.NewReader(test.input), test.mode)
 			require.ErrorContains(t, err, test.want)
 			require.NotContains(t, err.Error(), "do-not-print")
 		})
 	}
 }
 
-func TestSplitContentsReadError(t *testing.T) {
+func TestContentsReadError(t *testing.T) {
 	readErr := errors.New("read failure")
 	for _, mode := range []SplitMode{SplitNone, SplitLines, SplitJSON} {
-		_, err := SplitContents(iotest.ErrReader(readErr), mode)
+		_, err := splitAll(iotest.ErrReader(readErr), mode)
 		require.ErrorIs(t, err, readErr)
 	}
 }
 
 func TestSend(t *testing.T) {
 	api := &fakeAPI{}
-	sent, err := Send(t.Context(), api, [][]byte{[]byte("こんにちは世界"), {0x00, 0xff}})
+	sent, err := sendAll(t, api, [][]byte{[]byte("こんにちは世界"), {0x00, 0xff}})
 	require.NoError(t, err)
 	require.Equal(t, []string{
 		base64.StdEncoding.EncodeToString([]byte("こんにちは世界")),
@@ -151,7 +181,7 @@ func TestSend(t *testing.T) {
 
 func TestSendReturnsSentMessagesOnFailure(t *testing.T) {
 	api := &fakeAPI{sendErrAt: 2}
-	sent, err := Send(t.Context(), api, [][]byte{[]byte("a"), []byte("b"), []byte("c")})
+	sent, err := sendAll(t, api, [][]byte{[]byte("a"), []byte("b"), []byte("c")})
 	require.ErrorIs(t, err, errFake)
 	require.ErrorContains(t, err, "2 件目のメッセージの送信に失敗しました")
 	require.Len(t, sent, 1)
@@ -159,9 +189,9 @@ func TestSendReturnsSentMessagesOnFailure(t *testing.T) {
 	require.Len(t, api.sent, 1, "失敗した後は送信を続けません")
 }
 
-// TestSendValidatesAllContentsBeforeSending は、長すぎる本文が途中にある場合に
-// 1 件も送信しないことを確認します。上限は SDK の検証に従います。
-func TestSendValidatesAllContentsBeforeSending(t *testing.T) {
+// TestSendStopsAtTooLongContent は、長すぎる本文に当たった時点でエラー終了し、
+// それより後の本文を送信しないことを確認します。上限は SDK の検証に従います。
+func TestSendStopsAtTooLongContent(t *testing.T) {
 	// 生成された検証が受け付ける最大長を、Base64 の 4 文字単位で二分探索します。
 	const searchLimit = 4 * 1024 * 1024
 	rejected := sort.Search(searchLimit, func(blocks int) bool {
@@ -174,14 +204,61 @@ func TestSendValidatesAllContentsBeforeSending(t *testing.T) {
 	tooLong := []byte("do-not-print" + strings.Repeat("x", maxEncoded/4*3))
 
 	api := &fakeAPI{}
-	sent, err := Send(t.Context(), api, [][]byte{[]byte("a"), tooLong, []byte("c")})
+	sent, err := sendAll(t, api, [][]byte{[]byte("a"), tooLong, []byte("c")})
 	require.ErrorContains(t, err, "2 件目のメッセージ本文が長すぎます")
 	require.NotContains(t, err.Error(), "do-not-print")
-	require.Empty(t, sent)
-	require.Empty(t, api.sent, "検証に失敗した場合は 1 件も送信しません")
+	require.Len(t, sent, 1, "それまでに送信した分は送信済みです")
+	require.Len(t, api.sent, 1, "長すぎる本文とそれより後の本文は送信しません")
 
-	sent, err = Send(t.Context(), api, [][]byte{fits})
+	api = &fakeAPI{}
+	sent, err = sendAll(t, api, [][]byte{fits})
 	require.NoError(t, err, "上限ちょうどの本文は送信できます")
 	require.Len(t, sent, 1)
 	require.Len(t, api.sent[0], maxEncoded)
+}
+
+// TestSendStreamsEachLine は、入力が閉じる前に、読み取った行を送信することを確認します。
+func TestSendStreamsEachLine(t *testing.T) {
+	reader, writer := io.Pipe()
+	api := &fakeAPI{}
+	emitted := make(chan SentMessage)
+	done := make(chan error, 1)
+	go func() {
+		done <- Send(t.Context(), api, Contents(reader, SplitLines), func(message SentMessage) error {
+			emitted <- message
+			return nil
+		})
+	}()
+
+	_, err := writer.Write([]byte("first\n"))
+	require.NoError(t, err)
+	require.Equal(t, "id-1", (<-emitted).ID, "入力が閉じる前に 1 件目を送信します")
+
+	_, err = writer.Write([]byte("second\n"))
+	require.NoError(t, err)
+	require.Equal(t, "id-2", (<-emitted).ID)
+
+	require.NoError(t, writer.Close())
+	require.NoError(t, <-done)
+	require.Len(t, api.sent, 2)
+}
+
+func TestSendStopsOnEmitFailure(t *testing.T) {
+	api := &fakeAPI{}
+	emitErr := errors.New("emit failure")
+	err := Send(t.Context(), api, Contents(strings.NewReader("a\nb\n"), SplitLines), func(SentMessage) error { return emitErr })
+	require.ErrorIs(t, err, emitErr)
+	require.Len(t, api.sent, 1, "出力に失敗した後は送信を続けません")
+}
+
+func TestSendStopsOnInvalidInput(t *testing.T) {
+	api := &fakeAPI{}
+	var sent []SentMessage
+	err := Send(t.Context(), api, Contents(strings.NewReader(`{"a":1} {do-not-print`), SplitJSON), func(message SentMessage) error {
+		sent = append(sent, message)
+		return nil
+	})
+	require.ErrorContains(t, err, "2 件目の JSON 値を解析できません")
+	require.NotContains(t, err.Error(), "do-not-print")
+	require.Len(t, sent, 1, "解析できない値より前の分は送信済みです")
 }

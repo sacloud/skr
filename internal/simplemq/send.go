@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"time"
 
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/message"
@@ -58,90 +59,112 @@ const (
 // maxLineBytes は SplitLines で扱える 1 行の最大バイト数です。
 const maxLineBytes = 1024 * 1024
 
-// SplitContents は入力を mode に従ってメッセージ本文の列に分割します。
-// 分割結果が 0 件、または本文が空の場合はエラーにします。
+// Contents は入力を mode に従って分割し、メッセージ本文を 1 件ずつ返します。
+// SplitLines と SplitJSON では、入力を最後まで読まずに 1 件を読み取るたびに返すため、
+// パイプから流れてくる入力を逐次処理できます。読み取りや解析に失敗した場合、および
+// 入力を最後まで読んで本文が 1 件もなかった場合は、エラーを返して終了します。
 // エラーメッセージには入力の内容を含めません。
-func SplitContents(r io.Reader, mode SplitMode) ([][]byte, error) {
-	var contents [][]byte
-	switch mode {
-	case SplitLines:
-		scanner := bufio.NewScanner(r)
-		scanner.Buffer(make([]byte, 0, 64*1024), maxLineBytes)
-		for scanner.Scan() {
-			line := scanner.Bytes()
-			if len(line) == 0 {
-				continue
-			}
-			contents = append(contents, append([]byte(nil), line...))
+func Contents(r io.Reader, mode SplitMode) iter.Seq2[[]byte, error] {
+	return func(yield func([]byte, error) bool) {
+		count := 0
+		emit := func(content []byte) bool {
+			count++
+			return yield(content, nil)
 		}
-		if err := scanner.Err(); err != nil {
-			if errors.Is(err, bufio.ErrTooLong) {
-				return nil, fmt.Errorf("1 行が長すぎます")
-			}
-			return nil, fmt.Errorf("メッセージ本文の読み込みに失敗しました: %w", err)
-		}
-	case SplitJSON:
-		decoder := json.NewDecoder(r)
-		for {
-			var raw json.RawMessage
-			err := decoder.Decode(&raw)
-			if errors.Is(err, io.EOF) {
-				break
-			}
-			if err != nil {
-				var syntaxErr *json.SyntaxError
-				if errors.As(err, &syntaxErr) || errors.Is(err, io.ErrUnexpectedEOF) {
-					return nil, fmt.Errorf("%d 件目の JSON 値を解析できません", len(contents)+1)
+		switch mode {
+		case SplitLines:
+			scanner := bufio.NewScanner(r)
+			scanner.Buffer(make([]byte, 0, 64*1024), maxLineBytes)
+			for scanner.Scan() {
+				line := scanner.Bytes()
+				if len(line) == 0 {
+					continue
 				}
-				return nil, fmt.Errorf("メッセージ本文の読み込みに失敗しました: %w", err)
+				if !emit(append([]byte(nil), line...)) {
+					return
+				}
 			}
-			contents = append(contents, []byte(raw))
+			if err := scanner.Err(); err != nil {
+				if errors.Is(err, bufio.ErrTooLong) {
+					yield(nil, fmt.Errorf("%d 件目の行が長すぎます", count+1))
+					return
+				}
+				yield(nil, fmt.Errorf("メッセージ本文の読み込みに失敗しました: %w", err))
+				return
+			}
+		case SplitJSON:
+			decoder := json.NewDecoder(r)
+			for {
+				var raw json.RawMessage
+				err := decoder.Decode(&raw)
+				if errors.Is(err, io.EOF) {
+					break
+				}
+				if err != nil {
+					var syntaxErr *json.SyntaxError
+					if errors.As(err, &syntaxErr) || errors.Is(err, io.ErrUnexpectedEOF) {
+						yield(nil, fmt.Errorf("%d 件目の JSON 値を解析できません", count+1))
+						return
+					}
+					yield(nil, fmt.Errorf("メッセージ本文の読み込みに失敗しました: %w", err))
+					return
+				}
+				if !emit([]byte(raw)) {
+					return
+				}
+			}
+		default:
+			data, err := io.ReadAll(r)
+			if err != nil {
+				yield(nil, fmt.Errorf("メッセージ本文の読み込みに失敗しました: %w", err))
+				return
+			}
+			if len(data) > 0 && !emit(data) {
+				return
+			}
 		}
-	default:
-		data, err := io.ReadAll(r)
-		if err != nil {
-			return nil, fmt.Errorf("メッセージ本文の読み込みに失敗しました: %w", err)
-		}
-		if len(data) > 0 {
-			contents = append(contents, data)
+		if count == 0 {
+			yield(nil, fmt.Errorf("送信するメッセージ本文が空です"))
 		}
 	}
-	if len(contents) == 0 {
-		return nil, fmt.Errorf("送信するメッセージ本文が空です")
-	}
-	return contents, nil
 }
 
-// Send は contents を Base64 にエンコードして順に送信します。
-// 送信を始める前に、エンコードした本文すべてを API の定義 (長さの上限など) に照らして
-// 検証します。検証に失敗した場合は 1 件も送信しません。
-// 途中で送信に失敗した場合は、それまでに送信できたメッセージとエラーを返します。
+// Send は contents から本文を 1 件ずつ取り出し、Base64 にエンコードして送信します。
+// 1 件を送信するたびに emit を呼びます。本文の取り出し、検証、送信、emit のいずれかに
+// 失敗した時点でエラーを返して終了し、残りの本文は処理しません。それまでに送信した
+// メッセージは送信済みのままです。
+// エンコードした本文は、送信の前に API の定義 (長さの上限など) に照らして検証します。
 // エラーメッセージには本文を含めません。
-func Send(ctx context.Context, api MessageAPI, contents [][]byte) ([]SentMessage, error) {
-	encoded := make([]string, 0, len(contents))
-	for i, content := range contents {
+func Send(ctx context.Context, api MessageAPI, contents iter.Seq2[[]byte, error], emit func(SentMessage) error) error {
+	index := 0
+	for content, err := range contents {
+		if err != nil {
+			return err
+		}
+		index++
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		text := base64.StdEncoding.EncodeToString(content)
 		// Base64 の本文は文字種の制約を満たすため、ここで失敗するのは長さの超過です。
 		if err := message.MessageContent(text).Validate(); err != nil {
-			return nil, fmt.Errorf("%d 件目のメッセージ本文が長すぎます (Base64 にエンコードした後の長さ: %d 文字)", i+1, len(text))
+			return fmt.Errorf("%d 件目のメッセージ本文が長すぎます (Base64 にエンコードした後の長さ: %d 文字)", index, len(text))
 		}
-		encoded = append(encoded, text)
-	}
-	sent := make([]SentMessage, 0, len(contents))
-	for i, text := range encoded {
 		result, err := api.Send(ctx, text)
 		if err != nil {
-			return sent, fmt.Errorf("%d 件目のメッセージの送信に失敗しました: %w", i+1, err)
+			return fmt.Errorf("%d 件目のメッセージの送信に失敗しました: %w", index, err)
 		}
 		if result == nil {
-			return sent, fmt.Errorf("%d 件目のメッセージの送信結果が空です", i+1)
+			return fmt.Errorf("%d 件目のメッセージの送信結果が空です", index)
 		}
-		sent = append(sent, SentMessage{
+		if err := emit(SentMessage{
 			ID:        string(result.ID),
 			CreatedAt: time.UnixMilli(result.CreatedAt),
 			UpdatedAt: time.UnixMilli(result.UpdatedAt),
 			ExpiresAt: time.UnixMilli(result.ExpiresAt),
-		})
+		}); err != nil {
+			return err
+		}
 	}
-	return sent, nil
+	return nil
 }

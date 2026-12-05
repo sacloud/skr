@@ -132,8 +132,14 @@ func TestSimpleMQSendReceiveWithSakumock(t *testing.T) {
 	queueArgs := []string{"--queue-name", queueName, "--api-key-file", apiKeyPath}
 	send := func(args ...string) []map[string]any {
 		t.Helper()
+		// send は 1 件を送信するたびに JSON オブジェクトを出力します。
 		var sent []map[string]any
-		require.NoError(t, json.Unmarshal(runCommand(append(append([]string{"simplemq", "send"}, queueArgs...), args...)...), &sent))
+		decoder := json.NewDecoder(bytes.NewReader(runCommand(append(append([]string{"simplemq", "send"}, queueArgs...), args...)...)))
+		for decoder.More() {
+			var message map[string]any
+			require.NoError(t, decoder.Decode(&message))
+			sent = append(sent, message)
+		}
 		return sent
 	}
 	receive := func(args ...string) []simpleMQReceived {

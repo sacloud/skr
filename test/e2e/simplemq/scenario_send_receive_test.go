@@ -15,6 +15,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -38,6 +39,21 @@ const (
 // sentMessage は skr simplemq send の出力 1 件分です。
 type sentMessage struct {
 	ID string `json:"ID"`
+}
+
+// decodeSentMessages は、send が 1 件ずつ出力した JSON オブジェクトの列を解釈します。
+func decodeSentMessages(t *testing.T, data []byte) []sentMessage {
+	t.Helper()
+
+	var sent []sentMessage
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	for decoder.More() {
+		var message sentMessage
+		err := decoder.Decode(&message)
+		require.NoError(t, err, "decode sent message: %v", err)
+		sent = append(sent, message)
+	}
+	return sent
 }
 
 // receivedMessage は skr simplemq receive の出力 1 件分です。
@@ -97,9 +113,7 @@ func TestScenarioSimpleMQSendReceive(t *testing.T) {
 	// Base64 の文字以外を含む本文を送信する
 	data = h.Call(t, "メッセージを送信する",
 		"simplemq", "send", "--queue-name", name, "--api-key-file", keyFile, sendReceiveMessageBody)
-	var sent []sentMessage
-	err = json.Unmarshal(data, &sent)
-	require.NoError(t, err, "decode sent messages: %v", err)
+	sent := decodeSentMessages(t, data)
 	require.Len(t, sent, 1, "send should report the message sent by this run")
 	require.NotEmpty(t, sent[0].ID, "send output should contain the message ID")
 
@@ -123,9 +137,7 @@ func TestScenarioSimpleMQSendReceive(t *testing.T) {
 	data = h.Call(t, "ファイルの各行をメッセージとして送信する",
 		"simplemq", "send", "--queue-name", name, "--api-key-file", keyFile,
 		"--content-file", linesFile, "--each-line")
-	sent = nil
-	err = json.Unmarshal(data, &sent)
-	require.NoError(t, err, "decode sent messages: %v", err)
+	sent = decodeSentMessages(t, data)
 	require.Len(t, sent, 2, "send should report one message per non-empty line")
 
 	// 複数のメッセージをまとめて受信して削除する。配信順は保証されないため、本文の集合で照合する
