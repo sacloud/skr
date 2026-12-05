@@ -28,11 +28,54 @@ type Helper struct {
 	defaultTimeout time.Duration
 	startedAt      time.Time
 	results        []Result
-	mu             sync.Mutex
+	// mock は、API のエンドポイントを環境変数で上書きした状態で実行したかを表します。
+	mock bool
+	mu   sync.Mutex
 }
 
 // e2eProfileName はライブ API 認証に使うプロファイル名です。
 const e2eProfileName = "skr-e2e"
+
+// endpointEnvPrefix は、SDK が API のエンドポイントを上書きする環境変数の接頭辞です。
+// sakumock などのモックへ接続するときに設定します。
+const endpointEnvPrefix = "SAKURA_ENDPOINTS_"
+
+// 実行記録に残す実行先の値です。
+const (
+	reportTargetLive = "live"
+	reportTargetMock = "mock"
+)
+
+// reportTargetHeading は、実行記録で実行先を示す見出しです。次の行に実行先の値を記録します。
+const reportTargetHeading = "**target**:"
+
+// endpointOverridden は、環境変数で API のエンドポイントが上書きされているかを返します。
+// 上書きが 1 つでもあれば、その実行は実環境だけを対象にしたものではありません。
+func endpointOverridden(environ []string) bool {
+	for _, entry := range environ {
+		name, value, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(name, endpointEnvPrefix) && value != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// IsMockReport は、実行記録がモックを対象にした実行のものかを返します。
+// 実行先の記載がない記録は、実環境を対象にしたものとして扱います。
+func IsMockReport(data []byte) bool {
+	lines := strings.Split(string(data), "\n")
+	for i, line := range lines[:max(len(lines)-1, 0)] {
+		if line == reportTargetHeading {
+			return strings.TrimSpace(lines[i+1]) == reportTargetMock
+		}
+		// 実行先は最初のステップより前に記録する。ステップの出力に含まれる同じ文字列は見ない。
+		if strings.HasPrefix(line, "## ") {
+			return false
+		}
+	}
+	return false
+}
 
 // skrBinaryName は helper が実行するビルド済み CLI バイナリのファイル名です。
 const skrBinaryName = "skr"
@@ -113,6 +156,7 @@ func newHelper(t *testing.T, name, description string) *Helper {
 		binary:         binary,
 		defaultTimeout: 10 * time.Minute,
 		startedAt:      time.Now(),
+		mock:           endpointOverridden(os.Environ()),
 	}
 
 	t.Cleanup(func() {
@@ -139,6 +183,12 @@ func newHelper(t *testing.T, name, description string) *Helper {
 		// 所要時間は1分以上「1m47s」のように分と秒で表示する。
 		buf.WriteString(fmt.Sprintf("\n**total duration**:\n%v\n\n", time.Since(h.startedAt).Round(time.Second)))
 		buf.WriteString(fmt.Sprintf("**generated at**:\n%s\n\n", time.Now().Format(time.RFC3339)))
+		// 実行先を記録する。網羅表の検査は、モックを対象にした記録をライブの証跡として扱わない。
+		target := reportTargetLive
+		if h.mock {
+			target = reportTargetMock
+		}
+		buf.WriteString(fmt.Sprintf("%s\n%s\n\n", reportTargetHeading, target))
 		for _, res := range h.results {
 			buf.WriteString(fmt.Sprintf("## %s\n\n", res.Description()))
 			buf.WriteString(res.Render())
@@ -240,6 +290,8 @@ func (h *Helper) runCommand(t *testing.T, name string, timeout time.Duration, hi
 	runErr := command.Run()
 
 	h.mu.Lock()
+	// シナリオが t.Setenv で途中からエンドポイントを上書きした場合も、モックとして記録する。
+	h.mock = h.mock || endpointOverridden(command.Environ())
 	h.results = append(h.results, &commandResult{
 		description: description,
 		// 実行記録にはコマンド名（ベース名）を記録する。skr CLI はフルパスではなく "skr" と表示する。

@@ -3,6 +3,7 @@ package helper
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -292,7 +293,74 @@ func TestReportIncludesTotalDuration(t *testing.T) {
 	require.NoError(t, err, "read report file")
 
 	// 所要時間は説明の後、最初のステップより前に秒単位で、生成日時とともに記録される
-	require.Regexp(t, `^# test\ntest\n\n\*\*total duration\*\*:\n[1-9]\d*s\n\n\*\*generated at\*\*:\n\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})\n\n## `, string(data))
+	require.Regexp(t, `^# test\ntest\n\n\*\*total duration\*\*:\n[1-9]\d*s\n\n\*\*generated at\*\*:\n\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})\n\n\*\*target\*\*:\n(live|mock)\n\n## `, string(data))
+}
+
+// TestReportRecordsTarget は、エンドポイントの上書きの有無に応じて実行先が記録されることを確認する。
+func TestReportRecordsTarget(t *testing.T) {
+	tests := []struct {
+		name string
+		// setBeforeNew は helper の作成前に、setBeforeCall は作成後の呼び出し前に上書きを設定する
+		setBeforeNew  bool
+		setBeforeCall bool
+		wantMock      bool
+	}{
+		{name: "上書きなしは live", wantMock: false},
+		{name: "作成前の上書きは mock", setBeforeNew: true, wantMock: true},
+		{name: "作成後の上書きも mock", setBeforeCall: true, wantMock: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clearEndpointEnv(t)
+			base := t.TempDir()
+			writeExecutableWithScript(t, filepath.Join(base, "skr"), "#!/bin/sh\necho ok\n")
+			enterScenarioDir(t, base)
+
+			t.Run("new", func(t *testing.T) {
+				if tt.setBeforeNew {
+					t.Setenv("SAKURA_ENDPOINTS_SIMPLE_MQ_QUEUE", "http://127.0.0.1:18089")
+				}
+				h := newHelper(t, "test", "test")
+				if tt.setBeforeCall {
+					t.Setenv("SAKURA_ENDPOINTS_SIMPLE_MQ_QUEUE", "http://127.0.0.1:18089")
+				}
+				h.Call(t, "ダミーコマンドを実行する")
+			})
+
+			files, err := filepath.Glob("e2e-output/test-*.md")
+			require.NoError(t, err)
+			require.Len(t, files, 1)
+			data, err := os.ReadFile(files[0])
+			require.NoError(t, err)
+			require.Equal(t, tt.wantMock, IsMockReport(data))
+		})
+	}
+}
+
+func TestEndpointOverridden(t *testing.T) {
+	require.False(t, endpointOverridden(nil))
+	require.False(t, endpointOverridden([]string{"SAKURA_PROFILE=skr-e2e", "SKR_E2E=1"}))
+	require.False(t, endpointOverridden([]string{"SAKURA_ENDPOINTS_IAM="}), "空の値は上書きとして扱わない")
+	require.True(t, endpointOverridden([]string{"SAKURA_PROFILE=skr-e2e", "SAKURA_ENDPOINTS_IAM=http://127.0.0.1:1"}))
+}
+
+func TestIsMockReport(t *testing.T) {
+	require.True(t, IsMockReport([]byte("# test\ntest\n\n**target**:\nmock\n\n## step\n")))
+	require.False(t, IsMockReport([]byte("# test\ntest\n\n**target**:\nlive\n\n## step\n")))
+	require.False(t, IsMockReport([]byte("# test\ntest\n\n## step\n")), "実行先の記載がない記録は実環境として扱う")
+	require.False(t, IsMockReport([]byte("# test\n\n## step\n\n**stdout**:\n```\n**target**:\nmock\n```\n")), "ステップの出力は見ない")
+	require.False(t, IsMockReport(nil))
+}
+
+// clearEndpointEnv は、テストを実行する環境にあるエンドポイントの上書きを、テストの間だけ取り除く。
+func clearEndpointEnv(t *testing.T) {
+	t.Helper()
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(name, endpointEnvPrefix) {
+			t.Setenv(name, "")
+		}
+	}
 }
 
 // createProfile は指定されたプロファイルディレクトリに空のプロファイルを作成する。
