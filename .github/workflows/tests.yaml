@@ -35,9 +35,9 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
+      # 開発ツールを mise.toml に従って導入します (ADR 0099)。
       - name: Setup tools
-        run: | 
-          make tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: make lint-go
         run:  |

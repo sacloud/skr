@@ -51,7 +51,7 @@ diff "$(go env GOMODCACHE)/github.com/sacloud/sacloud-sdk-go@vX.Y.Z/api/<domain>
 ### 3. 更新と検証
 
 1. `go get github.com/sacloud/sacloud-sdk-go@vX.Y.Z && go mod tidy` を実行します。
-2. `service/` 配下の独立モジュール (`service/apprun-dedicated-service-go`、`service/eventbus-service-go`) も SDK を直接参照します。[ADR 0097](../../../docs/adr/0097-exclude-sacloud-sdk-go-from-dependabot.md) と同じ理由でこれらも dependabot の対象からは外れていないため、ルートの更新だけでは追従しません。`includes/go/common.mk` の `SUBMODULES` に列挙された各モジュールでも、SDK の更新と `go mod tidy` を行います。
+2. `service/` 配下の独立モジュール (`service/apprun-dedicated-service-go`、`service/eventbus-service-go`) も SDK を直接参照します。[ADR 0097](../../../docs/adr/0097-exclude-sacloud-sdk-go-from-dependabot.md) と同じ理由でこれらも dependabot の対象からは外れていないため、ルートの更新だけでは追従しません。`Makefile` の `SUBMODULES` に列挙された各モジュールでも、SDK の更新と `go mod tidy` を行います。
 3. 手順 2 で必要と判断した場合、生成コードを再生成します。
 4. `go build ./...` でビルドを確認します。
 5. `go test ./...` を実行します。変更のあったドメインは重点的に、必要なら `-race` も実行します。サブモジュールを含めた全体の検証は `make test` で行えます。
