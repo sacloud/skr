@@ -24,6 +24,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/sacloud/skr/test/e2e/internal/helper"
 )
 
 // LeafPathOf は skr コマンドラインを末端コマンドのパスへ正規化します。
@@ -66,6 +68,7 @@ type Evidence struct {
 // rootDir は test/e2e を指し、<rootDir>/<識別名>/e2e-output/*.md の Markdown を収集します。
 // 記録形式は共有 helper が生成するもので、**command**: に続くコードブロックに
 // skr CLI の呼び出しが1行ずつ記録されます。旧 runner 形式の記録は対象外です。
+// sakumock などのモックを対象にした実行記録は、ライブの証跡ではないため収集しません。
 func EvidenceCommands(rootDir string, leaves []string) (Evidence, error) {
 	files, err := filepath.Glob(filepath.Join(rootDir, "*", "e2e-output", "*.md"))
 	if err != nil {
@@ -76,6 +79,9 @@ func EvidenceCommands(rootDir string, leaves []string) (Evidence, error) {
 		data, err := os.ReadFile(file) //nolint:gosec // パスは test/e2e 配下の実行記録を Glob で収集したものです。
 		if err != nil {
 			return Evidence{}, fmt.Errorf("read evidence file %s: %w", file, err)
+		}
+		if helper.IsMockReport(data) {
+			continue
 		}
 		commandLines = append(commandLines, evidenceCommandLines(data)...)
 	}

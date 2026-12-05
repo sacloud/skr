@@ -9,6 +9,8 @@ permissions:
 env:
   GOPROXY: https://proxy.golang.org
 jobs:
+  # textlint は開発フローから外し、ADR 番号の重複検査だけを実行します (ADR 0101)。
+  # ジョブ名は main の ruleset が必須チェックとして参照しているため、lint-text のままにしています。
   lint-text:
     name: lint-text
     runs-on: ubuntu-latest
@@ -16,9 +18,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: make lint-text
+      - name: make lint-adr
         run:  |
-          make lint-text
+          make lint-adr
 
   lint-go:
     name: lint-go
