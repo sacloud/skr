@@ -80,7 +80,7 @@ IaaS API のモック (sakumockiaas、`internal/sakumock/iaas` のリポジト�
 
 | 操作 | 差分 | 影響と現状の扱い |
 | --- | --- | --- |
-| `update-queue` | 実 API は設定更新の応答にキューの `Description` を含めるが、sakumock v0.15.1 は `Settings` だけを指定した更新の応答で `Description` を空にして返す。 | ライブ E2E の `TestScenarioSimpleMQ` は更新応答の説明を照合するため、sakumock を相手にしたドライランがこの照合で失敗する。2026-12-04 のドライランで判明した。`internal/cli` の CLI 操作テストとチュートリアル harness は説明を照合しないため影響しない。upstream issue は未起票である。 |
+| `update-queue` | 実 API は設定更新の応答にキューの `Description` を含めるが、sakumock v0.15.1 は `Settings` だけを指定した更新の応答で `Description` を空にして返す。 | ライブ E2E の `TestScenarioSimpleMQ` は更新応答の説明を照合するため、sakumock を相手にしたドライランがこの照合で失敗する。`internal/cli` の CLI 操作テストとチュートリアル harness は説明を照合しないため影響しない。upstream issue は未起票である。 |
 
 ### SimpleMQ の動作メモ (差分ではないがテスト設計に関わる事項)
 

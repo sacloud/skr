@@ -71,7 +71,7 @@ service 層の関数は `MessageAPI` interface (`Send`、`Receive`、`Delete`) �
 
 シナリオは `test/e2e/simplemq/scenario_send_receive_test.go` (`TestScenarioSimpleMQSendReceive`) です。専用のキュー 1 個を作成して API キーを発行し、Base64 の文字以外を含む本文の送受信と削除、`--each-line` による 2 件の送信、`--count 2` での受信と削除、メッセージ数が 0 であることを確認します。後片付けでは、保持した ID のキューを読み直して名前と説明を照合してから、メッセージを消去してキューを削除し、一覧に残っていないことを確認します。作成するリソースはキュー 1 個で、メッセージは 3 件です。
 
-実環境に対する実行は未実施です。網羅表 (`test/e2e/command-coverage/baseline.txt`) では `implemented` としています。2026-12-04 に、次の手順で sakumock を相手にシナリオ全体をドライランし、成功することを確認しました。ドライランは実環境に接続しません。
+ライブ E2E を実行し、シナリオ全体と後片付けの正常終了を確認しています。網羅表 (`test/e2e/command-coverage/baseline.txt`) では `live` としています。次の手順で sakumock を相手にシナリオ全体をドライランできます。ドライランは実環境に接続しません。
 
 ```console
 $ go build -o /tmp/sakumock-simplemq github.com/sacloud/sakumock/simplemq/cmd/sakumock-simplemq
@@ -85,6 +85,6 @@ $ SKR_E2E=1 SAKURA_PROFILE_DIR=/tmp/dryrun-profile \
     go test ./test/e2e/simplemq/ -run 'TestScenarioSimpleMQSendReceive$' -count=1
 ```
 
-ドライランでも helper は `test/e2e/simplemq/e2e-output/simplemq-<実行日時>.md` に実行記録を保存します。網羅表のテスト (`TestReportEvidenceCoverage`) は実行記録をライブの記録として収集し、`implemented` のコマンドが現れると失敗します。ドライランを終えたら、今回生成された記録のファイルだけを削除してください。helper がテストの出力に `report file:` として表示するパスが対象です。sakumock での成功を理由に、網羅表を `live` に変更しないでください。
+ドライランでも helper は `test/e2e/simplemq/e2e-output/simplemq-<実行日時>.md` に実行記録を保存します。エンドポイントを環境変数で上書きした実行は `mock` として記録され、網羅表のテスト (`TestReportEvidenceCoverage`) は `mock` の実行記録を収集しません。sakumock での成功を理由に、網羅表を `live` に変更しないでください。
 
 `SAKURA_PROFILE_DIR` にダミーの `skr-e2e` プロファイルを置くことで、実環境の認証情報を使わずに helper の前提を満たします。既存の `TestScenarioSimpleMQ` は sakumock との差分のためドライランできません ([sakumock の既知の差分と未整備](sakumock-gaps.md))。
