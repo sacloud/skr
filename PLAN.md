@@ -153,11 +153,11 @@ SDK の `api` 直下には、IaaS 以外に次の API ドメインがありま�
 - `certificateauthority`
 - `authstatus`
 
-## ライブ E2E の対応状況
+## ライブ E2E の実行履歴
 
-[ADR 0058](docs/adr/0058-live-e2e-command-coverage.md) に従い、公開するすべての末端サブコマンドをライブ E2E で検証します。2026-10-23 時点で末端コマンド一覧と runner 実装を突合しました。
+ライブ E2E は、公開するすべての末端サブコマンドを検証対象とする [ADR 0058](docs/adr/0058-live-e2e-command-coverage.md) の方針で実行してきました。この方針は [ADR 0101](docs/adr/0101-reduce-duplicated-records.md) が置き換えました。現行の規約は [`AGENTS.md`](AGENTS.md) を、末端コマンドごとの現在の状況は [`test/e2e/command-coverage/baseline.txt`](test/e2e/command-coverage/baseline.txt) を参照してください。以下は、2026-10-23 に末端コマンド一覧と runner 実装を突合したのちのライブ実行の履歴です。
 
-多くの runner は対象コマンドを網羅しています。タスク3完了後の未検証は35コマンドで、apprun-dedicated-api 35 です。
+タスク3完了時点で多くの runner が対象コマンドを網羅し、未検証は apprun-dedicated-api の35コマンドでした。
 
 2026-10-23 にタスク1として `server update`、`internet update`、`internet monitor-router`、`version` の4コマンドをライブ検証しました。既存 runner へのシナリオ追加と専用 runner の新規作成、そのライブ実行を完了しています。version の E2E は 2026-10-27 に [ADR 0062](docs/adr/0062-e2e-testing-t-based-scenario.md) に従う testing.T ベースのシナリオテスト ([test/e2e/version/](test/e2e/version/)) へ移行し、同日に移行後のシナリオをライブ再実行しました。2026-10-29 に `internet monitor-router` の入力を `--request` から `--zone`、`--id`、`--start`、`--end` の個別フラグへ変更しました ([ADR 0066](docs/adr/0066-internet-monitor-router-flags.md))。フラグ経路は 2026-10-29 の internet E2E ライブ実行 (証跡 `test/e2e/internet/e2e-output/internet-api-20261029104344.md`) で正常実行を確認しました。
 
