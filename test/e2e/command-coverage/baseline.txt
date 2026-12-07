@@ -368,6 +368,8 @@ proxylb-api read live
 proxylb-api renew-lets-encrypt-cert deferred #199 正常系には実在ドメインの DNS 検証が必要で、Let's Encrypt 未設定時の異常系のみ確認済み
 proxylb-api set-certificates live
 proxylb-api update live
+secretmanager exec live
+secretmanager export live
 secretmanager-api create-vault live
 secretmanager-api create-vault-secret live
 secretmanager-api delete-vault live

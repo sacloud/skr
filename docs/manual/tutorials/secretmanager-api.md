@@ -151,6 +151,14 @@ $ skr secretmanager-api unveil-secret VAULT-ID 'SECRET-NAME' --secret-version 1
 db-password-value
 ```
 
+取得した値をコマンドへ環境変数として渡す場合は、高レベルコマンド `skr secretmanager exec` を使います。シークレット名の英数字とアンダースコア以外の文字をアンダースコアに置き換えて大文字にした名前が環境変数名になります。次の例では、シークレットの値を環境変数に設定して `printenv` を実行し、設定された環境変数名を確認しています。
+
+```console
+$ skr secretmanager exec --vault-id VAULT-ID --secret 'name=SECRET-NAME,prefix=TUTORIAL_' -- sh -c 'printenv | cut -d= -f1 | grep "^TUTORIAL_"'
+```
+
+JSON オブジェクトの展開やシェルへの `export` など、詳細は [シークレットマネージャーの高レベルコマンド](../secretmanager.md) を参照してください。
+
 ## Step 6: シークレットを削除する
 
 ```console
