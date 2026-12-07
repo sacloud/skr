@@ -28,7 +28,7 @@ Object Storage の初期ライブ E2E はバケットの作成・一覧・削除
 
 ライブ E2E の実行を必須とする方針は、[ADR 0101](0101-reduce-duplicated-records.md) が置き換えました。公開する末端サブコマンドには E2E シナリオの用意が必須のまま、実行先は sakumock を基本とし、実環境へのライブ実行は利用者が明示的に依頼したときだけ行います。sakumock で検証したコマンドは網羅表 (`test/e2e/command-coverage/baseline.txt`) の `implemented` のままでよく、実行・検証の状況を `PLAN.md` や設計文書に重複して記録しません。
 
-配置と命名の規則は引き続き有効です。現行の規約は [`AGENTS.md`](../../AGENTS.md) の「E2E の配置と命名」で管理しています。
+配置と命名の現行の規約は [`AGENTS.md`](../../AGENTS.md) の「E2E の配置と命名」で管理しています。この ADR の Decision にある旧 runner 方式 (`main.go`、`scenario_<snake_case>.go`) の規則は、[ADR 0062](0062-e2e-testing-t-based-scenario.md) が testing.T ベースのシナリオへ置き換えており、有効ではありません。
 
 ## Consequences
 
