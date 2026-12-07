@@ -46,7 +46,7 @@ diff "$(go env GOMODCACHE)/github.com/sacloud/sacloud-sdk-go@vX.Y.Z/api/<domain>
 2. 型定義の変化 (フィールド名、nil 許容、列挙型、型の置き換え) がある場合、手書きコードで SDK の型を直接参照する箇所を追従させます。
 3. 生成コードの再生成の要否を判断します。必要なら `make generate-iaas-api`、`make generate-api`、`make generate-wiring` を実行します。生成コードは直接編集しません。
 4. ユーザー向け挙動の変化を確認します。JSON 出力のフィールド名や型が変わる場合は、ヘルプ文言、チュートリアル、baseline テスト (`internal/cli` の `TestRequestCommandCoverageBaseline`、`test/tutorials/baseline.txt`) の見直しが必要です。
-5. 追従の設計判断 (未指定値の扱い、出力の互換性、スキーマの省略値) が必要な場合は、ユーザーと確認してから進め、判断を ADR または設計文書に記録します。
+5. 追従の設計判断 (未指定値の扱い、出力の互換性、スキーマの省略値) が必要な場合は、ユーザーと確認してから進めます。
 
 ### 3. 更新と検証
 
@@ -55,8 +55,8 @@ diff "$(go env GOMODCACHE)/github.com/sacloud/sacloud-sdk-go@vX.Y.Z/api/<domain>
 3. 手順 2 で必要と判断した場合、生成コードを再生成します。
 4. `go build ./...` でビルドを確認します。
 5. `go test ./...` を実行します。変更のあったドメインは重点的に、必要なら `-race` も実行します。サブモジュールを含めた全体の検証は `make test` で行えます。
-6. `make lint-go` を実行します。`make test` と `make lint-go` は `SUBMODULES` の各モジュールにも実行されるため、ルートモジュール単独の実行より広い範囲を検証できます。Markdown を変更した場合は `make lint-text` も実行します。
-7. ユーザー向け挙動が変わる場合は、実際のコマンド出力とヘルプ・チュートリアルを照合し、該当コマンドのライブ E2E の要否をユーザーと確認します。実行する場合は [`generate-skr-api-command`](../generate-skr-api-command/SKILL.md) と [`apigen-iaas`](../apigen-iaas/SKILL.md) の E2E 要件に従います。
+6. `make lint-go` を実行します。`make test` と `make lint-go` は `SUBMODULES` の各モジュールにも実行されるため、ルートモジュール単独の実行より広い範囲を検証できます。
+7. ユーザー向け挙動が変わる場合は、実際のコマンド出力とヘルプ・チュートリアルを照合し、該当コマンドの E2E シナリオを見直します。
 8. 生成コードを再生成した場合は、baseline テストの更新漏れを確認します。
 
 ### 4. 記録と PR
@@ -66,8 +66,8 @@ diff "$(go env GOMODCACHE)/github.com/sacloud/sacloud-sdk-go@vX.Y.Z/api/<domain>
    - ogen 定義の変更有無 (無変更ならその確認結果)。
    - skr 側の影響と、追従・不要の判断根拠。
    - 検証結果 (テスト、lint、ライブ E2E の実施有無)。
-2. ogen 定義の変更に伴うユーザー向け挙動の変更は、ADR または設計文書に記録します。ogen 定義が無変更で挙動変更がない場合、ADR は不要です。
-3. `PLAN.md` に実装状況を記録している範囲に影響する場合は、`PLAN.md` も更新します。
+2. ogen 定義の変更に伴ってユーザー向け挙動が変わる場合は、ヘルプ、マニュアル、チュートリアルを更新します。
+3. 対応するドメインやリソースの範囲が変わる場合は、`PLAN.md` も更新します。
 
 ## 更新の確認タイミング
 
