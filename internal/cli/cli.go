@@ -43,6 +43,7 @@ import (
 	"github.com/sacloud/skr/internal/secretmanagerapi"
 	"github.com/sacloud/skr/internal/securitycontrolapi"
 	"github.com/sacloud/skr/internal/serviceendpointgatewayapi"
+	"github.com/sacloud/skr/internal/simplemq"
 	"github.com/sacloud/skr/internal/simplemqapi"
 	"github.com/sacloud/skr/internal/simplenotificationapi"
 	"github.com/sacloud/skr/internal/workflowsapi"
@@ -66,6 +67,7 @@ type cli struct {
 	EventbusAPI               eventbusapi.Commands               `cmd:"" name:"eventbus-api" help:"スケジュールまたはイベント検知をきっかけにジョブを実行する EventBus を操作します。CommonServiceItem 操作は --provider-class で種別 (eventbusprocessconfiguration、eventbusschedule、eventbustrigger) を指定します。実行先を eventbusprocessconfiguration で定義し、スケジュールまたはトリガーから参照します。認証には SDK のプロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数を使用します。結果は JSON で出力します。--query で必要な項目を抽出できます。ジョブ実行はベストエフォート型で、厳密なリアルタイム性は保証されません。詳細: https://manual.sakura.ad.jp/cloud/appliance/eventbus/about.html"`
 	Eventbus                  eventbus.Commands                  `cmd:"" name:"eventbus" help:"EventBus の実行設定、スケジュール、トリガーを操作します。実行設定でジョブの宛先を定義し、スケジュール (開始日時からの繰り返し) またはトリガー (イベント検知) から実行します。宛先別の個別フラグで入力し、完全な JSON 入力が必要なときは eventbus-api を使ってください。実行設定の secret は --secret-file で指定した保護したファイルまたは標準入力から読み込みます。SDK のプロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。ジョブ実行はベストエフォート型で、厳密なリアルタイム性は保証されません。詳細: https://manual.sakura.ad.jp/cloud/appliance/eventbus/about.html"`
 	SimpleMQAPI               simplemqapi.Commands               `cmd:"" name:"simplemq-api" help:"SimpleMQ のキュー管理 API とメッセージ API を操作します。キュー管理 API は SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。メッセージ API はキューの API キーを --api-key-file から読み込みます。結果は JSON で出力します。--query で必要な項目を抽出できます。"`
+	SimpleMQ                  simplemq.Commands                  `cmd:"" name:"simplemq" help:"SimpleMQ の高レベル操作です。メッセージ本文の Base64 エンコードとデコードを自動で行う送信 (send) と受信 (receive) を提供します。ファイルや標準入力からの複数メッセージの送信、メッセージが届くまで待つ受信、受信後の削除ができます。キューの管理と、メッセージの削除・可視性タイムアウトの延長は simplemq-api を使ってください。メッセージの送受信はキューの API キーで認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/appliance/simplemq/index.html"`
 	SimpleNotificationAPI     simplenotificationapi.Commands     `cmd:"" name:"simple-notification-api" help:"さくらのクラウド シンプル通知の通知先、通知先グループ、ルーティング設定、通知履歴を操作します。グループへの通知送信は実際の通知を発生させます。通知の到達は保証されず、結果は通知履歴でも確認してください。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/appliance/simplenotification/about.html"`
 	NetworkingSuiteAPI        networkingsuiteapi.Commands        `cmd:"" name:"networking-suite-api" help:"ネットワークスイートのサブネットグループ、サブネット、サーバ NIC 接続、IP アドレスを操作します。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。API エンドポイントは SDK の既定値を使います。対象ゾーンに合わせる場合は SAKURA_ENDPOINTS_NETWORKING_SUITE を設定してください。Create/Update はフラグまたは --request JSON で入力します。SRN はリソース一覧や参照結果から取得します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/network/networking-suite/index.html"`
 	AppRunDedicatedAPI        apprundedicatedapi.Commands        `cmd:"" name:"apprun-dedicated-api" help:"専用ワーカノード上でコンテナを実行する AppRun 専有型のクラスタ、アプリケーションなどを操作します。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/apprun-dedicated/about.html"`
@@ -153,6 +155,7 @@ func newCLI() *cli {
 	result.initMonitoringSuiteAPI()
 	result.initServiceEndpointGatewayAPI()
 	result.initSimpleMQMessage()
+	result.initSimpleMQ()
 	result.initHTTP()
 	return result
 }

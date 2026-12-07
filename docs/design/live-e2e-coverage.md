@@ -18,6 +18,7 @@
 | `test/e2e/c0nfig` | config の current / list / show / create / edit / use(6) | 全コマンド実装済み |
 | `test/e2e/http` | http(1) | 全コマンド実装済み。2026-10-28 に testing.T ベースのシナリオテストへ移行し、ライブで正常応答を確認済み |
 | `test/e2e/simplemq` | queue 8操作、message 4操作(12) | 全コマンド実装済み。2026-10-27 に testing.T ベースのシナリオテストへ移行し、ライブで正常応答を確認済み |
+| `test/e2e/simplemq` (高レベル) | send、receive(2) | シナリオ実装済み、ライブ未実施。2026-12-04 に sakumock を相手にしたドライランで成功を確認済み ([SimpleMQ 高レベルコマンド設計](simplemq.md)) |
 | `test/e2e/simple-notification` | CommonServiceItem 5、専用操作 4、履歴 2(11) | 全コマンド実装済み。2026-10-27 に testing.T ベースのシナリオテストへ移行し、ライブで正常応答を確認済み。2026-11-09 に [ADR 0074](../adr/0074-api-command-name-structure.md) の operationId 由来のフラット名へ移行し、ライブで再確認済み |
 | `test/e2e/container-registry-api` | registry 5操作、user 4操作(9) | 全コマンド実装済み |
 | `test/e2e/networking-suite` | subnet-group 5、subnet 5、interface-connection 2、address 2(14) | 全コマンド実装済み。2026-10-28 に testing.T ベースのシナリオテストへ移行し、ライブで正常応答を確認済み |

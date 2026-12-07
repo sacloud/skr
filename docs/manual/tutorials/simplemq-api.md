@@ -7,7 +7,7 @@
 
 ## 前提条件
 
-- `skr simplemq-api` が利用でき、SDK のプロファイルまたは `SAKURA_ACCESS_TOKEN` と `SAKURA_ACCESS_TOKEN_SECRET` が設定されていること。
+- `skr simplemq-api` と `skr simplemq` が利用でき、SDK のプロファイルまたは `SAKURA_ACCESS_TOKEN` と `SAKURA_ACCESS_TOKEN_SECRET` が設定されていること。
 - キューを管理する API キーに「作成・削除」のアクセスレベルがあること（[SimpleMQ API 利用の基本手順](https://manual.sakura.ad.jp/cloud/appliance/simplemq/api.html)）。
 - この例ではキュー名 `simplemq-tutorial-UNIQUE-SUFFIX` と説明 `simplemq-tutorial/UNIQUE-SUFFIX` を使います。`UNIQUE-SUFFIX` は英数字とハイフンで構成する未使用の値に置き換えてください。
 
@@ -25,8 +25,8 @@ $ skr simplemq-api --help
 $ skr simplemq-api create-queue --help
 $ skr simplemq-api update-queue --help
 $ skr simplemq-api rotate-api-key --help
-$ skr simplemq-api send-message --help
-$ skr simplemq-api receive-message --help
+$ skr simplemq send --help
+$ skr simplemq receive --help
 $ skr simplemq-api extend-message-timeout --help
 $ skr simplemq-api delete-message --help
 ```
@@ -98,18 +98,24 @@ $ umask 077
 $ skr simplemq-api rotate-api-key "$QUEUE_ID" --query-raw '.APIKey' > simplemq.key
 ```
 
-キュー名は `QUEUE-NAME` の値に置き換えます。メッセージ本文は API 定義に従い、最大256000文字で、英数字と `+`、`/`、`=` のみを使います。次の例では `HelloSimpleMQ` を送信し、受信したメッセージの `id` をコマンド置換で `MESSAGE_ID` に取り込みます。キューに受信できるメッセージがない場合は `MESSAGE_ID` が `null` になるため、少し待ってから受信し直してください。
+キュー名は `QUEUE-NAME` の値に置き換えます。メッセージの送受信には、高レベルコマンドの `skr simplemq send` と `skr simplemq receive` を使います。メッセージ API が受け付ける本文は英数字と `+`、`/`、`=` で構成する文字列のため、`send` は本文を Base64 にエンコードして送信し、`receive` は受信した本文をデコードして出力します ([SimpleMQ の高レベルコマンド](../simplemq.md))。
+
+次の例では `Hello, SimpleMQ!` を送信して受信します。`receive` はメッセージの配列を出力するため、先頭のメッセージの `ID` をコマンド置換で `MESSAGE_ID` に取り込みます。`--wait` を付けると、メッセージが届くまで `--wait-timeout` を上限に待ちます。上限までに受信できなかった場合は `MESSAGE_ID` が `null` になるため、受信し直してください。
 
 ```console
-$ skr simplemq-api send-message --queue-name QUEUE-NAME --api-key-file simplemq.key --content HelloSimpleMQ
-$ MESSAGE_ID=$(skr simplemq-api receive-message --queue-name QUEUE-NAME --api-key-file simplemq.key --query-raw '.[0].id')
+$ skr simplemq send --queue-name QUEUE-NAME --api-key-file simplemq.key 'Hello, SimpleMQ!'
+$ MESSAGE_ID=$(skr simplemq receive --queue-name QUEUE-NAME --api-key-file simplemq.key --wait --wait-timeout 30s --query-raw '.[0].ID')
 ```
 
-送信結果の `id` と受信したメッセージの `id` が同じメッセージを指します。
+`send` が出力する `ID` と受信したメッセージの `ID` が同じメッセージを指します。受信結果の `Content` はデコードした本文の `Hello, SimpleMQ!` です。
+
+受信と同時に処理を完了できる場合は、`receive` に `--delete` を付けると受信したメッセージを削除できます。この手順では、続けて可視性タイムアウトの延長を確認するため、ここでは削除しません。
+
+本文を Base64 へエンコードせず送受信する場合は、低レベルの `skr simplemq-api send-message --content` と `skr simplemq-api receive-message` を使います。高レベルコマンドの `send` は `send-message`、`receive` は `receive-message` と `delete-message` に対応します。
 
 受信リクエストはキュー内の古いメッセージから配信します。配信保証は At least once です。同じメッセージを複数回受信する場合があるため、アプリケーション側で重複を避ける設計にしてください（[シンプルMQの基本情報](https://manual.sakura.ad.jp/cloud/appliance/simplemq/about.html)）。
 
-処理に可視性タイムアウトより長い時間がかかる場合は、受信したメッセージのタイムアウトを延長します。延長結果にはメッセージの全文が含まれるため、`content` が送信した `HelloSimpleMQ` と一致することを確認してください。処理が終わったら、そのメッセージを削除します。
+処理に可視性タイムアウトより長い時間がかかる場合は、受信したメッセージのタイムアウトを延長します。可視性タイムアウトの延長とメッセージ ID を指定した削除は、低レベルの `skr simplemq-api` で行います。延長結果にはメッセージの全文が含まれ、`content` は送信した本文を Base64 にエンコードした文字列です。処理が終わったら、そのメッセージを削除します。
 
 ```console
 $ skr simplemq-api extend-message-timeout --queue-name QUEUE-NAME --api-key-file simplemq.key "$MESSAGE_ID"
