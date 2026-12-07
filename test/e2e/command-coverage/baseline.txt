@@ -412,8 +412,8 @@ simple-notification-api read-notification-history live
 simple-notification-api reorder-notification-routing live
 simple-notification-api send-notification live
 simple-notification-api update-common-service-item live
-simplemq receive implemented sakumock を相手にしたドライランのみ実施
-simplemq send implemented sakumock を相手にしたドライランのみ実施
+simplemq receive live
+simplemq send live
 simplemq-api clear-queue live
 simplemq-api create-queue live
 simplemq-api delete-message live
