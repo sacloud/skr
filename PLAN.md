@@ -155,7 +155,7 @@ SDK の `api` 直下には、IaaS 以外に次の API ドメインがありま�
 
 ## ライブ E2E の実行履歴
 
-ライブ E2E は、公開するすべての末端サブコマンドを検証対象とする [ADR 0058](docs/adr/0058-live-e2e-command-coverage.md) の方針で実行してきました。この方針は [ADR 0101](docs/adr/0101-reduce-duplicated-records.md) が置き換えました。現在は E2E シナリオの用意が必須で、実行先は sakumock を基本とし、実環境へのライブ実行は利用者が明示的に依頼したときだけ行います。末端コマンドごとの現在の状況は [`test/e2e/command-coverage/baseline.txt`](test/e2e/command-coverage/baseline.txt) を基準にします。以下は、2026-10-23 に末端コマンド一覧と runner 実装を突合したのちのライブ実行の履歴です。
+ライブ E2E は、公開するすべての末端サブコマンドを検証対象とする [ADR 0058](docs/adr/0058-live-e2e-command-coverage.md) の方針で実行してきました。この方針は [ADR 0101](docs/adr/0101-reduce-duplicated-records.md) が置き換えました。現行の規約は [`AGENTS.md`](AGENTS.md) を、末端コマンドごとの現在の状況は [`test/e2e/command-coverage/baseline.txt`](test/e2e/command-coverage/baseline.txt) を参照してください。以下は、2026-10-23 に末端コマンド一覧と runner 実装を突合したのちのライブ実行の履歴です。
 
 タスク3完了時点で多くの runner が対象コマンドを網羅し、未検証は apprun-dedicated-api の35コマンドでした。
 

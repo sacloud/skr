@@ -3,7 +3,7 @@
 - 調査日: 2026-10-23
 - 根拠: [ADR 0058](../adr/0058-live-e2e-command-coverage.md)
 
-この文書は 2026-10-23 時点の調査記録です。ライブ E2E を全末端コマンドで必須とする [ADR 0058](../adr/0058-live-e2e-command-coverage.md) の方針は、[ADR 0101](../adr/0101-reduce-duplicated-records.md) が置き換えました。現在は E2E シナリオの用意が必須で、実行先は sakumock を基本とし、実環境へのライブ実行は利用者が明示的に依頼したときだけ行います。末端コマンドごとの現在の状況は [`test/e2e/command-coverage/baseline.txt`](../../test/e2e/command-coverage/baseline.txt) を基準にしてください。
+この文書は 2026-10-23 時点の調査記録です。ライブ E2E を全末端コマンドで必須とする [ADR 0058](../adr/0058-live-e2e-command-coverage.md) の方針は、[ADR 0101](../adr/0101-reduce-duplicated-records.md) が置き換えました。現行の規約は [`AGENTS.md`](../../AGENTS.md) を、末端コマンドごとの現在の状況は [`test/e2e/command-coverage/baseline.txt`](../../test/e2e/command-coverage/baseline.txt) を参照してください。
 
 ## 調査方法
 
