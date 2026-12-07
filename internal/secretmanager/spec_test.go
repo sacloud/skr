@@ -20,7 +20,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-//go:fix inline
 func TestParseSecretSpec(t *testing.T) {
 	for _, test := range []struct {
 		name string
