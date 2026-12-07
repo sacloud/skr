@@ -44,6 +44,7 @@
 - [EventBus の高レベルコマンド](eventbus.md)
 - [NFS の高レベルコマンド](nfs.md)
 - [SimpleMQ の高レベルコマンド](simplemq.md)
+- [シークレットマネージャーの高レベルコマンド](secretmanager.md)
 
 ## 共通機能
 

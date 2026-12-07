@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/json"
+	"os/exec"
 	"testing"
 
 	"github.com/sacloud/skr/test/e2e/internal/helper"
@@ -18,6 +19,8 @@ import (
 // Vault とシークレットを削除し、作成した KMS キーの削除を予約します。
 // 既存の KMS キーは変更しません。
 // `secret unveil` の出力には秘密情報が含まれるため、実行記録からは非表示にします。
+// 高レベルコマンド `skr secretmanager` の export と exec も、作成したシークレットを使って検証します。
+// export の出力は実行記録から非表示にし、exec は値を引数にも出力にも含めずに照合します。
 func TestScenarioSecretManager(t *testing.T) {
 	h := helper.New(t, "secretmanager-api",
 		"シークレット保管庫 (Vault) とシークレットの作成・参照・一覧・更新・取得・削除が正しく動作することを確認する")
@@ -129,6 +132,31 @@ func TestScenarioSecretManager(t *testing.T) {
 	// 過去のバージョンも取得できることを確認する
 	unveiledV1 := unveilSecretManagerSecret(t, h, vaultID, secretName, "1")
 	require.Equal(t, secretValue1, unveiledV1, "unveiled value should match version 1")
+
+	// 高レベルコマンド: シークレットを export 文として出力する (最新バージョン)
+	// stdout に秘密情報が含まれるため実行記録から非表示にする
+	envName := secretManagerEnvName(secretName)
+	exported := exportSecretManagerSecret(t, h, vaultID, "name="+secretName)
+	require.Equal(t, "export "+envName+"='"+secretValue2+"'\n", exported,
+		"export should print the latest secret value as a shell export statement")
+
+	// 高レベルコマンド: シークレットを環境変数に設定してコマンドを実行する (最新バージョン)
+	// 期待値は引数に含めず、テストプロセスの環境変数経由でコマンドへ渡して比較する
+	execSecretManagerSecretMatches(t, h, vaultID, "name="+secretName, envName, secretValue2,
+		"シークレットを環境変数に設定してコマンドを実行し、最新バージョンの値が渡ることを確認する")
+
+	// 過去のバージョンも環境変数に設定できることを確認する
+	execSecretManagerSecretMatches(t, h, vaultID, "name="+secretName+",version=1", envName, secretValue1,
+		"バージョンを指定したシークレットを環境変数に設定してコマンドを実行し、その値が渡ることを確認する")
+
+	// 実行したコマンドの終了コードがそのまま返ることを確認する
+	_, stderr, err := h.CallAllowingFailure(t, "実行したコマンドの終了コードがそのまま返ることを確認する",
+		"secretmanager", "exec", "--vault-id", vaultID, "--secret", "name="+secretName,
+		"--", "sh", "-c", "exit 7")
+	var exitErr *exec.ExitError
+	require.ErrorAs(t, err, &exitErr, "exec should fail with the command exit code: %s", stderr)
+	require.Equal(t, 7, exitErr.ExitCode(), "exec should return the exit code of the command: %s", stderr)
+	require.Empty(t, stderr, "exec should not print an error message for the command exit code")
 }
 
 // scenarioKmsKey はシナリオで作成した KMS キーの参照に使うフィールドです。

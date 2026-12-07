@@ -124,6 +124,26 @@ func TestEvidenceCommands(t *testing.T) {
 	require.Empty(t, evidence.Unknown)
 }
 
+// TestEvidenceCommandsSkipsMockReports は、モックを対象にした実行記録を
+// ライブの証跡として収集しないことを確認する。
+func TestEvidenceCommandsSkipsMockReports(t *testing.T) {
+	leaves := []string{"simplemq send", "simplemq receive"}
+	root := t.TempDir()
+	dir := filepath.Join(root, "simplemq", "e2e-output")
+	require.NoError(t, os.MkdirAll(dir, 0750))
+	report := func(target, command string) []byte {
+		return []byte("# simplemq\n送受信を確認する\n\n**total duration**:\n1s\n\n**target**:\n" + target +
+			"\n\n## 実行する\n\n**command**:\n```\n" + command + "\n```\n")
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "simplemq-20261204000000.md"), report("mock", "skr simplemq send --queue-name q"), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "simplemq-20261205000000.md"), report("live", "skr simplemq receive --queue-name q"), 0600))
+
+	evidence, err := EvidenceCommands(root, leaves)
+	require.NoError(t, err)
+	require.Equal(t, map[string]struct{}{"simplemq receive": {}}, evidence.Commands)
+	require.Empty(t, evidence.Unknown)
+}
+
 func TestEvidenceCommandsReportsUnknownLines(t *testing.T) {
 	leaves := []string{"version"}
 	root := t.TempDir()

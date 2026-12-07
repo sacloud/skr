@@ -26,10 +26,6 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
-      - name: Setup tools
-        run: | 
-          make tools
-
       - name: make test
         run: |
           make test
