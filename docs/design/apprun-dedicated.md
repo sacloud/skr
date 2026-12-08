@@ -363,7 +363,7 @@ deploy の反映待ち失敗時の後片付けを `test/e2e/apprun-dedicated/sce
 ## 将来課題
 
 - `verify` (依存リソースの妥当性確認) や単独の `wait` コマンドなど、ecspresso 由来の追加操作。要望が明確になった時点で設計します。
-- クラスタロードバランサの参照・更新 (`read-cluster-load-balancer`、`patch-cluster-load-balancer`) と limits の参照 (`read-limits`) は低レベル層の課題として [#202](https://github.com/sacloud/skr/issues/202) で対応します。高レベル層では扱いません。
+- クラスタロードバランサの参照・更新 (`read-cluster-load-balancer`、`patch-cluster-load-balancer`) と limits の参照 (`read-limits`) は低レベル層の課題として [#339](https://github.com/sacloud/skr/issues/339) で対応します。高レベル層では扱いません。
 - Jsonnet など定義の生成支援は対象外です ([ADR 0079](../adr/0079-apprun-dedicated-high-level-commands.md))。利用手順が固まった後、外部テンプレートの案内だけを行うかどうかを再検討します。
 - ポーリング間隔と既定のタイムアウト値は、ライブ観察が可能になった時点で見直します。
 - `render` で `registryPasswordAction` を含むバージョン作成リクエストの確認表示が必要かどうかは、実装後の利用確認で判断します。
