@@ -28,13 +28,13 @@ operationId から名前を機械派生する方式では、このような課�
 ## 命名規則
 
 1. SDK (`sacloud-sdk-go` v0.7.0) の各ドメインには OpenAPI spec が同梱され、各操作に `operationId` が定義されています。spec の配置は `api/<domain>/openapi/` です。
-2. SDK は ogen が生成するコードで `operationId` を operation 名 (PascalCase) に正規化します。snake_case を含む `service-endpoint-gateway` の `seg_apply` は、この段階で `SegApply` に正規化されます。
-3. operation 名を Kong と同じ camelcase 処理で語に分割し、ハイフンで結合して小文字化します。これが末端サブコマンド名です。たとえば `rotateAPIKey` → `rotate-api-key`、`segStatus_getPowerStatus` → `seg-status-get-power-status`、`sendMessage` → `send-message` になります。
+2. SDK は ogen が生成するコードで `operationId` を operation 名 (PascalCase) に正規化します。SDK v0.8.0 時点で対象ドメインの operationId はすべて camelCase です (例: `readServiceEndpointGateway`)。
+3. operation 名を Kong と同じ camelcase 処理で語に分割し、ハイフンで結合して小文字化します。これが末端サブコマンド名です。たとえば `rotateAPIKey` → `rotate-api-key`、`readServiceEndpointGatewayPowerStatus` → `read-service-endpoint-gateway-power-status`、`sendMessage` → `send-message` になります。
 4. `security-control` は spec を SDK に同梱しておらず、ogen 生成コードの定数が機械的な根拠になります。
 
 命名の根拠は SDK の spec と ogen 生成コードです。
 
-- spec: `api/<domain>/openapi/*.json|yaml` ([sacloud-sdk-go v0.7.0](https://github.com/sacloud/sacloud-sdk-go/tree/v0.7.0))
+- spec: `api/<domain>/openapi/*.json|yaml` ([sacloud-sdk-go v0.8.0](https://github.com/sacloud/sacloud-sdk-go/tree/v0.8.0))
 - operation 名の定数: `api/<domain>/apis/**/oas_operations_gen.go`
 
 ## CommonServiceItem 操作の統合
@@ -77,6 +77,8 @@ operationId 機械派生に移行する際、この 2 ドメインでは spec �
 ## 対応表
 
 全コマンドの現在と変更後を示します。CommonServiceItem 操作の統合では、3 つのリソースの同名操作が 1 つのコマンドになります。操作の追加・削除時は、この表と SDK の spec を一致させてください。
+
+2026-12 の SDK v0.8.0 で `object-storage`、`security-control`、`service-endpoint-gateway` の 3 ドメインは、公式 OpenAPI 定義の更新により operationId が改名されました。下表の operationId と変更後のコマンド名は現行の spec に一致させてあり、対応するコマンド名も v0.8.0 への追従で変更済みです。
 
 **apprun-api**
 | 現在のコマンド名 | operationId | 変更後のコマンド名 |
@@ -284,27 +286,27 @@ operationId 機械派生に移行する際、この 2 ドメインでは spec �
 | `skr object-storage-api bucket replication disable` | `deleteBucketReplication` | `skr object-storage-api delete-bucket-replication` |
 | `skr object-storage-api permission delete` | `deletePermission` | `skr object-storage-api delete-permission` |
 | `skr object-storage-api permission access-key delete` | `deletePermissionKey` | `skr object-storage-api delete-permission-key` |
-| `skr object-storage-api account read` | `getAccount` | `skr object-storage-api get-account` |
-| `skr object-storage-api account access-key read` | `getAccountKey` | `skr object-storage-api get-account-key` |
-| `skr object-storage-api account access-key list` | `getAccountKeys` | `skr object-storage-api get-account-keys` |
-| `skr object-storage-api bucket encryption read` | `getBucketEncryption` | `skr object-storage-api get-bucket-encryption` |
-| `skr object-storage-api site status bucket-metering` | `getBucketMetering` | `skr object-storage-api get-bucket-metering` |
-| `skr object-storage-api bucket penalty` | `getBucketPenalty` | `skr object-storage-api get-bucket-penalty` |
-| `skr object-storage-api bucket quota` | `getBucketQuota` | `skr object-storage-api get-bucket-quota` |
-| `skr object-storage-api bucket replication read` | `getBucketReplication` | `skr object-storage-api get-bucket-replication` |
-| `skr object-storage-api bucket usage` | `getBucketUsage` | `skr object-storage-api get-bucket-usage` |
-| `skr object-storage-api site read` | `getCluster` | `skr object-storage-api get-cluster` |
-| `skr object-storage-api site list` | `getClusters` | `skr object-storage-api get-clusters` |
-| `skr object-storage-api permission read` | `getPermission` | `skr object-storage-api get-permission` |
-| `skr object-storage-api permission access-key read` | `getPermissionKey` | `skr object-storage-api get-permission-key` |
-| `skr object-storage-api permission access-key list` | `getPermissionKeys` | `skr object-storage-api get-permission-keys` |
-| `skr object-storage-api permission list` | `getPermissions` | `skr object-storage-api get-permissions` |
-| `skr object-storage-api site plans` | `getPlans` | `skr object-storage-api get-plans` |
-| `skr object-storage-api site status quota` | `getQuota` | `skr object-storage-api get-quota` |
-| `skr object-storage-api site status read` | `getStatus` | `skr object-storage-api get-status` |
+| `skr object-storage-api account read` | `readAccount` | `skr object-storage-api read-account` |
+| `skr object-storage-api account access-key read` | `readAccountKey` | `skr object-storage-api read-account-key` |
+| `skr object-storage-api account access-key list` | `listAccountKeys` | `skr object-storage-api list-account-keys` |
+| `skr object-storage-api bucket encryption read` | `readBucketEncryption` | `skr object-storage-api read-bucket-encryption` |
+| `skr object-storage-api site status bucket-metering` | `listBucketMetering` | `skr object-storage-api list-bucket-metering` |
+| `skr object-storage-api bucket penalty` | `readBucketPenalty` | `skr object-storage-api read-bucket-penalty` |
+| `skr object-storage-api bucket quota` | `readBucketQuota` | `skr object-storage-api read-bucket-quota` |
+| `skr object-storage-api bucket replication read` | `readBucketReplication` | `skr object-storage-api read-bucket-replication` |
+| `skr object-storage-api bucket usage` | `readBucketUsage` | `skr object-storage-api read-bucket-usage` |
+| `skr object-storage-api site read` | `readCluster` | `skr object-storage-api read-cluster` |
+| `skr object-storage-api site list` | `listClusters` | `skr object-storage-api list-clusters` |
+| `skr object-storage-api permission read` | `readPermission` | `skr object-storage-api read-permission` |
+| `skr object-storage-api permission access-key read` | `readPermissionKey` | `skr object-storage-api read-permission-key` |
+| `skr object-storage-api permission access-key list` | `listPermissionKeys` | `skr object-storage-api list-permission-keys` |
+| `skr object-storage-api permission list` | `listPermissions` | `skr object-storage-api list-permissions` |
+| `skr object-storage-api site plans` | `listPlans` | `skr object-storage-api list-plans` |
+| `skr object-storage-api site status quota` | `readQuota` | `skr object-storage-api read-quota` |
+| `skr object-storage-api site status read` | `readStatus` | `skr object-storage-api read-status` |
 | `skr object-storage-api bucket list` | `listBuckets` | `skr object-storage-api list-buckets` |
-| `skr object-storage-api bucket replication enable` | `postBucketReplication` | `skr object-storage-api post-bucket-replication` |
-| `skr object-storage-api bucket encryption enable` | `putBucketEncryption` | `skr object-storage-api put-bucket-encryption` |
+| `skr object-storage-api bucket replication enable` | `createBucketReplication` | `skr object-storage-api create-bucket-replication` |
+| `skr object-storage-api bucket encryption enable` | `updateBucketEncryption` | `skr object-storage-api update-bucket-encryption` |
 | `skr object-storage-api permission update` | `updatePermission` | `skr object-storage-api update-permission` |
 
 **secretmanager-api**
@@ -323,32 +325,32 @@ operationId 機械派生に移行する際、この 2 ドメインでは spec �
 **security-control-api**
 | 現在のコマンド名 | operationId | 変更後のコマンド名 |
 | --- | --- | --- |
-| `skr security-control-api automated-action create` | `automatedActionsCreate` | `skr security-control-api automated-actions-create` |
-| `skr security-control-api automated-action delete` | `automatedActionsDelete` | `skr security-control-api automated-actions-delete` |
-| `skr security-control-api automated-action list` | `automatedActionsList` | `skr security-control-api automated-actions-list` |
-| `skr security-control-api automated-action read` | `automatedActionsRead` | `skr security-control-api automated-actions-read` |
-| `skr security-control-api automated-action update` | `automatedActionsUpdate` | `skr security-control-api automated-actions-update` |
-| `skr security-control-api evaluation-rule list` | `evaluationRulesList` | `skr security-control-api evaluation-rules-list` |
-| `skr security-control-api evaluation-rule read` | `evaluationRulesRead` | `skr security-control-api evaluation-rules-read` |
-| `skr security-control-api evaluation-rule update` | `evaluationRulesUpdate` | `skr security-control-api evaluation-rules-update` |
-| `skr security-control-api activation create` | `projectActivationCreate` | `skr security-control-api project-activation-create` |
-| `skr security-control-api activation read` | `projectActivationRead` | `skr security-control-api project-activation-read` |
-| `skr security-control-api activation update` | `projectActivationUpdate` | `skr security-control-api project-activation-update` |
+| `skr security-control-api automated-action create` | `createAutomatedAction` | `skr security-control-api create-automated-action` |
+| `skr security-control-api automated-action delete` | `deleteAutomatedAction` | `skr security-control-api delete-automated-action` |
+| `skr security-control-api automated-action list` | `listAutomatedActions` | `skr security-control-api list-automated-actions` |
+| `skr security-control-api automated-action read` | `readAutomatedAction` | `skr security-control-api read-automated-action` |
+| `skr security-control-api automated-action update` | `updateAutomatedAction` | `skr security-control-api update-automated-action` |
+| `skr security-control-api evaluation-rule list` | `listEvaluationRules` | `skr security-control-api list-evaluation-rules` |
+| `skr security-control-api evaluation-rule read` | `readEvaluationRule` | `skr security-control-api read-evaluation-rule` |
+| `skr security-control-api evaluation-rule update` | `updateEvaluationRule` | `skr security-control-api update-evaluation-rule` |
+| `skr security-control-api activation create` | `createActivation` | `skr security-control-api create-activation` |
+| `skr security-control-api activation read` | `readActivation` | `skr security-control-api read-activation` |
+| `skr security-control-api activation update` | `updateActivation` | `skr security-control-api update-activation` |
 
 **service-endpoint-gateway-api**
 | 現在のコマンド名 | operationId | 変更後のコマンド名 |
 | --- | --- | --- |
-| `skr service-endpoint-gateway-api appliance read-interface` | `segInterface_getInterface` | `skr service-endpoint-gateway-api seg-interface-get-interface` |
-| `skr service-endpoint-gateway-api appliance shutdown` | `segStatus_deletePowerStatus` | `skr service-endpoint-gateway-api seg-status-delete-power-status` |
-| `skr service-endpoint-gateway-api appliance read-power-status` | `segStatus_getPowerStatus` | `skr service-endpoint-gateway-api seg-status-get-power-status` |
-| `skr service-endpoint-gateway-api appliance reset` | `segStatus_resetPowerStatus` | `skr service-endpoint-gateway-api seg-status-reset-power-status` |
-| `skr service-endpoint-gateway-api appliance power-on` | `segStatus_updatePowerStatus` | `skr service-endpoint-gateway-api seg-status-update-power-status` |
-| `skr service-endpoint-gateway-api appliance apply` | `seg_apply` | `skr service-endpoint-gateway-api seg-apply` |
-| `skr service-endpoint-gateway-api appliance create` | `seg_create` | `skr service-endpoint-gateway-api seg-create` |
-| `skr service-endpoint-gateway-api appliance delete` | `seg_delete` | `skr service-endpoint-gateway-api seg-delete` |
-| `skr service-endpoint-gateway-api appliance read` | `seg_get` | `skr service-endpoint-gateway-api seg-get` |
-| `skr service-endpoint-gateway-api appliance list` | `seg_list` | `skr service-endpoint-gateway-api seg-list` |
-| `skr service-endpoint-gateway-api appliance update` | `seg_update` | `skr service-endpoint-gateway-api seg-update` |
+| `skr service-endpoint-gateway-api appliance read-interface` | `readServiceEndpointGatewayInterface` | `skr service-endpoint-gateway-api read-service-endpoint-gateway-interface` |
+| `skr service-endpoint-gateway-api appliance shutdown` | `powerOffServiceEndpointGateway` | `skr service-endpoint-gateway-api power-off-service-endpoint-gateway` |
+| `skr service-endpoint-gateway-api appliance read-power-status` | `readServiceEndpointGatewayPowerStatus` | `skr service-endpoint-gateway-api read-service-endpoint-gateway-power-status` |
+| `skr service-endpoint-gateway-api appliance reset` | `resetServiceEndpointGateway` | `skr service-endpoint-gateway-api reset-service-endpoint-gateway` |
+| `skr service-endpoint-gateway-api appliance power-on` | `powerOnServiceEndpointGateway` | `skr service-endpoint-gateway-api power-on-service-endpoint-gateway` |
+| `skr service-endpoint-gateway-api appliance apply` | `applyServiceEndpointGatewayConfig` | `skr service-endpoint-gateway-api apply-service-endpoint-gateway-config` |
+| `skr service-endpoint-gateway-api appliance create` | `createServiceEndpointGateway` | `skr service-endpoint-gateway-api create-service-endpoint-gateway` |
+| `skr service-endpoint-gateway-api appliance delete` | `deleteServiceEndpointGateway` | `skr service-endpoint-gateway-api delete-service-endpoint-gateway` |
+| `skr service-endpoint-gateway-api appliance read` | `readServiceEndpointGateway` | `skr service-endpoint-gateway-api read-service-endpoint-gateway` |
+| `skr service-endpoint-gateway-api appliance list` | `listServiceEndpointGateways` | `skr service-endpoint-gateway-api list-service-endpoint-gateways` |
+| `skr service-endpoint-gateway-api appliance update` | `updateServiceEndpointGateway` | `skr service-endpoint-gateway-api update-service-endpoint-gateway` |
 
 **simple-notification-api**
 | 現在のコマンド名 | operationId | 変更後のコマンド名 |

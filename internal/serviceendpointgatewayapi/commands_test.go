@@ -30,27 +30,27 @@ import (
 
 // fakeApplianceAPI は ApplianceAPI の動作を置き換えるテスト用実装です。
 type fakeApplianceAPI struct {
-	createRequest v1.ModelsApplianceApplianceCreateRequest
+	createRequest v1.ModelsApplianceCreateServiceEndpointGatewayRequest
 	createErr     error
 }
 
-func (f *fakeApplianceAPI) List(context.Context) (*v1.ModelsApplianceApplianceListResponseBody, error) {
+func (f *fakeApplianceAPI) List(context.Context) (*v1.ModelsApplianceListServiceEndpointGatewaysResponseBody, error) {
 	return nil, errors.New("not implemented")
 }
 
-func (f *fakeApplianceAPI) Read(context.Context, string) (*v1.ModelsApplianceApplianceGetResponseBody, error) {
+func (f *fakeApplianceAPI) Read(context.Context, string) (*v1.ModelsApplianceReadServiceEndpointGatewayResponseBody, error) {
 	return nil, errors.New("not implemented")
 }
 
-func (f *fakeApplianceAPI) Create(_ context.Context, request v1.ModelsApplianceApplianceCreateRequest) (*v1.ModelsApplianceApplianceCreateResponseBody, error) {
+func (f *fakeApplianceAPI) Create(_ context.Context, request v1.ModelsApplianceCreateServiceEndpointGatewayRequest) (*v1.ModelsApplianceCreateServiceEndpointGatewayResponseBody, error) {
 	f.createRequest = request
 	if f.createErr != nil {
 		return nil, f.createErr
 	}
-	return &v1.ModelsApplianceApplianceCreateResponseBody{}, nil
+	return &v1.ModelsApplianceCreateServiceEndpointGatewayResponseBody{}, nil
 }
 
-func (f *fakeApplianceAPI) Update(context.Context, string, v1.ModelsApplianceApplianceUpdateRequest) (*v1.ModelsApplianceApplianceGetResponseBody, error) {
+func (f *fakeApplianceAPI) Update(context.Context, string, v1.ModelsApplianceUpdateServiceEndpointGatewayRequest) (*v1.ModelsApplianceReadServiceEndpointGatewayResponseBody, error) {
 	return nil, errors.New("not implemented")
 }
 
@@ -62,15 +62,15 @@ func (f *fakeApplianceAPI) Delete(context.Context, string) error {
 	return errors.New("not implemented")
 }
 
-func (f *fakeApplianceAPI) ReadInterface(context.Context, string, string) (*v1.ModelsApplianceApplianceGetInterfaceResponseBody, error) {
+func (f *fakeApplianceAPI) ReadInterface(context.Context, string, string) (*v1.ModelsApplianceReadServiceEndpointGatewayInterfaceResponseBody, error) {
 	return nil, errors.New("not implemented")
 }
 
-func (f *fakeApplianceAPI) ReadPowerStatus(context.Context, string) (*v1.ModelsPowerApplianceGetPowerStatusResponseBody, error) {
+func (f *fakeApplianceAPI) ReadPowerStatus(context.Context, string) (*v1.ModelsPowerReadServiceEndpointGatewayPowerStatusResponseBody, error) {
 	return nil, errors.New("not implemented")
 }
 
-func (f *fakeApplianceAPI) PowerOn(context.Context, string) (*v1.ModelsPowerApplianceUpdatePowerStatusResponseBody, error) {
+func (f *fakeApplianceAPI) PowerOn(context.Context, string) (*v1.ModelsPowerUpdateServiceEndpointGatewayPowerStatusResponseBody, error) {
 	return nil, errors.New("not implemented")
 }
 

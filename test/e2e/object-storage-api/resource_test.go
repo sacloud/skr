@@ -30,7 +30,7 @@ type site struct {
 	ID string `json:"id"`
 }
 
-// plan は get-plans の応答から参照する項目です。
+// plan は list-plans の応答から参照する項目です。
 type plan struct {
 	Path      string `json:"service_class_path"`
 	Type      string `json:"type"`
@@ -144,7 +144,7 @@ func objectStorageSitePlanPath(siteID, planValue string) string {
 func confirmObjectStorageSite(t *testing.T, h *helper.Helper, siteID, planValue string) {
 	t.Helper()
 
-	output := h.Call(t, "利用可能なオブジェクトストレージサイト一覧を取得する", "object-storage-api", "get-clusters",
+	output := h.Call(t, "利用可能なオブジェクトストレージサイト一覧を取得する", "object-storage-api", "list-clusters",
 		"--query", "map({id,display_name,region,plan_family})")
 	sites := decodeArray[site](t, output, "sites")
 	matches := 0
@@ -155,7 +155,7 @@ func confirmObjectStorageSite(t *testing.T, h *helper.Helper, siteID, planValue 
 	}
 	require.Equal(t, 1, matches, "expected exactly one site %s, got %d", siteID, matches)
 
-	output = h.Call(t, "指定サイトの詳細を確認する", "object-storage-api", "get-cluster", siteID)
+	output = h.Call(t, "指定サイトの詳細を確認する", "object-storage-api", "read-cluster", siteID)
 	var selected site
 	require.NoError(t, json.Unmarshal(output, &selected), "decode site")
 	require.Equal(t, siteID, selected.ID, "site read identity does not match the requested site")
@@ -163,7 +163,7 @@ func confirmObjectStorageSite(t *testing.T, h *helper.Helper, siteID, planValue 
 	if planValue == "" {
 		return
 	}
-	output = h.Call(t, "指定サイトで利用可能なプラン一覧を取得する", "object-storage-api", "get-plans", siteID,
+	output = h.Call(t, "指定サイトで利用可能なプラン一覧を取得する", "object-storage-api", "list-plans", siteID,
 		"--query", "map({service_class_path,type,cluster_id,capacity_gib,fee})")
 	plans := decodeArray[plan](t, output, "plans")
 	for _, item := range plans {
@@ -251,7 +251,7 @@ func deleteObjectStorageBucket(t *testing.T, h *helper.Helper, description, site
 func listObjectStoragePermissions(t *testing.T, h *helper.Helper, description, siteID string) []permission {
 	t.Helper()
 
-	output := h.Call(t, description, "object-storage-api", "get-permissions", siteID,
+	output := h.Call(t, description, "object-storage-api", "list-permissions", siteID,
 		"--query", "map({id,display_name,bucket_controls})")
 	return decodeArray[permission](t, output, "permission list")
 }
@@ -304,7 +304,7 @@ func verifyObjectStoragePermission(t *testing.T, h *helper.Helper, description, 
 	}
 	require.Equal(t, 1, matches, "created permission ID is missing or ambiguous")
 
-	output := h.Call(t, description, "object-storage-api", "get-permission", siteID, permissionID)
+	output := h.Call(t, description, "object-storage-api", "read-permission", siteID, permissionID)
 	var actual permission
 	require.NoError(t, json.Unmarshal(output, &actual), "decode permission")
 	require.Equal(t, expected.ID, actual.ID, "permission read does not match the created permission")
@@ -406,16 +406,16 @@ func runBucketPermissionExercise(t *testing.T, h *helper.Helper, siteID, bucketN
 // objectStorageAccountKeyCommands と objectStoragePermissionKeyCommands は
 // アクセキー系コマンドの operationId 派生名です。操作の種類からコマンド名を引きます。
 var objectStorageAccountKeyCommands = map[string]string{
-	"list":   "get-account-keys",
+	"list":   "list-account-keys",
 	"create": "create-account-key",
-	"read":   "get-account-key",
+	"read":   "read-account-key",
 	"delete": "delete-account-key",
 }
 
 var objectStoragePermissionKeyCommands = map[string]string{
-	"list":   "get-permission-keys",
+	"list":   "list-permission-keys",
 	"create": "create-permission-key",
-	"read":   "get-permission-key",
+	"read":   "read-permission-key",
 	"delete": "delete-permission-key",
 }
 
@@ -505,7 +505,7 @@ func runObjectStorageKeyLifecycle(t *testing.T, h *helper.Helper, commands map[s
 func verifyObjectStorageAccount(t *testing.T, h *helper.Helper, description, siteID string, expected account) {
 	t.Helper()
 
-	output := h.Call(t, description, "object-storage-api", "get-account", siteID)
+	output := h.Call(t, description, "object-storage-api", "read-account", siteID)
 	var actual account
 	require.NoError(t, json.Unmarshal(output, &actual), "decode site account")
 	require.Equal(t, expected.ResourceID, actual.ResourceID, "site account ID changed; refusing modification")
@@ -517,7 +517,7 @@ func deleteObjectStorageAccount(t *testing.T, h *helper.Helper, siteID string, e
 	t.Helper()
 
 	output, stderr, err := h.CallAllowingFailure(t, "アカウント削除前に作成したアカウントを再照合する",
-		"object-storage-api", "get-account", siteID)
+		"object-storage-api", "read-account", siteID)
 	if err != nil {
 		require.True(t, objectStorageNotFound(stderr, "Accounts.Read"),
 			"failed to re-read the site account before deletion: %s", stderr)
@@ -537,7 +537,7 @@ func deleteObjectStorageAccount(t *testing.T, h *helper.Helper, siteID string, e
 
 	h.Call(t, "オブジェクトストレージアカウントを削除する", "object-storage-api", "delete-account", siteID)
 	_, stderr, err = h.CallAllowingFailure(t, "アカウント削除後に 404 になることを確認する",
-		"object-storage-api", "get-account", siteID)
+		"object-storage-api", "read-account", siteID)
 	require.Error(t, err, "site account still exists after deletion")
 	require.True(t, objectStorageNotFound(stderr, "Accounts.Read"),
 		"account deletion was not confirmed by an Accounts.Read API 404: %s", stderr)
@@ -549,7 +549,7 @@ func ensureObjectStorageAccount(t *testing.T, h *helper.Helper, siteID string) f
 	t.Helper()
 
 	output, stderr, err := h.CallAllowingFailure(t, "サイトアカウントの有無を確認する",
-		"object-storage-api", "get-account", siteID)
+		"object-storage-api", "read-account", siteID)
 	if err == nil {
 		var existing account
 		require.NoError(t, json.Unmarshal(output, &existing), "decode site account")
@@ -575,7 +575,7 @@ func runBucketScenario(t *testing.T, h *helper.Helper, siteID, planValue string,
 
 	// サイトアカウントが存在することを確認する
 	output, stderr, err := h.CallAllowingFailure(t, "指定サイトのアカウント情報が取得できることを確認する",
-		"object-storage-api", "get-account", siteID)
+		"object-storage-api", "read-account", siteID)
 	if err != nil {
 		require.True(t, objectStorageNotFound(stderr, "Accounts.Read"),
 			"site account must already exist: %s", stderr)
@@ -657,7 +657,7 @@ func runEncryptionLifecycle(t *testing.T, h *helper.Helper, siteID, bucket, kmsK
 	t.Helper()
 
 	read := func(description string) ([]byte, string, error) {
-		return h.CallAllowingFailure(t, description, "object-storage-api", "get-bucket-encryption", siteID, bucket)
+		return h.CallAllowingFailure(t, description, "object-storage-api", "read-bucket-encryption", siteID, bucket)
 	}
 	// 設定が存在しない場合は true。読み取りの失敗が不在以外の場合はテストを失敗させます。
 	absent := func(stderr string, err error) bool {
@@ -713,7 +713,7 @@ func runEncryptionLifecycle(t *testing.T, h *helper.Helper, siteID, bucket, kmsK
 	}
 
 	// 有効化と反映待ち
-	h.Call(t, "バケットの暗号化を有効化する", "object-storage-api", "put-bucket-encryption", siteID, bucket,
+	h.Call(t, "バケットの暗号化を有効化する", "object-storage-api", "update-bucket-encryption", siteID, bucket,
 		"--kms-key-id", kmsKeyID)
 	waitForObjectStorage(t, h, "暗号化の有効化を待つ", func() bool {
 		output, stderr, err := read("バケットの暗号化設定を確認する")
@@ -753,7 +753,7 @@ func runReplicationLifecycle(t *testing.T, h *helper.Helper, sourceSite, sourceB
 	t.Helper()
 
 	read := func(description string) ([]byte, string, error) {
-		return h.CallAllowingFailure(t, description, "object-storage-api", "get-bucket-replication", sourceSite, sourceBucket)
+		return h.CallAllowingFailure(t, description, "object-storage-api", "read-bucket-replication", sourceSite, sourceBucket)
 	}
 	// 設定が存在しない場合は true。読み取りの失敗が不在以外の場合はテストを失敗させます。
 	absent := func(stderr string, err error) bool {
@@ -792,7 +792,7 @@ func runReplicationLifecycle(t *testing.T, h *helper.Helper, sourceSite, sourceB
 	require.True(t, absent(stderr, err), "new source bucket must have no replication setting")
 
 	// 有効化と反映待ち
-	output := h.Call(t, "バケットのレプリケーションを有効化する", "object-storage-api", "post-bucket-replication",
+	output := h.Call(t, "バケットのレプリケーションを有効化する", "object-storage-api", "create-bucket-replication",
 		sourceSite, sourceBucket, "--target-bucket", targetBucket)
 	checkObjectStorageReplication(t, output, sourceSite, sourceBucket, targetSite, targetBucket)
 	waitForObjectStorage(t, h, "レプリケーションの作成を待つ", func() bool {

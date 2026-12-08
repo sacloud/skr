@@ -55,17 +55,17 @@ func TestDeriveOperationCommandName(t *testing.T) {
 	// RotateAPIKey は SDK の操作名として正当な語で認証情報ではないため、
 	// gosec G101 の誤検出を除外します。
 	cases := map[string]string{ //nolint:gosec
-		"SendMessage":                        "send-message",
-		"SegApply":                           "seg-apply",
-		"SegStatusGetPowerStatus":            "seg-status-get-power-status",
-		"RotateAPIKey":                       "rotate-api-key",
-		"ListCommonServiceItems":             "list-common-service-items",
-		"GetBucketMetering":                  "get-bucket-metering",
-		"UpdateWorkerNodeDraining":           "update-worker-node-draining",
-		"ListLoadBalancerNodes":              "list-load-balancer-nodes",
-		"SetProcessConfigurationSecret":      "set-process-configuration-secret",
-		"EncryptDataWithKey":                 "encrypt-data-with-key",
-		"CheckNotificationDestinationStatus": "check-notification-destination-status",
+		"SendMessage":                           "send-message",
+		"ReadServiceEndpointGateway":            "read-service-endpoint-gateway",
+		"ReadServiceEndpointGatewayPowerStatus": "read-service-endpoint-gateway-power-status",
+		"RotateAPIKey":                          "rotate-api-key",
+		"ListCommonServiceItems":                "list-common-service-items",
+		"ListBucketMetering":                    "list-bucket-metering",
+		"UpdateWorkerNodeDraining":              "update-worker-node-draining",
+		"ListLoadBalancerNodes":                 "list-load-balancer-nodes",
+		"SetProcessConfigurationSecret":         "set-process-configuration-secret",
+		"EncryptDataWithKey":                    "encrypt-data-with-key",
+		"CheckNotificationDestinationStatus":    "check-notification-destination-status",
 	}
 	for op, want := range cases {
 		require.Equal(t, want, deriveOperationCommandName(op), "operation 名 %q から派生した名前が期待と不一致です", op)

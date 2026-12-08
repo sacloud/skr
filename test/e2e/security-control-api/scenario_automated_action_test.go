@@ -155,7 +155,7 @@ func listAutomatedActions(t *testing.T, h *helper.Helper, description string) []
 	var items []automatedActionItem
 	nextToken := ""
 	for {
-		args := []string{"security-control-api", "automated-actions-list"}
+		args := []string{"security-control-api", "list-automated-actions"}
 		if nextToken != "" {
 			args = append(args, "--next", nextToken)
 		}
@@ -177,7 +177,7 @@ func listAutomatedActions(t *testing.T, h *helper.Helper, description string) []
 func readAutomatedAction(t *testing.T, h *helper.Helper, actionID string, description string) automatedActionItem {
 	t.Helper()
 
-	data := h.Call(t, description, "security-control-api", "automated-actions-read", actionID)
+	data := h.Call(t, description, "security-control-api", "read-automated-action", actionID)
 	var out automatedActionItem
 	require.NoError(t, json.Unmarshal(data, &out), "decode automated-action read response: %s", string(data))
 	require.Equal(t, actionID, out.AutomatedActionId, "read response should have the requested action ID: %s", string(data))
@@ -189,7 +189,7 @@ func createAutomatedAction(t *testing.T, h *helper.Helper, actionName, condition
 	t.Helper()
 
 	data := h.Call(t, description,
-		"security-control-api", "automated-actions-create",
+		"security-control-api", "create-automated-action",
 		"--name", actionName,
 		"--execution-condition", condition,
 		"--service-principal-id", sp,
@@ -207,7 +207,7 @@ func updateAutomatedAction(t *testing.T, h *helper.Helper, actionID, actionName,
 	t.Helper()
 
 	data := h.Call(t, description,
-		"security-control-api", "automated-actions-update", actionID,
+		"security-control-api", "update-automated-action", actionID,
 		"--name", actionName,
 		"--execution-condition", condition,
 		"--service-principal-id", sp,
@@ -223,7 +223,7 @@ func updateAutomatedAction(t *testing.T, h *helper.Helper, actionID, actionName,
 func deleteAutomatedAction(t *testing.T, h *helper.Helper, actionID string, description string) {
 	t.Helper()
 
-	h.Call(t, description, "security-control-api", "automated-actions-delete", actionID)
+	h.Call(t, description, "security-control-api", "delete-automated-action", actionID)
 }
 
 // cleanupAutomatedAction は後片付けでアクションを削除します。読み取りで保持した ID・名称と
@@ -233,7 +233,7 @@ func cleanupAutomatedAction(t *testing.T, h *helper.Helper, actionID, actionName
 	t.Helper()
 
 	data, stderr, err := h.CallAllowingFailure(t, "後片付け: アクションの残存を確認する",
-		"security-control-api", "automated-actions-read", actionID)
+		"security-control-api", "read-automated-action", actionID)
 	if err != nil {
 		if automatedActionNotFound(stderr) {
 			// 不在なら変更せずに終了する

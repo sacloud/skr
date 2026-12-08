@@ -23,7 +23,7 @@ func TestScenarioObjectStorageAccount(t *testing.T) {
 
 	// アカウントが未作成であることを確認する
 	_, stderr, err := h.CallAllowingFailure(t, "アカウントが未作成であることを確認する",
-		"object-storage-api", "get-account", siteID)
+		"object-storage-api", "read-account", siteID)
 	if err == nil {
 		t.Skipf("site account already exists on %s; refusing to create or delete an existing account", siteID)
 	}
@@ -45,7 +45,7 @@ func TestScenarioObjectStorageAccount(t *testing.T) {
 	verifyObjectStorageAccount(t, h, "作成したアカウントの ID が変更されていないことを確認する", siteID, created)
 
 	// サイトで利用可能なプラン一覧を取得する
-	plans := h.Call(t, "サイトで利用可能なプラン一覧を取得する", "object-storage-api", "get-plans", siteID,
+	plans := h.Call(t, "サイトで利用可能なプラン一覧を取得する", "object-storage-api", "list-plans", siteID,
 		"--query", "map({service_class_path,type,cluster_id,capacity_gib,fee})")
 	available := decodeArray[plan](t, plans, "account site plans")
 	require.NotEmpty(t, available, "site returned no available plans")

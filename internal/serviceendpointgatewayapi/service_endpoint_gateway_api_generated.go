@@ -12,29 +12,29 @@ import (
 )
 
 type ApplianceCommands struct {
-	List            ApplianceListCommand            "cmd:\"\" name:\"seg-list\" help:\"サービスエンドポイントゲートウェイを一覧表示します。\""
-	Read            ApplianceReadCommand            "cmd:\"\" name:\"seg-get\" help:\"ID を指定してサービスエンドポイントゲートウェイを読み取ります。\""
-	Create          ApplianceCreateCommand          "cmd:\"\" name:\"seg-create\" help:\"スイッチにサービスエンドポイントゲートウェイを作成します。サービスエンドポイントゲートウェイはスイッチ単体でのみ利用でき、ルータ＋スイッチでは作成できません。1 つのスイッチに対して複数のサービスエンドポイントゲートウェイを作成することはできません。作成には接続先スイッチ ID とゲートウェイに割り当てるサブネットマスク長が必要です。--request は Appliance.Remark に Switch.ID、Network.NetworkMaskLen、Servers[].IPAddress を指定する JSON を受け付け、Class と Plan は自動設定されます。--request と個別フラグは併用できません。\""
-	Update          ApplianceUpdateCommand          "cmd:\"\" name:\"seg-update\" help:\"サービスエンドポイントゲートウェイの接続先マネージドサービス設定を更新します。Settings は全体置換です。既存の設定を維持したい項目は JSON に再指定してください。EnabledServices には接続先マネージドサービスを Type と Config で指定します (Type: ObjectStorage、ContainerRegistry、MonitoringSuite、AppRunDedicatedControlPlane など)。MonitoringSuite と DNSForwarding の Enabled は True または False です。設定の反映は apply で行います。\""
-	Apply           ApplianceApplyCommand           "cmd:\"\" name:\"seg-apply\" help:\"update で変更した設定をサービスエンドポイントゲートウェイへ反映します。接続先マネージドサービスの変更時、ゲートウェイ経由の通信が一時的に中断することがあります。\""
-	Delete          ApplianceDeleteCommand          "cmd:\"\" name:\"seg-delete\" help:\"ID を指定してサービスエンドポイントゲートウェイを削除します。削除前に対象 ID を確認してください。\""
-	ReadInterface   ApplianceReadInterfaceCommand   "cmd:\"\" name:\"seg-interface-get-interface\" help:\"サービスエンドポイントゲートウェイのインターフェース情報を取得します。ゲートウェイの IPv4 アドレスは、利用するサーバーの DNS 設定に使います。\""
-	ReadPowerStatus ApplianceReadPowerStatusCommand "cmd:\"\" name:\"seg-status-get-power-status\" help:\"サービスエンドポイントゲートウェイの電源状態を取得します。\""
-	PowerOn         AppliancePowerOnCommand         "cmd:\"\" name:\"seg-status-update-power-status\" help:\"サービスエンドポイントゲートウェイの電源を投入します。作成直後は起動処理が行われていることがあります。\""
-	Shutdown        ApplianceShutdownCommand        "cmd:\"\" name:\"seg-status-delete-power-status\" help:\"サービスエンドポイントゲートウェイの電源を停止します。ゲートウェイ経由の通信が停止します。\""
-	Reset           ApplianceResetCommand           "cmd:\"\" name:\"seg-status-reset-power-status\" help:\"サービスエンドポイントゲートウェイの電源を再起動します。ゲートウェイ経由の通信が一時的に中断します。\""
+	List            ApplianceListCommand            "cmd:\"\" name:\"list-service-endpoint-gateways\" help:\"サービスエンドポイントゲートウェイを一覧表示します。\""
+	Read            ApplianceReadCommand            "cmd:\"\" name:\"read-service-endpoint-gateway\" help:\"ID を指定してサービスエンドポイントゲートウェイを読み取ります。\""
+	Create          ApplianceCreateCommand          "cmd:\"\" name:\"create-service-endpoint-gateway\" help:\"スイッチにサービスエンドポイントゲートウェイを作成します。サービスエンドポイントゲートウェイはスイッチ単体でのみ利用でき、ルータ＋スイッチでは作成できません。1 つのスイッチに対して複数のサービスエンドポイントゲートウェイを作成することはできません。作成には接続先スイッチ ID とゲートウェイに割り当てるサブネットマスク長が必要です。--request は Appliance.Remark に Switch.ID、Network.NetworkMaskLen、Servers[].IPAddress を指定する JSON を受け付け、Class と Plan は自動設定されます。--request と個別フラグは併用できません。\""
+	Update          ApplianceUpdateCommand          "cmd:\"\" name:\"update-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの接続先マネージドサービス設定を更新します。Settings は全体置換です。既存の設定を維持したい項目は JSON に再指定してください。EnabledServices には接続先マネージドサービスを Type と Config で指定します (Type: ObjectStorage、ContainerRegistry、MonitoringSuite、AppRunDedicatedControlPlane など)。MonitoringSuite と DNSForwarding の Enabled は True または False です。設定の反映は apply-service-endpoint-gateway-config で行います。\""
+	Apply           ApplianceApplyCommand           "cmd:\"\" name:\"apply-service-endpoint-gateway-config\" help:\"update で変更した設定をサービスエンドポイントゲートウェイへ反映します。接続先マネージドサービスの変更時、ゲートウェイ経由の通信が一時的に中断することがあります。\""
+	Delete          ApplianceDeleteCommand          "cmd:\"\" name:\"delete-service-endpoint-gateway\" help:\"ID を指定してサービスエンドポイントゲートウェイを削除します。削除前に対象 ID を確認してください。\""
+	ReadInterface   ApplianceReadInterfaceCommand   "cmd:\"\" name:\"read-service-endpoint-gateway-interface\" help:\"サービスエンドポイントゲートウェイのインターフェース情報を取得します。ゲートウェイの IPv4 アドレスは、利用するサーバーの DNS 設定に使います。\""
+	ReadPowerStatus ApplianceReadPowerStatusCommand "cmd:\"\" name:\"read-service-endpoint-gateway-power-status\" help:\"サービスエンドポイントゲートウェイの電源状態を取得します。\""
+	PowerOn         AppliancePowerOnCommand         "cmd:\"\" name:\"power-on-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの電源を投入します。作成直後は起動処理が行われていることがあります。\""
+	Shutdown        ApplianceShutdownCommand        "cmd:\"\" name:\"power-off-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの電源を停止します。ゲートウェイ経由の通信が停止します。\""
+	Reset           ApplianceResetCommand           "cmd:\"\" name:\"reset-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの電源を再起動します。ゲートウェイ経由の通信が一時的に中断します。\""
 }
 
 type ApplianceAPI interface {
-	List(context.Context) (*v1.ModelsApplianceApplianceListResponseBody, error)
-	Read(context.Context, string) (*v1.ModelsApplianceApplianceGetResponseBody, error)
-	Create(context.Context, v1.ModelsApplianceApplianceCreateRequest) (*v1.ModelsApplianceApplianceCreateResponseBody, error)
-	Update(context.Context, string, v1.ModelsApplianceApplianceUpdateRequest) (*v1.ModelsApplianceApplianceGetResponseBody, error)
+	List(context.Context) (*v1.ModelsApplianceListServiceEndpointGatewaysResponseBody, error)
+	Read(context.Context, string) (*v1.ModelsApplianceReadServiceEndpointGatewayResponseBody, error)
+	Create(context.Context, v1.ModelsApplianceCreateServiceEndpointGatewayRequest) (*v1.ModelsApplianceCreateServiceEndpointGatewayResponseBody, error)
+	Update(context.Context, string, v1.ModelsApplianceUpdateServiceEndpointGatewayRequest) (*v1.ModelsApplianceReadServiceEndpointGatewayResponseBody, error)
 	Apply(context.Context, string) error
 	Delete(context.Context, string) error
-	ReadInterface(context.Context, string, string) (*v1.ModelsApplianceApplianceGetInterfaceResponseBody, error)
-	ReadPowerStatus(context.Context, string) (*v1.ModelsPowerApplianceGetPowerStatusResponseBody, error)
-	PowerOn(context.Context, string) (*v1.ModelsPowerApplianceUpdatePowerStatusResponseBody, error)
+	ReadInterface(context.Context, string, string) (*v1.ModelsApplianceReadServiceEndpointGatewayInterfaceResponseBody, error)
+	ReadPowerStatus(context.Context, string) (*v1.ModelsPowerReadServiceEndpointGatewayPowerStatusResponseBody, error)
+	PowerOn(context.Context, string) (*v1.ModelsPowerUpdateServiceEndpointGatewayPowerStatusResponseBody, error)
 	Shutdown(context.Context, string) error
 	Reset(context.Context, string) error
 }
@@ -104,7 +104,7 @@ func (c *ApplianceListCommand) Run(ctx *kong.Context) error {
 }
 
 type ApplianceReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"seg-list の出力にあるサービスエンドポイントゲートウェイのリソース ID。\""
+	ID      string "arg:\"\" name:\"id\" help:\"list-service-endpoint-gateways の出力にあるサービスエンドポイントゲートウェイのリソース ID。\""
 	factory ApplianceAPIFactory
 	runtime ApplianceRuntime
 }
@@ -135,7 +135,7 @@ func (c *ApplianceReadCommand) Run(ctx *kong.Context) error {
 
 type ApplianceUpdateCommand struct {
 	ID      string  "arg:\"\" name:\"id\" help:\"更新するサービスエンドポイントゲートウェイのリソース ID。\""
-	Request *string "help:\"Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api appliance update ID --request '{\\\"Appliance\\\":{\\\"Settings\\\":{\\\"ServiceEndpointGateway\\\":{\\\"EnabledServices\\\":[{\\\"Type\\\":\\\"ObjectStorage\\\",\\\"Config\\\":{\\\"Endpoints\\\":[\\\"s3.isk01.sakurastorage.jp\\\"]}]}}}}}'\""
+	Request *string "help:\"Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api update-service-endpoint-gateway ID --request '{\\\"Appliance\\\":{\\\"Settings\\\":{\\\"ServiceEndpointGateway\\\":{\\\"EnabledServices\\\":[{\\\"Type\\\":\\\"ObjectStorage\\\",\\\"Config\\\":{\\\"Endpoints\\\":[\\\"s3.isk01.sakurastorage.jp\\\"]}]}}}}}'\""
 	factory ApplianceAPIFactory
 	runtime ApplianceRuntime
 }
@@ -145,7 +145,7 @@ func (c *ApplianceUpdateCommand) Run(ctx *kong.Context) error {
 	if c.Request != nil && flagsSet {
 		return fmt.Errorf("--request と個別フラグは併用できません")
 	}
-	request := &v1.ModelsApplianceApplianceUpdateRequest{}
+	request := &v1.ModelsApplianceUpdateServiceEndpointGatewayRequest{}
 	if c.Request != nil {
 		if c.runtime.DecodeRequest == nil {
 			return fmt.Errorf("API リクエスト処理が設定されていません")
@@ -215,7 +215,7 @@ func (c *ApplianceDeleteCommand) Run(ctx *kong.Context) error {
 
 type ApplianceReadInterfaceCommand struct {
 	ApplianceID string "arg:\"\" name:\"appliance-id\" help:\"サービスエンドポイントゲートウェイのリソース ID。\""
-	InterfaceID string "arg:\"\" name:\"interface-id\" help:\"参照するインターフェースのスイッチ ID。seg-get の Interfaces にある Switch で確認できます。\""
+	InterfaceID string "arg:\"\" name:\"interface-id\" help:\"参照するインターフェースのスイッチ ID。read-service-endpoint-gateway の Interfaces にある Switch で確認できます。\""
 	factory     ApplianceAPIFactory
 	runtime     ApplianceRuntime
 }

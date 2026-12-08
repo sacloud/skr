@@ -10,10 +10,10 @@
       "name": "List",
       "help": "評価ルールの一覧を取得します。--page-size、--next、--prev でページングできます。",
       "method": "List",
-      "request_type": "v1.EvaluationRulesListParams",
+      "request_type": "v1.ListEvaluationRulesParams",
       "request_by_value": true,
       "request_optional": true,
-      "response_type": "*v1.EvaluationRulesListOK",
+      "response_type": "*v1.ListEvaluationRulesOK",
       "flags": [
         {
           "name": "page-size",
@@ -37,7 +37,7 @@
           "help": "任意: 前回の list 出力の prevPageToken。前ページを取得します。"
         }
       ],
-      "command_name": "evaluation-rules-list",
+      "command_name": "list-evaluation-rules",
       "no_request_flag": true
     },
     {
@@ -50,10 +50,10 @@
           "name": "rule-id",
           "field": "ID",
           "type": "string",
-          "help": "参照する評価ルール ID。evaluation-rules-list の出力にある evaluationRuleId。例: server-no-public-ip"
+          "help": "参照する評価ルール ID。list-evaluation-rules の出力にある evaluationRuleId。例: server-no-public-ip"
         }
       ],
-      "command_name": "evaluation-rules-read"
+      "command_name": "read-evaluation-rule"
     },
     {
       "name": "Update",
@@ -70,7 +70,7 @@
         }
       ],
       "handwritten": true,
-      "command_name": "evaluation-rules-update"
+      "command_name": "update-evaluation-rule"
     }
   ],
   "wiring_target": "SecurityControlAPI.EvaluationRule",
