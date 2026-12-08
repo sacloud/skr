@@ -1,5 +1,23 @@
 # Changelog
 
+## [v0.5.0](https://github.com/sacloud/skr/compare/v0.4.0...v0.5.0) - 2026-12-08
+
+### 🚀 Changes
+- 開発ツールを mise で管理し、共通 Makefile の取り込みをやめる by @fujiwara in https://github.com/sacloud/skr/pull/305
+- 開発フローの規約を減らす by @fujiwara in https://github.com/sacloud/skr/pull/307
+- ADR 0058 を Superseded にする by @tokuhirom in https://github.com/sacloud/skr/pull/310
+- 高レベルコマンド skr secretmanager exec / export を追加する by @fujiwara in https://github.com/sacloud/skr/pull/304
+- #304 の文書を ADR 0101 の規約に追従させる by @tokuhirom in https://github.com/sacloud/skr/pull/311
+- SimpleMQ の高レベルコマンド send / receive を追加 by @fujiwara in https://github.com/sacloud/skr/pull/306
+- #306 の文書を規約に追従させ、ライブ検証の結果を反映する by @tokuhirom in https://github.com/sacloud/skr/pull/312
+- 検証状況の記録を網羅表に一本化する (ADR 0102) by @tokuhirom in https://github.com/sacloud/skr/pull/313
+- 未対応作業の管理を GitHub Issues に移行し PLAN.md を廃止する (ADR 0103) by @tokuhirom in https://github.com/sacloud/skr/pull/343
+- sacloud-sdk-go v0.8.0 と sakumock v0.16.1 への追従 by @tokuhirom in https://github.com/sacloud/skr/pull/344
+### 📦 Dependency Updates
+- go: bump github.com/sacloud/sakumock from 0.15.0 to 0.15.1 by @dependabot[bot] in https://github.com/sacloud/skr/pull/301
+- go: bump github.com/golang-jwt/jwt/v5 from 5.3.1 to 5.4.0 by @dependabot[bot] in https://github.com/sacloud/skr/pull/303
+- go: bump github.com/sacloud/sakumock from 0.15.1 to 0.16.1 by @dependabot[bot] in https://github.com/sacloud/skr/pull/309
+
 ## [v0.4.0](https://github.com/sacloud/skr/compare/v0.3.0...v0.4.0) - 2026-11-24
 
 ### 🚀 Changes
