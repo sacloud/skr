@@ -10,7 +10,7 @@ tagpr ジョブの `tag` 出力が空の場合、リリースジョブは実行�
 タグがある場合は、リリースジョブでそのタグを履歴とともにチェックアウトし、次の順序で公開します。
 
 1. `go.mod` のバージョンで Go をセットアップします。
-2. GoReleaser v2 でバイナリをビルドし、GitHub Release に ZIP ファイルとチェックサムを公開します。
+2. GoReleaser v2 でバイナリをビルドし、GitHub Release に ZIP ファイルとチェックサムを公開します。リリースノートは GitHub の生成 API で作成し、分類には `.github/release.yml` を使います。
 3. Docker Buildx でコンテナイメージをビルドし、GHCR に公開します。
 
 `GITHUB_TOKEN` で作成したタグは別の push ワークフローを起動しないため、同じワークフロー内のジョブ依存関係でリリースを開始します。

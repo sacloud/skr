@@ -29,9 +29,7 @@ archives:
   - formats: [zip]
     name_template: '{{ .ProjectName }}_{{ .Os }}-{{ .Arch }}'
 changelog:
-  filters:
-    exclude:
-      - '^docs:'
+  use: github-native
 checksum:
   name_template: '{{ .ProjectName }}_SHA256SUMS'
 release:
