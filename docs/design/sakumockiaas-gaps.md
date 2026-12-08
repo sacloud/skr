@@ -58,4 +58,4 @@ database は create と update (POST/PUT の本体) に未対応で、テスト�
 
 1. 対応を進めたら「対応範囲と制限」と対応表を更新する。`internal/sakumock/iaas` の単体テストと、harness 経由の実行確認が通ってから更新する。
 2. チュートリアルの実行検証が通ったら、対応表の行を更新し、`test/tutorials/baseline.txt` の status も `implemented` に変える。
-3. この文書の対象はリポジトリ内実装のため、upstream への報告は不要である。IaaS モックの拡充の進捗は [docs/design/tutorial-script-harness.md](tutorial-script-harness.md) の Phase 計画と `PLAN.md` でも追跡する。
+3. この文書の対象はリポジトリ内実装のため、upstream への報告は不要である。IaaS モックの拡充の進捗は [docs/design/tutorial-script-harness.md](tutorial-script-harness.md) の Phase 計画で追跡する。

@@ -67,7 +67,7 @@ diff "$(go env GOMODCACHE)/github.com/sacloud/sacloud-sdk-go@vX.Y.Z/api/<domain>
    - skr 側の影響と、追従・不要の判断根拠。
    - 検証結果 (テスト、lint、ライブ E2E の実施有無)。
 2. ogen 定義の変更に伴ってユーザー向け挙動が変わる場合は、ヘルプ、マニュアル、チュートリアルを更新します。
-3. 対応するドメインやリソースの範囲が変わる場合は、`PLAN.md` も更新します。
+3. 対応するドメインやリソースの範囲が変わる場合は、GitHub Issues の対応 Issue (`plan` ラベル) を作成・クローズします。
 
 ## 更新の確認タイミング
 
