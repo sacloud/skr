@@ -10,41 +10,41 @@
       "name": "List",
       "help": "サービスエンドポイントゲートウェイを一覧表示します。",
       "method": "List",
-      "response_type": "*v1.ModelsApplianceApplianceListResponseBody",
-      "command_name": "seg-list"
+      "response_type": "*v1.ModelsApplianceListServiceEndpointGatewaysResponseBody",
+      "command_name": "list-service-endpoint-gateways"
     },
     {
       "name": "Read",
       "help": "ID を指定してサービスエンドポイントゲートウェイを読み取ります。",
       "method": "Read",
-      "response_type": "*v1.ModelsApplianceApplianceGetResponseBody",
+      "response_type": "*v1.ModelsApplianceReadServiceEndpointGatewayResponseBody",
       "arguments": [
         {
           "name": "id",
           "field": "ID",
           "type": "string",
-          "help": "seg-list の出力にあるサービスエンドポイントゲートウェイのリソース ID。"
+          "help": "list-service-endpoint-gateways の出力にあるサービスエンドポイントゲートウェイのリソース ID。"
         }
       ],
-      "command_name": "seg-get"
+      "command_name": "read-service-endpoint-gateway"
     },
     {
       "name": "Create",
       "help": "スイッチにサービスエンドポイントゲートウェイを作成します。サービスエンドポイントゲートウェイはスイッチ単体でのみ利用でき、ルータ＋スイッチでは作成できません。1 つのスイッチに対して複数のサービスエンドポイントゲートウェイを作成することはできません。作成には接続先スイッチ ID とゲートウェイに割り当てるサブネットマスク長が必要です。--request は Appliance.Remark に Switch.ID、Network.NetworkMaskLen、Servers[].IPAddress を指定する JSON を受け付け、Class と Plan は自動設定されます。--request と個別フラグは併用できません。",
       "method": "Create",
-      "request_type": "v1.ModelsApplianceApplianceCreateRequest",
+      "request_type": "v1.ModelsApplianceCreateServiceEndpointGatewayRequest",
       "request_by_value": true,
-      "response_type": "*v1.ModelsApplianceApplianceCreateResponseBody",
+      "response_type": "*v1.ModelsApplianceCreateServiceEndpointGatewayResponseBody",
       "handwritten": true,
-      "command_name": "seg-create"
+      "command_name": "create-service-endpoint-gateway"
     },
     {
       "name": "Update",
-      "help": "サービスエンドポイントゲートウェイの接続先マネージドサービス設定を更新します。Settings は全体置換です。既存の設定を維持したい項目は JSON に再指定してください。EnabledServices には接続先マネージドサービスを Type と Config で指定します (Type: ObjectStorage、ContainerRegistry、MonitoringSuite、AppRunDedicatedControlPlane など)。MonitoringSuite と DNSForwarding の Enabled は True または False です。設定の反映は apply で行います。",
+      "help": "サービスエンドポイントゲートウェイの接続先マネージドサービス設定を更新します。Settings は全体置換です。既存の設定を維持したい項目は JSON に再指定してください。EnabledServices には接続先マネージドサービスを Type と Config で指定します (Type: ObjectStorage、ContainerRegistry、MonitoringSuite、AppRunDedicatedControlPlane など)。MonitoringSuite と DNSForwarding の Enabled は True または False です。設定の反映は apply-service-endpoint-gateway-config で行います。",
       "method": "Update",
-      "request_type": "v1.ModelsApplianceApplianceUpdateRequest",
+      "request_type": "v1.ModelsApplianceUpdateServiceEndpointGatewayRequest",
       "request_by_value": true,
-      "response_type": "*v1.ModelsApplianceApplianceGetResponseBody",
+      "response_type": "*v1.ModelsApplianceReadServiceEndpointGatewayResponseBody",
       "request_help": "Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api appliance update ID --request '{\"Appliance\":{\"Settings\":{\"ServiceEndpointGateway\":{\"EnabledServices\":[{\"Type\":\"ObjectStorage\",\"Config\":{\"Endpoints\":[\"s3.isk01.sakurastorage.jp\"]}]}}}}}'",
       "arguments": [
         {
@@ -54,7 +54,7 @@
           "help": "更新するサービスエンドポイントゲートウェイのリソース ID。"
         }
       ],
-      "command_name": "seg-update"
+      "command_name": "update-service-endpoint-gateway"
     },
     {
       "name": "Apply",
@@ -68,7 +68,7 @@
           "help": "設定を反映するサービスエンドポイントゲートウェイのリソース ID。"
         }
       ],
-      "command_name": "seg-apply"
+      "command_name": "apply-service-endpoint-gateway-config"
     },
     {
       "name": "Delete",
@@ -82,13 +82,13 @@
           "help": "削除するサービスエンドポイントゲートウェイのリソース ID。"
         }
       ],
-      "command_name": "seg-delete"
+      "command_name": "delete-service-endpoint-gateway"
     },
     {
       "name": "ReadInterface",
       "help": "サービスエンドポイントゲートウェイのインターフェース情報を取得します。ゲートウェイの IPv4 アドレスは、利用するサーバーの DNS 設定に使います。",
       "method": "ReadInterface",
-      "response_type": "*v1.ModelsApplianceApplianceGetInterfaceResponseBody",
+      "response_type": "*v1.ModelsApplianceReadServiceEndpointGatewayInterfaceResponseBody",
       "arguments": [
         {
           "name": "appliance-id",
@@ -100,16 +100,16 @@
           "name": "interface-id",
           "field": "InterfaceID",
           "type": "string",
-          "help": "参照するインターフェースのスイッチ ID。seg-get の Interfaces にある Switch で確認できます。"
+          "help": "参照するインターフェースのスイッチ ID。read-service-endpoint-gateway の Interfaces にある Switch で確認できます。"
         }
       ],
-      "command_name": "seg-interface-get-interface"
+      "command_name": "read-service-endpoint-gateway-interface"
     },
     {
       "name": "ReadPowerStatus",
       "help": "サービスエンドポイントゲートウェイの電源状態を取得します。",
       "method": "ReadPowerStatus",
-      "response_type": "*v1.ModelsPowerApplianceGetPowerStatusResponseBody",
+      "response_type": "*v1.ModelsPowerReadServiceEndpointGatewayPowerStatusResponseBody",
       "arguments": [
         {
           "name": "id",
@@ -118,13 +118,13 @@
           "help": "サービスエンドポイントゲートウェイのリソース ID。"
         }
       ],
-      "command_name": "seg-status-get-power-status"
+      "command_name": "read-service-endpoint-gateway-power-status"
     },
     {
       "name": "PowerOn",
       "help": "サービスエンドポイントゲートウェイの電源を投入します。作成直後は起動処理が行われていることがあります。",
       "method": "PowerOn",
-      "response_type": "*v1.ModelsPowerApplianceUpdatePowerStatusResponseBody",
+      "response_type": "*v1.ModelsPowerUpdateServiceEndpointGatewayPowerStatusResponseBody",
       "arguments": [
         {
           "name": "id",
@@ -133,7 +133,7 @@
           "help": "電源を投入するサービスエンドポイントゲートウェイのリソース ID。"
         }
       ],
-      "command_name": "seg-status-update-power-status"
+      "command_name": "power-on-service-endpoint-gateway"
     },
     {
       "name": "Shutdown",
@@ -147,7 +147,7 @@
           "help": "電源を停止するサービスエンドポイントゲートウェイのリソース ID。"
         }
       ],
-      "command_name": "seg-status-delete-power-status"
+      "command_name": "power-off-service-endpoint-gateway"
     },
     {
       "name": "Reset",
@@ -161,7 +161,7 @@
           "help": "再起動するサービスエンドポイントゲートウェイのリソース ID。"
         }
       ],
-      "command_name": "seg-status-reset-power-status"
+      "command_name": "reset-service-endpoint-gateway"
     }
   ],
   "wiring_target": "ServiceEndpointGatewayAPI.Appliance",

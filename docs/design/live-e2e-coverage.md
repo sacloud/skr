@@ -31,10 +31,10 @@
 | `test/e2e/archive` | archive find / read(2) | 全コマンド実装済み。2026-10-29 に testing.T ベースのシナリオテストへ移行し、ライブで正常応答を確認済み |
 | `test/e2e/diskplan` | product disk find / read(2) | 全コマンド実装済み。2026-10-29 に testing.T ベースのシナリオテストへ移行し、ライブで正常応答を確認済み |
 | `test/e2e/iaas-product-plans` | product internet find / read、product license find、product privatehost find / read(5) | testing.T ベースのシナリオに移行済み。ライブは5コマンドの正常実行を確認済み |
-| `test/e2e/object-storage-api` | 6シナリオで34コマンド | 全コマンド実装済み。testing.T ベースのシナリオに移行済み。2026-11-09 に [ADR 0074](../adr/0074-api-command-name-structure.md) の operationId 由来のフラット名へ移行済み。ライブは32コマンドの正常応答を確認済みで、`get-bucket-penalty` と `get-bucket-metering` は API エラー。2026-10-30 にテスト専用の KMS キーで暗号化3操作をライブ検証済み。暗号化シナリオの KMS 後片付けを削除予約へ変更し、この変更後のライブ E2E は未実施です。状況は `PLAN.md` を参照 |
+| `test/e2e/object-storage-api` | 6シナリオで34コマンド | 全コマンド実装済み。testing.T ベースのシナリオに移行済み。2026-11-09 に [ADR 0074](../adr/0074-api-command-name-structure.md) の operationId 由来のフラット名へ移行済み。ライブは32コマンドの正常応答を確認済みで、`read-bucket-penalty` と `list-bucket-metering` は API エラー。2026-10-30 にテスト専用の KMS キーで暗号化3操作をライブ検証済み。暗号化シナリオの KMS 後片付けを削除予約へ変更し、この変更後のライブ E2E は未実施です。状況は `PLAN.md` を参照 |
 | `test/e2e/kms-api` | key 9操作(9) | 即時削除以外のコマンドを実装済み。2026-10-30 のライブ記録は即時削除コマンドを含む変更前の実装に対する結果です。現在の後片付けは所有を確認して削除を予約し、`pending_destruction` を検証しますが、この変更後のライブ E2E は未実施です |
 | `test/e2e/secretmanager-api` | vault 5操作、secret 4操作(9) | 全コマンド実装済み。2026-10-30 のライブ記録は KMS キーの即時削除コマンドを含む変更前の実装に対する結果です。現在の後片付けは所有を確認して KMS キーの削除を予約する実装ですが、この変更後のライブ E2E は未実施です。`secret unveil` の出力は秘密情報のため実行記録から非表示にする |
-| `test/e2e/service-endpoint-gateway-api` | appliance 10操作(10) | 全コマンド実装済み。2026-10-31 に testing.T ベースのシナリオでライブ実行し、スイッチ接続ゲートウェイの作成から削除後の不在までを確認済み。`seg-interface-get-interface` はライブ検証外で [#189](https://github.com/sacloud/skr/issues/189) で管理 |
+| `test/e2e/service-endpoint-gateway-api` | appliance 10操作(10) | 全コマンド実装済み。2026-10-31 に testing.T ベースのシナリオでライブ実行し、スイッチ接続ゲートウェイの作成から削除後の不在までを確認済み。`read-service-endpoint-gateway-interface` はライブ検証外で [#189](https://github.com/sacloud/skr/issues/189) で管理 |
 | `test/e2e/database` | database 13操作(13) | 全コマンド実装済み。testing.T ベースのシナリオ (`test/e2e/database/scenario_database_test.go`) でライブ実行し、作成 (起動待ち合わせ) → read → list-parameter → find → Monitor 4種 → update → shutdown → boot → reset → delete → 削除後の不在まで確認済み (2026-11-02)。create / update は api 層の操作に移行済み |
 | `test/e2e/iam-api` | 9シナリオで59コマンド(読み取り15、リソーススコープ29、アカウント系15) | testing.T ベースのシナリオに移行済み。2026-11-09 に [ADR 0074](../adr/0074-api-command-name-structure.md) の operationId 由来のフラット名へ移行済み。ライブは57コマンドの正常実行を確認済みで、sso の link/unlink (`assign-sso-profile` / `unassign-sso-profile`) の2操作は [#144](https://github.com/sacloud/skr/issues/144) で管理 |
 
@@ -94,11 +94,11 @@ cluster 5操作、application 6操作、version 4操作、auto-scaling-group 4�
 
 2026-11-06 に `security-control-api` の 11 末端コマンドを追加し、同日にライブ E2E を実施しました。シナリオは `test/e2e/security-control-api/` の testing.T ベースのテストです。`activation`、`evaluation-rule`、`automated-action` の 3 シナリオを実行し、baseline の 10 末端コマンドを live に更新しました。`activation create` の正常系は未アクティベートのプロジェクトが必要なため未検証で、baseline は `deferred #200` です (追跡 Issue #200)。
 
-2026-11-09 に [ADR 0074](../adr/0074-api-command-name-structure.md) の移行で operationId 派生名に変更したコマンド (`project-activation-*`、`evaluation-rules-*`、`automated-actions-*`) で 3 シナリオを再実行しました。`project-activation-create` はアクティベート済みプロジェクトでの 409 拒否のみ確認し、他の 10 末端コマンドの正常応答を再確認して baseline を新名のまま `live` に維持しました。
+2026-11-09 に [ADR 0074](../adr/0074-api-command-name-structure.md) の移行で operationId 派生名に変更した有効化、評価ルール、自動アクションの各コマンドで 3 シナリオを再実行しました。`create-activation` はアクティベート済みプロジェクトでの 409 拒否のみ確認し、他の 10 末端コマンドの正常応答を再確認して baseline を新名のまま `live` に維持しました。
 
 ### タスク6: service-endpoint-gateway-api
 
-2026-11-09 に [ADR 0074](../adr/0074-api-command-name-structure.md) の移行で operationId 派生名に変更したコマンド (`seg-*`) でシナリオを再実行しました。既存のライブ検証結果を再確認し、baseline を新名のまま `live` に維持しました。`seg-interface-get-interface` は引き続き [#189](https://github.com/sacloud/skr/issues/189) で管理します。
+2026-11-09 に [ADR 0074](../adr/0074-api-command-name-structure.md) の移行で operationId 派生名に変更したサービスエンドポイントゲートウェイのコマンドでシナリオを再実行しました。既存のライブ検証結果を再確認し、baseline を新名のまま `live` に維持しました。`read-service-endpoint-gateway-interface` は引き続き [#189](https://github.com/sacloud/skr/issues/189) で管理します。
 
 ### タスク7: networking-suite-api
 

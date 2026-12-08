@@ -55,7 +55,7 @@ type stubEvaluationRuleAPI struct {
 	updateRequest *v1.EvaluationRuleInput
 }
 
-func (s *stubEvaluationRuleAPI) List(context.Context, v1.EvaluationRulesListParams) (*v1.EvaluationRulesListOK, error) {
+func (s *stubEvaluationRuleAPI) List(context.Context, v1.ListEvaluationRulesParams) (*v1.ListEvaluationRulesOK, error) {
 	return nil, nil
 }
 
@@ -75,7 +75,7 @@ type stubAutomatedActionAPI struct {
 	updateRequest *v1.AutomatedActionInput
 }
 
-func (s *stubAutomatedActionAPI) List(context.Context, v1.AutomatedActionsListParams) (*v1.AutomatedActionsListOK, error) {
+func (s *stubAutomatedActionAPI) List(context.Context, v1.ListAutomatedActionsParams) (*v1.ListAutomatedActionsOK, error) {
 	return nil, nil
 }
 
@@ -541,10 +541,10 @@ func TestCommandsReferenceAllGroups(t *testing.T) {
 	}
 	joined := strings.Join(names, "\n")
 	for _, path := range []string{
-		"project-activation-create", "project-activation-read", "project-activation-update",
-		"evaluation-rules-list", "evaluation-rules-read", "evaluation-rules-update",
-		"automated-actions-list", "automated-actions-read", "automated-actions-create",
-		"automated-actions-update", "automated-actions-delete",
+		"create-activation", "read-activation", "update-activation",
+		"list-evaluation-rules", "read-evaluation-rule", "update-evaluation-rule",
+		"list-automated-actions", "read-automated-action", "create-automated-action",
+		"update-automated-action", "delete-automated-action",
 	} {
 		require.Contains(t, joined, path)
 	}

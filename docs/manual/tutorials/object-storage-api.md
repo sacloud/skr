@@ -12,7 +12,7 @@
 - 対象サイト ID と、オブジェクトストレージ API を操作できる権限があること
 - 他の利用者が使っていないバケット名を用意すること。バケット名はオブジェクトストレージ全体で一意です
 
-サイトアカウント未作成の場合、対象のサイト ID を確認後、`skr object-storage-api create-account SITE-ID` を実行します。作成応答の `resource_id` を控え、`skr object-storage-api get-account SITE-ID` の ID と一致することを確認してください。アカウントの作成だけで利用料金は発生しません。既存のサイトアカウントを作成・削除せず、そのまま利用してください。
+サイトアカウント未作成の場合、対象のサイト ID を確認後、`skr object-storage-api create-account SITE-ID` を実行します。作成応答の `resource_id` を控え、`skr object-storage-api read-account SITE-ID` の ID と一致することを確認してください。アカウントの作成だけで利用料金は発生しません。既存のサイトアカウントを作成・削除せず、そのまま利用してください。
 
 ## 手順とリソース
 
@@ -27,7 +27,7 @@
 ```console
 $ skr config current
 $ skr object-storage-api --help
-$ skr object-storage-api get-clusters --help
+$ skr object-storage-api list-clusters --help
 $ skr object-storage-api create-bucket --help
 $ skr object-storage-api create-permission --help
 ```
@@ -35,7 +35,7 @@ $ skr object-storage-api create-permission --help
 サイト一覧で `site-id` を確認します。`SITE-ID` と `BUCKET-NAME` は対象環境に合わせて置き換えてください。
 
 ```console
-$ skr object-storage-api get-clusters --query 'map({id,display_name,region,plan_family})'
+$ skr object-storage-api list-clusters --query 'map({id,display_name,region,plan_family})'
 ```
 
 ```json
@@ -71,7 +71,7 @@ $ skr object-storage-api list-buckets SITE-ID --query 'map({name,resource_id,pla
 アーカイブプラン用サイト `arc02` では、先にプラン一覧を確認して `--plan` を指定します。`--plan` には `service_class_path` の末尾にあるプラン値を渡します。
 
 ```console
-$ skr object-storage-api get-plans arc02
+$ skr object-storage-api list-plans arc02
 $ skr object-storage-api create-bucket arc02 BUCKET-NAME --plan PLAN-VALUE
 ```
 
@@ -101,7 +101,7 @@ $ work_dir=$(mktemp -d)
 
 ```console
 $ skr object-storage-api create-permission SITE-ID --request "@$work_dir/permission.json"
-$ skr object-storage-api get-permissions SITE-ID --query 'map({id,display_name,bucket_controls})'
+$ skr object-storage-api list-permissions SITE-ID --query 'map({id,display_name,bucket_controls})'
 ```
 
 作成応答の数値 `id` を控え、一覧の同じ ID の `display_name` と `bucket_controls` を照合します。次は対象の1件だけを抜粋し、ID・表示名・バケット名を置換した出力例です。他バケットの読み取り・書き込みを両方拒否する項目が含まれる場合もあります。
@@ -132,8 +132,8 @@ $ skr object-storage-api create-permission-key SITE-ID PERMISSION-ID > "$work_di
 
 ```console
 $ skr object-storage-api update-permission SITE-ID PERMISSION-ID --request "@$work_dir/permission.json"
-$ skr object-storage-api get-permission SITE-ID PERMISSION-ID
-$ skr object-storage-api get-permission-key SITE-ID PERMISSION-ID KEY-ID --query '{id}'
+$ skr object-storage-api read-permission SITE-ID PERMISSION-ID
+$ skr object-storage-api read-permission-key SITE-ID PERMISSION-ID KEY-ID --query '{id}'
 ```
 
 更新後の `bucket_controls` で、対象バケットの `can_read` が `true`、`can_write` が `false` であることと、余分なバケットへの許可がないことを確認します。キーの参照結果の `id` も控えた値と照合します。ここでは管理 API の設定を確認し、S3 互換 API でのオブジェクト操作は実行しません。
@@ -143,8 +143,8 @@ $ skr object-storage-api get-permission-key SITE-ID PERMISSION-ID KEY-ID --query
 削除前にパーミッション ID・表示名・対象バケットの権限、キー ID を再照合してください。キーを失効させ、不在を確認してからパーミッションを削除します。バケットにオブジェクトやフォルダがある場合は、S3 互換クライアントでそれらを先に削除してください。この CLI はオブジェクト本体を削除しません。
 
 ```console
-$ skr object-storage-api get-permission SITE-ID PERMISSION-ID
-$ skr object-storage-api get-permission-keys SITE-ID PERMISSION-ID --query 'map({id})'
+$ skr object-storage-api read-permission SITE-ID PERMISSION-ID
+$ skr object-storage-api list-permission-keys SITE-ID PERMISSION-ID --query 'map({id})'
 ```
 
 対象キーの出力例です。ID は置換しています。
@@ -155,7 +155,7 @@ $ skr object-storage-api get-permission-keys SITE-ID PERMISSION-ID --query 'map(
 
 ```console
 $ skr object-storage-api delete-permission-key SITE-ID PERMISSION-ID KEY-ID
-$ skr object-storage-api get-permission-keys SITE-ID PERMISSION-ID --query 'map({id})'
+$ skr object-storage-api list-permission-keys SITE-ID PERMISSION-ID --query 'map({id})'
 ```
 
 今回発行したキーしかない場合、失効後は次の空配列になります。
@@ -166,7 +166,7 @@ $ skr object-storage-api get-permission-keys SITE-ID PERMISSION-ID --query 'map(
 
 ```console
 $ skr object-storage-api delete-permission SITE-ID PERMISSION-ID
-$ skr object-storage-api get-permissions SITE-ID --query 'map({id,display_name,bucket_controls})'
+$ skr object-storage-api list-permissions SITE-ID --query 'map({id,display_name,bucket_controls})'
 ```
 
 削除したパーミッション ID が一覧にないことを確認します。他のパーミッションがなければ `[]` です。続いてバケット一覧を確認します。
@@ -194,7 +194,7 @@ $ skr object-storage-api list-buckets SITE-ID --query 'map({name,resource_id,pla
 []
 ```
 
-サイトアカウントをこの手順で新規作成した場合に限り、`get-account` の ID が作成時と一致し、バケット・パーミッション・アカウントアクセスキーがすべて空であることを確認してから、`skr object-storage-api delete-account SITE-ID` を実行できます。`get-account` が API の404を返すことで削除後の不在を確認します。403や通信失敗を不在とは判断しません。既存のサイトアカウントは削除しないでください。
+サイトアカウントをこの手順で新規作成した場合に限り、`read-account` の ID が作成時と一致し、バケット・パーミッション・アカウントアクセスキーがすべて空であることを確認してから、`skr object-storage-api delete-account SITE-ID` を実行できます。`read-account` が API の404を返すことで削除後の不在を確認します。403や通信失敗を不在とは判断しません。既存のサイトアカウントは削除しないでください。
 
 キーの失効が完了したら、この手順で作成したローカルファイルと空の一時ディレクトリを削除します。
 

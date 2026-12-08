@@ -33,9 +33,9 @@ func TestRunObjectStorageAPIHelp(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	require.Equal(t, 0, run([]string{"object-storage-api", "--help"}, &stdout, &stderr), "stderr: %s", stderr.String())
 	for _, text := range []string{
-		"object-storage-api get-clusters",
+		"object-storage-api list-clusters",
 		"object-storage-api create-account-key",
-		"object-storage-api put-bucket-encryption",
+		"object-storage-api update-bucket-encryption",
 		"object-storage-api create-permission-key",
 		"オブジェクト本体の転送ではなく",
 		"作成完了後からバケットの基本料金が発生します",
@@ -100,22 +100,22 @@ func TestObjectStorageAPIWithSakumock(t *testing.T) {
 		ID         string `json:"id"`
 		ResourceID string `json:"resource_id"`
 	}
-	sites := decodeObjectStorageResult[[]identity](t, runCommand("get-clusters"))
+	sites := decodeObjectStorageResult[[]identity](t, runCommand("list-clusters"))
 	require.Len(t, sites, 3, "site count = %d, want 3", len(sites))
 	accounts := map[string]string{}
 	for _, site := range []string{"tky01", "isk01", "arc02"} {
-		got := decodeObjectStorageResult[identity](t, runCommand("get-cluster", site))
+		got := decodeObjectStorageResult[identity](t, runCommand("read-cluster", site))
 		require.Equal(t, site, got.ID, "site read returned ID %q, want %q", got.ID, site)
-		requireAbsent("get-account", site)
+		requireAbsent("read-account", site)
 		created := decodeObjectStorageResult[identity](t, runCommand("create-account", site))
-		read := decodeObjectStorageResult[identity](t, runCommand("get-account", site))
+		read := decodeObjectStorageResult[identity](t, runCommand("read-account", site))
 		require.NotEmpty(t, created.ResourceID, "account resource ID was missing or changed")
 		require.Equal(t, created.ResourceID, read.ResourceID, "unexpected value")
 		accounts[site] = created.ResourceID
 		plans := decodeObjectStorageResult[[]struct {
 			ClusterID string `json:"cluster_id"`
 			Path      string `json:"service_class_path"`
-		}](t, runCommand("get-plans", site))
+		}](t, runCommand("list-plans", site))
 		require.NotEmpty(t, plans, "site returned no plans")
 		for _, plan := range plans {
 			if plan.ClusterID != site || !strings.HasPrefix(plan.Path, "objectstorage/"+site+"/bucket") {
@@ -150,7 +150,7 @@ func TestObjectStorageAPIWithSakumock(t *testing.T) {
 		keys2 := decodeObjectStorageResult[[]key](t, runCommand(args("list")...))
 		require.Len(t, keys2, 0, "key remains after deletion")
 	}
-	checkKeys(map[string]string{"list": "get-account-keys", "create": "create-account-key", "read": "get-account-key", "delete": "delete-account-key"}, "tky01")
+	checkKeys(map[string]string{"list": "list-account-keys", "create": "create-account-key", "read": "read-account-key", "delete": "delete-account-key"}, "tky01")
 
 	type bucket struct {
 		Name       string `json:"name"`
@@ -208,16 +208,16 @@ func TestObjectStorageAPIWithSakumock(t *testing.T) {
 		t.Fatal("permission creation did not preserve bucket controls")
 	}
 	permissionID := strconv.FormatInt(created.ID, 10)
-	listed := decodeObjectStorageResult[[]permission](t, runCommand("get-permissions", "tky01"))
+	listed := decodeObjectStorageResult[[]permission](t, runCommand("list-permissions", "tky01"))
 	require.Len(t, listed, 1, "permission list omitted the created ID")
 	require.Equal(t, created.ID, listed[0].ID, "unexpected value")
-	read := decodeObjectStorageResult[permission](t, runCommand("get-permission", "tky01", permissionID))
+	read := decodeObjectStorageResult[permission](t, runCommand("read-permission", "tky01", permissionID))
 	require.Equal(t, created.ID, read.ID, "permission read did not preserve identity")
 	require.Equal(t, created.DisplayName, read.DisplayName, "unexpected value")
-	checkKeys(map[string]string{"list": "get-permission-keys", "create": "create-permission-key", "read": "get-permission-key", "delete": "delete-permission-key"}, "tky01", permissionID)
+	checkKeys(map[string]string{"list": "list-permission-keys", "create": "create-permission-key", "read": "read-permission-key", "delete": "delete-permission-key"}, "tky01", permissionID)
 	updatedBody := strings.Replace(body, `"can_write":true`, `"can_write":false`, 1)
 	updated := decodeObjectStorageResult[permission](t, runCommand("update-permission", "tky01", permissionID, "--request", updatedBody))
-	read = decodeObjectStorageResult[permission](t, runCommand("get-permission", "tky01", permissionID))
+	read = decodeObjectStorageResult[permission](t, runCommand("read-permission", "tky01", permissionID))
 	for _, value := range []permission{updated, read} {
 		if value.ID != created.ID || value.DisplayName != created.DisplayName || len(value.Controls) != 1 ||
 			value.Controls[0] != (control{BucketName: "skr-test-source", CanRead: true, CanWrite: false}) {
@@ -225,36 +225,36 @@ func TestObjectStorageAPIWithSakumock(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
-		{"get-status", "tky01"},
-		{"get-quota", "tky01"},
-		{"get-bucket-penalty", "tky01", "skr-test-source"},
-		{"get-bucket-usage", "tky01", "skr-test-source"},
-		{"get-bucket-quota", "tky01", "skr-test-source"},
+		{"read-status", "tky01"},
+		{"read-quota", "tky01"},
+		{"read-bucket-penalty", "tky01", "skr-test-source"},
+		{"read-bucket-usage", "tky01", "skr-test-source"},
+		{"read-bucket-quota", "tky01", "skr-test-source"},
 	} {
 		result := decodeObjectStorageResult[map[string]json.RawMessage](t, runCommand(args...))
 		require.NotEmpty(t, result, "%v returned no fields", args)
 	}
-	metering := decodeObjectStorageResult[[]json.RawMessage](t, runCommand("get-bucket-metering", "tky01", "skr-test-source",
+	metering := decodeObjectStorageResult[[]json.RawMessage](t, runCommand("list-bucket-metering", "tky01", "skr-test-source",
 		"--from", "2026-09-01T00:00:00Z", "--to", "2026-10-01T00:00:00Z"))
 	require.Len(t, metering, 0, "sakumock returned unexpected usage history")
 
 	// kms_key_id は Object Storage API の ResourceID (数値) 形式に従う
 	const keyID = "123456789012"
-	runCommand("put-bucket-encryption", "tky01", "skr-test-source", "--kms-key-id", keyID)
+	runCommand("update-bucket-encryption", "tky01", "skr-test-source", "--kms-key-id", keyID)
 	encryption := decodeObjectStorageResult[struct {
 		KeyID string `json:"kms_key_id"`
-	}](t, runCommand("get-bucket-encryption", "tky01", "skr-test-source"))
+	}](t, runCommand("read-bucket-encryption", "tky01", "skr-test-source"))
 	require.Equal(t, keyID, encryption.KeyID, "encryption read did not preserve the selected key ID")
 	runCommand("delete-bucket-encryption", "tky01", "skr-test-source")
-	requireAbsent("get-bucket-encryption", "tky01", "skr-test-source")
+	requireAbsent("read-bucket-encryption", "tky01", "skr-test-source")
 	type replication struct {
 		Source bucket `json:"source_bucket"`
 		Target bucket `json:"dest_bucket"`
 		Status string `json:"config_status"`
 	}
-	for _, operation := range []string{"post-bucket-replication", "get-bucket-replication"} {
+	for _, operation := range []string{"create-bucket-replication", "read-bucket-replication"} {
 		args := []string{operation, "tky01", "skr-test-source"}
-		if operation == "post-bucket-replication" {
+		if operation == "create-bucket-replication" {
 			args = append(args, "--target-bucket", "skr-test-target")
 		}
 		setting := decodeObjectStorageResult[replication](t, runCommand(args...))
@@ -264,9 +264,9 @@ func TestObjectStorageAPIWithSakumock(t *testing.T) {
 		}
 	}
 	runCommand("delete-bucket-replication", "tky01", "skr-test-source")
-	requireAbsent("get-bucket-replication", "tky01", "skr-test-source")
+	requireAbsent("read-bucket-replication", "tky01", "skr-test-source")
 	runCommand("delete-permission", "tky01", permissionID)
-	list := decodeObjectStorageResult[[]permission](t, runCommand("get-permissions", "tky01"))
+	list := decodeObjectStorageResult[[]permission](t, runCommand("list-permissions", "tky01"))
 	require.Len(t, list, 0, "permission remains after deletion")
 	for _, item := range buckets {
 		list := decodeObjectStorageResult[[]bucket](t, runCommand("list-buckets", item.site))
@@ -275,12 +275,12 @@ func TestObjectStorageAPIWithSakumock(t *testing.T) {
 		runCommand("delete-bucket", item.site, item.name)
 		list2 := decodeObjectStorageResult[[]bucket](t, runCommand("list-buckets", item.site))
 		require.Len(t, list2, 0, "bucket remains after deletion")
-		account := decodeObjectStorageResult[identity](t, runCommand("get-account", item.site))
+		account := decodeObjectStorageResult[identity](t, runCommand("read-account", item.site))
 		if account.ResourceID != accounts[item.site] {
 			t.Fatal("account identity changed before deletion")
 		}
 		runCommand("delete-account", item.site)
-		requireAbsent("get-account", item.site)
+		requireAbsent("read-account", item.site)
 	}
 
 	commands := objectstorageapi.NewCommands(objectstorageapi.Runtime{}, nil)
@@ -310,7 +310,7 @@ func TestObjectStorageAPIWithSakumock(t *testing.T) {
 func TestObjectStorageSakumockErrorPropagation(t *testing.T) {
 	newObjectStorageMock(t, objectstoragemock.Config{Fault: []string{"403:1"}})
 	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"object-storage-api", "get-clusters"}, &stdout, &stderr), "run should fail")
+	require.NotEqual(t, 0, run([]string{"object-storage-api", "list-clusters"}, &stdout, &stderr), "run should fail")
 
 	require.EqualValues(t, 0, stdout.Len(), "API error was hidden or produced success-shaped output")
 	require.Contains(t, stderr.String(), "403", "missing expected text %q", "403")
@@ -319,21 +319,21 @@ func TestObjectStorageSakumockErrorPropagation(t *testing.T) {
 func TestObjectStorageInvalidQueryBeforeAPIFactory(t *testing.T) {
 	var commands [][]string
 	// 34 末端コマンドそれぞれについて、API ファクトリを呼ぶ前の --query 検証を確認します
-	siteCommands := []string{"get-clusters", "get-cluster", "get-plans", "get-status", "get-quota", "get-bucket-metering"}
+	siteCommands := []string{"list-clusters", "read-cluster", "list-plans", "read-status", "read-quota", "list-bucket-metering"}
 	for _, name := range siteCommands {
 		args := []string{name}
-		if name != "get-clusters" {
+		if name != "list-clusters" {
 			args = append(args, "tky01")
 		}
-		if name == "get-bucket-metering" {
+		if name == "list-bucket-metering" {
 			args = append(args, "test-bucket", "--from", "2026-09-01T00:00:00Z", "--to", "2026-10-01T00:00:00Z")
 		}
 		commands = append(commands, args)
 	}
-	for _, name := range []string{"create-account", "get-account", "delete-account"} {
+	for _, name := range []string{"create-account", "read-account", "delete-account"} {
 		commands = append(commands, []string{name, "tky01"})
 	}
-	for _, name := range []string{"list-buckets", "create-bucket", "delete-bucket", "get-bucket-penalty", "get-bucket-usage", "get-bucket-quota"} {
+	for _, name := range []string{"list-buckets", "create-bucket", "delete-bucket", "read-bucket-penalty", "read-bucket-usage", "read-bucket-quota"} {
 		args := []string{name, "tky01"}
 		if name != "list-buckets" {
 			args = append(args, "test-bucket")
@@ -341,23 +341,23 @@ func TestObjectStorageInvalidQueryBeforeAPIFactory(t *testing.T) {
 		commands = append(commands, args)
 	}
 	encryptionReplication := map[string]string{
-		"get-bucket-encryption":     "--kms-key-id",
-		"put-bucket-encryption":     "--kms-key-id",
+		"read-bucket-encryption":    "--kms-key-id",
+		"update-bucket-encryption":  "--kms-key-id",
 		"delete-bucket-encryption":  "--kms-key-id",
-		"get-bucket-replication":    "--target-bucket",
-		"post-bucket-replication":   "--target-bucket",
+		"read-bucket-replication":   "--target-bucket",
+		"create-bucket-replication": "--target-bucket",
 		"delete-bucket-replication": "--target-bucket",
 	}
-	for _, name := range []string{"get-bucket-encryption", "put-bucket-encryption", "delete-bucket-encryption", "get-bucket-replication", "post-bucket-replication", "delete-bucket-replication"} {
+	for _, name := range []string{"read-bucket-encryption", "update-bucket-encryption", "delete-bucket-encryption", "read-bucket-replication", "create-bucket-replication", "delete-bucket-replication"} {
 		args := []string{name, "tky01", "test-bucket"}
-		if flag := encryptionReplication[name]; name == "put-bucket-encryption" || name == "post-bucket-replication" {
+		if flag := encryptionReplication[name]; name == "update-bucket-encryption" || name == "create-bucket-replication" {
 			args = append(args, flag, "test-target")
 		}
 		commands = append(commands, args)
 	}
-	for _, name := range []string{"get-permissions", "create-permission", "get-permission", "update-permission", "delete-permission"} {
+	for _, name := range []string{"list-permissions", "create-permission", "read-permission", "update-permission", "delete-permission"} {
 		args := []string{name, "tky01"}
-		if name == "get-permission" || name == "update-permission" || name == "delete-permission" {
+		if name == "read-permission" || name == "update-permission" || name == "delete-permission" {
 			args = append(args, "1001")
 		}
 		if name == "create-permission" || name == "update-permission" {
@@ -366,16 +366,16 @@ func TestObjectStorageInvalidQueryBeforeAPIFactory(t *testing.T) {
 		commands = append(commands, args)
 	}
 	accountKeys := map[string][]string{
-		"get-account-keys":      nil,
+		"list-account-keys":     nil,
 		"create-account-key":    nil,
-		"get-account-key":       {"test-key"},
+		"read-account-key":      {"test-key"},
 		"delete-account-key":    {"test-key"},
-		"get-permission-keys":   {"1001"},
+		"list-permission-keys":  {"1001"},
 		"create-permission-key": {"1001"},
-		"get-permission-key":    {"1001", "test-key"},
+		"read-permission-key":   {"1001", "test-key"},
 		"delete-permission-key": {"1001", "test-key"},
 	}
-	for _, name := range []string{"get-account-keys", "create-account-key", "get-account-key", "delete-account-key", "get-permission-keys", "create-permission-key", "get-permission-key", "delete-permission-key"} {
+	for _, name := range []string{"list-account-keys", "create-account-key", "read-account-key", "delete-account-key", "list-permission-keys", "create-permission-key", "read-permission-key", "delete-permission-key"} {
 		args := append([]string{name, "tky01"}, accountKeys[name]...)
 		commands = append(commands, args)
 	}
@@ -420,10 +420,10 @@ func TestObjectStorageSakumockRejectsWrongSite(t *testing.T) {
 	}
 	call(true, "create-bucket", "isk01", "skr-site-source")
 	call(true, "create-bucket", "tky01", "skr-site-target")
-	call(true, "post-bucket-replication", "isk01", "skr-site-source", "--target-bucket", "skr-site-target")
-	for _, operation := range []string{"get-bucket-replication", "post-bucket-replication", "delete-bucket-replication"} {
+	call(true, "create-bucket-replication", "isk01", "skr-site-source", "--target-bucket", "skr-site-target")
+	for _, operation := range []string{"read-bucket-replication", "create-bucket-replication", "delete-bucket-replication"} {
 		args := []string{operation, "tky01", "skr-site-source"}
-		if operation == "post-bucket-replication" {
+		if operation == "create-bucket-replication" {
 			args = append(args, "--target-bucket", "skr-site-target")
 		}
 		call(false, args...)
@@ -433,7 +433,7 @@ func TestObjectStorageSakumockRejectsWrongSite(t *testing.T) {
 		Target struct {
 			Name string `json:"name"`
 		} `json:"dest_bucket"`
-	}](t, call(true, "get-bucket-replication", "isk01", "skr-site-source"))
+	}](t, call(true, "read-bucket-replication", "isk01", "skr-site-source"))
 	if setting.Target.Name != "skr-site-target" {
 		t.Fatal("wrong-site operation changed replication")
 	}

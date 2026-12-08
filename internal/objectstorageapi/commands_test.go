@@ -32,9 +32,9 @@ func TestBucketCreateUsesSiteBucketAndPlan(t *testing.T) {
 	var got *objectstorage.BucketCreateParams
 	commands := NewCommands(testRuntime(), func(siteID string) (API, error) {
 		return API{
-			Bucket: &fakeBucketAPI{create: func(_ context.Context, params *objectstorage.BucketCreateParams) (*v2.ModelBucket, error) {
+			Bucket: &fakeBucketAPI{create: func(_ context.Context, params *objectstorage.BucketCreateParams) (*v2.BucketResponseBody, error) {
 				got = params
-				return &v2.ModelBucket{}, nil
+				return &v2.BucketResponseBody{}, nil
 			}},
 		}, nil
 	})
@@ -78,10 +78,10 @@ func TestBucketCreateValidatesSDKSupportedSitesAndPlans(t *testing.T) {
 
 func TestPermissionCreateDecodesSDKRequest(t *testing.T) {
 	var gotName string
-	var gotControls v2.BucketControls
+	var gotControls v2.BucketControlsBody
 	commands := NewCommands(testRuntime(), func(string) (API, error) {
 		return API{
-			Permission: &fakePermissionAPI{create: func(_ context.Context, name string, controls v2.BucketControls) (*v2.PermissionData, error) {
+			Permission: &fakePermissionAPI{create: func(_ context.Context, name string, controls v2.BucketControlsBody) (*v2.PermissionData, error) {
 				gotName = name
 				gotControls = controls
 				return &v2.PermissionData{}, nil
@@ -97,7 +97,7 @@ func TestPermissionCreateDecodesSDKRequest(t *testing.T) {
 	if gotName != "tutorial" {
 		t.Fatalf("display name = %q, want tutorial", gotName)
 	}
-	var want v2.BucketControls
+	var want v2.BucketControlsBody
 	if err := json.Unmarshal([]byte(`[{"bucket_name":"example-bucket","can_read":true,"can_write":false}]`), &want); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestBucketEncryptionUsesBucketBoundOperation(t *testing.T) {
 		}, nil
 	})
 
-	runCommand(t, commands, []string{"put-bucket-encryption", "isk01", "example-bucket", "--kms-key-id", "kms-key"})
+	runCommand(t, commands, []string{"update-bucket-encryption", "isk01", "example-bucket", "--kms-key-id", "kms-key"})
 	if gotBucket != "example-bucket" || gotKey != "kms-key" {
 		t.Fatalf("bucket = %q, key = %q", gotBucket, gotKey)
 	}
@@ -130,7 +130,7 @@ func TestPermissionCreateReturnsSDKError(t *testing.T) {
 	wantErr := errors.New("permission create failed")
 	commands := NewCommands(testRuntime(), func(string) (API, error) {
 		return API{
-			Permission: &fakePermissionAPI{create: func(context.Context, string, v2.BucketControls) (*v2.PermissionData, error) {
+			Permission: &fakePermissionAPI{create: func(context.Context, string, v2.BucketControlsBody) (*v2.PermissionData, error) {
 				return nil, wantErr
 			}},
 		}, nil
@@ -147,24 +147,24 @@ func TestPermissionCreateReturnsSDKError(t *testing.T) {
 
 type fakeBucketAPI struct {
 	objectstorage.BucketAPI
-	create func(context.Context, *objectstorage.BucketCreateParams) (*v2.ModelBucket, error)
-	list   func(context.Context) ([]v2.BucketListDataItem, error)
+	create func(context.Context, *objectstorage.BucketCreateParams) (*v2.BucketResponseBody, error)
+	list   func(context.Context) ([]v2.BucketListResponseBody, error)
 }
 
-func (f *fakeBucketAPI) List(ctx context.Context) ([]v2.BucketListDataItem, error) {
+func (f *fakeBucketAPI) List(ctx context.Context) ([]v2.BucketListResponseBody, error) {
 	return f.list(ctx)
 }
 
-func (f *fakeBucketAPI) Create(ctx context.Context, params *objectstorage.BucketCreateParams) (*v2.ModelBucket, error) {
+func (f *fakeBucketAPI) Create(ctx context.Context, params *objectstorage.BucketCreateParams) (*v2.BucketResponseBody, error) {
 	return f.create(ctx, params)
 }
 
 type fakePermissionAPI struct {
 	objectstorage.PermissionsAPI
-	create func(context.Context, string, v2.BucketControls) (*v2.PermissionData, error)
+	create func(context.Context, string, v2.BucketControlsBody) (*v2.PermissionData, error)
 }
 
-func (f *fakePermissionAPI) Create(ctx context.Context, name string, controls v2.BucketControls) (*v2.PermissionData, error) {
+func (f *fakePermissionAPI) Create(ctx context.Context, name string, controls v2.BucketControlsBody) (*v2.PermissionData, error) {
 	return f.create(ctx, name, controls)
 }
 
@@ -211,11 +211,11 @@ func runCommandError(t *testing.T, commands Commands, args []string) error {
 func TestFederationOperationsRefuseUnconfirmedBucketSite(t *testing.T) {
 	for _, args := range [][]string{
 		{"delete-bucket", "tky01", "source"},
-		{"get-bucket-replication", "tky01", "source"},
-		{"post-bucket-replication", "tky01", "source", "--target-bucket", "target"},
+		{"read-bucket-replication", "tky01", "source"},
+		{"create-bucket-replication", "tky01", "source", "--target-bucket", "target"},
 		{"delete-bucket-replication", "tky01", "source"},
 	} {
-		for _, response := range []string{"[]", "null", `[{"name":"other"}]`, `[{"name":"source"},{"name":"source"}]`, "error"} {
+		for _, response := range []string{"[]", "null", `[{"name":"other","resource_id":"11270000000000000000"}]`, `[{"name":"source","resource_id":"11270000000000000000"},{"name":"source","resource_id":"11270000000000000001"}]`, "error"} {
 			t.Run(strings.Join(args, " ")+"/"+response, func(t *testing.T) {
 				lookupError := errors.New("bucket list failed")
 				commands := NewCommands(testRuntime(), func(siteID string) (API, error) {
@@ -223,11 +223,11 @@ func TestFederationOperationsRefuseUnconfirmedBucketSite(t *testing.T) {
 						t.Fatalf("site = %q", siteID)
 					}
 					return API{
-						Bucket: &fakeBucketAPI{list: func(context.Context) ([]v2.BucketListDataItem, error) {
+						Bucket: &fakeBucketAPI{list: func(context.Context) ([]v2.BucketListResponseBody, error) {
 							if response == "error" {
 								return nil, lookupError
 							}
-							var buckets []v2.BucketListDataItem
+							var buckets []v2.BucketListResponseBody
 							if err := json.Unmarshal([]byte(response), &buckets); err != nil {
 								t.Fatal(err)
 							}

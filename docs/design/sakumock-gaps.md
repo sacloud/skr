@@ -32,7 +32,9 @@ IaaS API のモック (sakumockiaas、`internal/sakumock/iaas` のリポジト�
 | 自前モック | sakumock に操作やサーバーが無い場合に、`httptest` または SDK interface の test double で補う |
 | 未整備 | チュートリアル baseline を `deferred` にして、console ブロックの抽出と baseline 照合のみを行う |
 
-## Ogen 系 API (sakumock v0.15.0)
+## Ogen 系 API (sakumock v0.16.1)
+
+v0.16.0 (2026-12-01) は `sacloud-sdk-go` v0.8.0 への追従が主な変更で、`object-storage`、`security-control`、`service-endpoint-gateway` の 3 ドメインは公式 OpenAPI 定義の更新により operationId が改名された。skr は SDK v0.8.0 と sakumock v0.16.1 への更新でコマンド名を新しい operationId 派生名へ変更した (対応表は [API コマンド名の operationId 準拠](api-command-operation-id-naming.md) を参照)。既知の差分の節で記載した項目は、この更新では解消・追加されていない。
 
 ### Workflows
 

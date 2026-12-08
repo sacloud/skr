@@ -54,7 +54,7 @@ func (c *ApplianceCreateCommand) Run(ctx *kong.Context) error {
 	if c.Request != nil && flagsSet {
 		return fmt.Errorf("--request と個別フラグは併用できません")
 	}
-	var request v1.ModelsApplianceApplianceCreateRequest
+	var request v1.ModelsApplianceCreateServiceEndpointGatewayRequest
 	if c.Request != nil {
 		if c.runtime.DecodeRequest == nil {
 			return fmt.Errorf("API リクエスト処理が設定されていません")
@@ -63,7 +63,7 @@ func (c *ApplianceCreateCommand) Run(ctx *kong.Context) error {
 		if err := c.runtime.DecodeRequest(*c.Request, &body); err != nil {
 			return err
 		}
-		request = v1.ModelsApplianceApplianceCreateRequest{
+		request = v1.ModelsApplianceCreateServiceEndpointGatewayRequest{
 			Appliance: v1.ModelsApplianceApplianceCreateBody{Remark: body.Appliance.Remark},
 		}
 	} else {
@@ -85,7 +85,7 @@ func (c *ApplianceCreateCommand) Run(ctx *kong.Context) error {
 		for _, ip := range c.ServerIPs {
 			servers = append(servers, v1.ModelsRemarkServerRemark{IPAddress: ip})
 		}
-		request = v1.ModelsApplianceApplianceCreateRequest{
+		request = v1.ModelsApplianceCreateServiceEndpointGatewayRequest{
 			Appliance: v1.ModelsApplianceApplianceCreateBody{
 				Remark: v1.ModelsRemarkApplianceCreateRemark{
 					Switch:  v1.ModelsRemarkSwitchRemark{ID: *c.SwitchID},

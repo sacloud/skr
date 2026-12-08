@@ -62,12 +62,12 @@ func NewCommands(runtime Runtime, factory APIFactory) Commands {
 }
 
 type SiteCommands struct {
-	GetClusters       SiteGetClustersCommand       `cmd:"" name:"get-clusters" help:"利用可能なサイトを一覧表示します。"`
-	GetCluster        SiteGetClusterCommand        `cmd:"" name:"get-cluster" help:"サイトの情報を取得します。"`
-	GetPlans          SiteGetPlansCommand          `cmd:"" name:"get-plans" help:"サイトで選択できるバケットプランを一覧表示します。"`
-	GetStatus         SiteGetStatusCommand         `cmd:"" name:"get-status" help:"サイトの状態を取得します。"`
-	GetQuota          SiteGetQuotaCommand          `cmd:"" name:"get-quota" help:"サイトのクォータを取得します。"`
-	GetBucketMetering SiteGetBucketMeteringCommand `cmd:"" name:"get-bucket-metering" help:"期間を指定してバケットの利用量を取得します。"`
+	GetClusters       SiteGetClustersCommand       `cmd:"" name:"list-clusters" help:"利用可能なサイトを一覧表示します。"`
+	GetCluster        SiteGetClusterCommand        `cmd:"" name:"read-cluster" help:"サイトの情報を取得します。"`
+	GetPlans          SiteGetPlansCommand          `cmd:"" name:"list-plans" help:"サイトで選択できるバケットプランを一覧表示します。"`
+	GetStatus         SiteGetStatusCommand         `cmd:"" name:"read-status" help:"サイトの状態を取得します。"`
+	GetQuota          SiteGetQuotaCommand          `cmd:"" name:"read-quota" help:"サイトのクォータを取得します。"`
+	GetBucketMetering SiteGetBucketMeteringCommand `cmd:"" name:"list-bucket-metering" help:"期間を指定してバケットの利用量を取得します。"`
 }
 
 func newSiteCommands(runtime Runtime, factory APIFactory) SiteCommands {
@@ -103,7 +103,7 @@ func (c *SiteGetClustersCommand) Run(ctx *kong.Context) error {
 }
 
 type SiteGetClusterCommand struct {
-	SiteID  string `arg:"" name:"site-id" help:"情報を取得するサイト ID。サイト ID は get-clusters の結果から確認します。"`
+	SiteID  string `arg:"" name:"site-id" help:"情報を取得するサイト ID。サイト ID は list-clusters の結果から確認します。"`
 	factory APIFactory
 	runtime Runtime
 }
@@ -220,11 +220,11 @@ func (c *SiteGetBucketMeteringCommand) Run(ctx *kong.Context) error {
 
 type AccountCommands struct {
 	CreateAccount    AccountCreateCommand          `cmd:"" name:"create-account" help:"サイトアカウントを作成します。"`
-	GetAccount       AccountReadCommand            `cmd:"" name:"get-account" help:"サイトアカウントを取得します。"`
+	GetAccount       AccountReadCommand            `cmd:"" name:"read-account" help:"サイトアカウントを取得します。"`
 	DeleteAccount    AccountDeleteCommand          `cmd:"" name:"delete-account" help:"サイトアカウントを削除します。サイト内のバケットなどを先に削除してください。"`
-	GetAccountKeys   AccountAccessKeyListCommand   `cmd:"" name:"get-account-keys" help:"サイトアカウントのアクセスキーを一覧表示します。"`
+	GetAccountKeys   AccountAccessKeyListCommand   `cmd:"" name:"list-account-keys" help:"サイトアカウントのアクセスキーを一覧表示します。"`
 	CreateAccountKey AccountAccessKeyCreateCommand `cmd:"" name:"create-account-key" help:"アクセスキーを発行します。シークレットは作成時の応答にのみ含まれます。"`
-	GetAccountKey    AccountAccessKeyReadCommand   `cmd:"" name:"get-account-key" help:"アクセスキーの情報を取得します。"`
+	GetAccountKey    AccountAccessKeyReadCommand   `cmd:"" name:"read-account-key" help:"アクセスキーの情報を取得します。"`
 	DeleteAccountKey AccountAccessKeyDeleteCommand `cmd:"" name:"delete-account-key" help:"アクセスキーを削除します。"`
 }
 
@@ -385,15 +385,15 @@ type BucketCommands struct {
 	ListBuckets             BucketListCommand               `cmd:"" name:"list-buckets" help:"サイト内のバケットを一覧表示します。"`
 	CreateBucket            BucketCreateCommand             `cmd:"" name:"create-bucket" help:"バケットを作成します。現在利用できるサイトは isk01、tky01、arc02 です。arc02 では --plan を指定します。作成完了後からバケットの基本料金が発生します。"`
 	DeleteBucket            BucketDeleteCommand             `cmd:"" name:"delete-bucket" help:"指定サイトに所属するバケットを削除します。所属を確認できない場合は拒否します。バケット内のオブジェクトを事前に削除してください。"`
-	GetBucketEncryption     BucketEncryptionReadCommand     `cmd:"" name:"get-bucket-encryption" help:"暗号化設定を取得します。"`
-	PutBucketEncryption     BucketEncryptionEnableCommand   `cmd:"" name:"put-bucket-encryption" help:"KMS キーを指定して暗号化を有効にします。"`
+	GetBucketEncryption     BucketEncryptionReadCommand     `cmd:"" name:"read-bucket-encryption" help:"暗号化設定を取得します。"`
+	PutBucketEncryption     BucketEncryptionEnableCommand   `cmd:"" name:"update-bucket-encryption" help:"KMS キーを指定して暗号化を有効にします。"`
 	DeleteBucketEncryption  BucketEncryptionDisableCommand  `cmd:"" name:"delete-bucket-encryption" help:"バケット暗号化を無効にします。"`
-	GetBucketReplication    BucketReplicationReadCommand    `cmd:"" name:"get-bucket-replication" help:"レプリケーション設定を取得します。"`
-	PostBucketReplication   BucketReplicationEnableCommand  `cmd:"" name:"post-bucket-replication" help:"別サイトのバケットを宛先にしてレプリケーションを有効にします。"`
+	GetBucketReplication    BucketReplicationReadCommand    `cmd:"" name:"read-bucket-replication" help:"レプリケーション設定を取得します。"`
+	PostBucketReplication   BucketReplicationEnableCommand  `cmd:"" name:"create-bucket-replication" help:"別サイトのバケットを宛先にしてレプリケーションを有効にします。"`
 	DeleteBucketReplication BucketReplicationDisableCommand `cmd:"" name:"delete-bucket-replication" help:"レプリケーションを無効にします。"`
-	GetBucketPenalty        BucketPenaltyCommand            `cmd:"" name:"get-bucket-penalty" help:"バケットのペナルティ情報を取得します。"`
-	GetBucketUsage          BucketUsageCommand              `cmd:"" name:"get-bucket-usage" help:"バケットの利用量を取得します。"`
-	GetBucketQuota          BucketQuotaCommand              `cmd:"" name:"get-bucket-quota" help:"バケットのクォータを取得します。"`
+	GetBucketPenalty        BucketPenaltyCommand            `cmd:"" name:"read-bucket-penalty" help:"バケットのペナルティ情報を取得します。"`
+	GetBucketUsage          BucketUsageCommand              `cmd:"" name:"read-bucket-usage" help:"バケットの利用量を取得します。"`
+	GetBucketQuota          BucketQuotaCommand              `cmd:"" name:"read-bucket-quota" help:"バケットのクォータを取得します。"`
 }
 
 func newBucketCommands(runtime Runtime, factory APIFactory) BucketCommands {
@@ -438,7 +438,7 @@ func (c *BucketListCommand) Run(ctx *kong.Context) error {
 type BucketCreateCommand struct {
 	SiteID  string  `arg:"" name:"site-id" help:"バケットを作成するサイト ID。"`
 	Bucket  string  `arg:"" name:"bucket-name" help:"作成する一意のバケット名。半角小文字英字・数字・ハイフンを使用できます。"`
-	Plan    *string `name:"plan" help:"アーカイブプラン用サイト arc02 で必須です。get-plans の service_class_path の末尾にあるプラン値を指定します。"`
+	Plan    *string `name:"plan" help:"アーカイブプラン用サイト arc02 で必須です。list-plans の service_class_path の末尾にあるプラン値を指定します。"`
 	factory APIFactory
 	runtime Runtime
 }
@@ -697,14 +697,14 @@ func (c *BucketQuotaCommand) Run(ctx *kong.Context) error {
 }
 
 type PermissionCommands struct {
-	GetPermissions      PermissionListCommand            `cmd:"" name:"get-permissions" help:"サイトのパーミッションを一覧表示します。"`
+	GetPermissions      PermissionListCommand            `cmd:"" name:"list-permissions" help:"サイトのパーミッションを一覧表示します。"`
 	CreatePermission    PermissionCreateCommand          `cmd:"" name:"create-permission" help:"バケット制御を指定してパーミッションを作成します。"`
-	GetPermission       PermissionReadCommand            `cmd:"" name:"get-permission" help:"パーミッションを取得します。"`
+	GetPermission       PermissionReadCommand            `cmd:"" name:"read-permission" help:"パーミッションを取得します。"`
 	UpdatePermission    PermissionUpdateCommand          `cmd:"" name:"update-permission" help:"パーミッション名とバケット制御を更新します。"`
 	DeletePermission    PermissionDeleteCommand          `cmd:"" name:"delete-permission" help:"パーミッションを削除します。"`
-	GetPermissionKeys   PermissionAccessKeyListCommand   `cmd:"" name:"get-permission-keys" help:"パーミッションのアクセスキーを一覧表示します。"`
+	GetPermissionKeys   PermissionAccessKeyListCommand   `cmd:"" name:"list-permission-keys" help:"パーミッションのアクセスキーを一覧表示します。"`
 	CreatePermissionKey PermissionAccessKeyCreateCommand `cmd:"" name:"create-permission-key" help:"パーミッションのアクセスキーを発行します。シークレットは作成時の応答にのみ含まれます。"`
-	GetPermissionKey    PermissionAccessKeyReadCommand   `cmd:"" name:"get-permission-key" help:"パーミッションのアクセスキーの情報を取得します。"`
+	GetPermissionKey    PermissionAccessKeyReadCommand   `cmd:"" name:"read-permission-key" help:"パーミッションのアクセスキーの情報を取得します。"`
 	DeletePermissionKey PermissionAccessKeyDeleteCommand `cmd:"" name:"delete-permission-key" help:"パーミッションのアクセスキーを削除します。"`
 }
 
@@ -762,7 +762,7 @@ func (c *PermissionCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := api.Permission.Create(context.Background(), string(request.DisplayName.Value), request.BucketControls)
+	result, err := api.Permission.Create(context.Background(), string(request.DisplayName), request.BucketControls)
 	if err != nil {
 		return err
 	}
@@ -811,7 +811,7 @@ func (c *PermissionUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := api.Permission.Update(context.Background(), c.PermissionID, string(request.DisplayName.Value), request.BucketControls)
+	result, err := api.Permission.Update(context.Background(), c.PermissionID, string(request.DisplayName), request.BucketControls)
 	if err != nil {
 		return err
 	}

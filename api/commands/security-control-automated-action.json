@@ -10,10 +10,10 @@
       "name": "List",
       "help": "自動アクションの一覧を取得します。--page-size、--next、--prev でページングできます。",
       "method": "List",
-      "request_type": "v1.AutomatedActionsListParams",
+      "request_type": "v1.ListAutomatedActionsParams",
       "request_by_value": true,
       "request_optional": true,
-      "response_type": "*v1.AutomatedActionsListOK",
+      "response_type": "*v1.ListAutomatedActionsOK",
       "flags": [
         {
           "name": "page-size",
@@ -37,7 +37,7 @@
           "help": "任意: 前回の list 出力の prevPageToken。前ページを取得します。"
         }
       ],
-      "command_name": "automated-actions-list",
+      "command_name": "list-automated-actions",
       "no_request_flag": true
     },
     {
@@ -50,19 +50,19 @@
           "name": "action-id",
           "field": "ID",
           "type": "string",
-          "help": "参照する自動アクション ID。automated-actions-list の出力にある automatedActionId。"
+          "help": "参照する自動アクション ID。list-automated-actions の出力にある automatedActionId。"
         }
       ],
-      "command_name": "automated-actions-read"
+      "command_name": "read-automated-action"
     },
     {
       "name": "Create",
-      "help": "自動アクションを作成します。--request または個別フラグで入力します。アクションの実行先は simpleNotification (--notification-group-id) または workflows (--workflow-id) のどちらか一方で選択します。個別フラグでは name、execution-condition、is-enabled、service-principal-id が必須です。作成可能なアクション数は project-activation-read の automatedActionLimit で確認できます。",
+      "help": "自動アクションを作成します。--request または個別フラグで入力します。アクションの実行先は simpleNotification (--notification-group-id) または workflows (--workflow-id) のどちらか一方で選択します。個別フラグでは name、execution-condition、is-enabled、service-principal-id が必須です。作成可能なアクション数は read-activation の automatedActionLimit で確認できます。",
       "method": "Create",
       "request_type": "v1.AutomatedActionInput",
       "response_type": "*v1.AutomatedActionOutput",
       "handwritten": true,
-      "command_name": "automated-actions-create"
+      "command_name": "create-automated-action"
     },
     {
       "name": "Update",
@@ -75,11 +75,11 @@
           "name": "action-id",
           "field": "ID",
           "type": "string",
-          "help": "更新する自動アクション ID。automated-actions-list の出力にある automatedActionId。"
+          "help": "更新する自動アクション ID。list-automated-actions の出力にある automatedActionId。"
         }
       ],
       "handwritten": true,
-      "command_name": "automated-actions-update"
+      "command_name": "update-automated-action"
     },
     {
       "name": "Delete",
@@ -90,10 +90,10 @@
           "name": "action-id",
           "field": "ID",
           "type": "string",
-          "help": "削除する自動アクション ID。automated-actions-list の出力にある automatedActionId。"
+          "help": "削除する自動アクション ID。list-automated-actions の出力にある automatedActionId。"
         }
       ],
-      "command_name": "automated-actions-delete"
+      "command_name": "delete-automated-action"
     }
   ],
   "wiring_target": "SecurityControlAPI.AutomatedAction",
