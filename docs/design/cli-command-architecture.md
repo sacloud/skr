@@ -67,7 +67,7 @@ API コマンドのリクエストには `User-Agent: skr/v<version> (<os>/<arch
 現状の移行状況は次のとおりです。
 
 - database の `create` / `update` は api 層の操作に移行済みです ([database-api.md](database-api.md))。
-- database の他の操作 (`find` / `read` / `delete` / `boot` / `shutdown` / `reset` / `monitor` 系 / `list-parameter`) と他の IaaS リソースは service 層の委譲のままです。service 層が薄い委譲 (検証と変換のみ) の操作は api 層への移行でも応答が変わりませんが、`boot` / `shutdown` / `delete` は起動待ちや `--force` の電源操作を含むため、移行すると挙動が変わります。移行は挙動の変更とヘルプ・ドキュメントの更新を含めて段階的に進め、[PLAN.md](../../PLAN.md) で追跡します。
+- database の他の操作 (`find` / `read` / `delete` / `boot` / `shutdown` / `reset` / `monitor` 系 / `list-parameter`) と他の IaaS リソースは service 層の委譲のままです。service 層が薄い委譲 (検証と変換のみ) の操作は api 層への移行でも応答が変わりませんが、`boot` / `shutdown` / `delete` は起動待ちや `--force` の電源操作を含むため、移行すると挙動が変わります。移行は挙動の変更とヘルプ・ドキュメントの更新を含めて段階的に進めます。
 
 `skr iaas` の高レベル操作が必要になった場合は、SDK の API 操作を組み合わせる skr 内の service layer を実装し、それをコマンドから呼び出します。SDK の `service/iaas/<resource>` という配置を、そのまま `skr iaas` の実装境界とみなす設計ではありません。全リソースに同じ操作があるとは仮定せず、SDK の実際の操作とサービス上の意味を確認して公開範囲を決めます。
 

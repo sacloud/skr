@@ -78,7 +78,18 @@ v0.16.0 (2026-12-01) は `sacloud-sdk-go` v0.8.0 への追従が主な変更で�
 | security-control | sakumock v0.13.0 にはサーバーが無かったため、`internal/cli/securitycontrol_test.go` は `httptest` と `SAKURA_ENDPOINTS_SECURITY_CONTROL` による自前モックで実装している | v0.14.0 (2026-11-07) で sakumock に `securitycontrol` モックが追加された。応答形式と操作範囲の整合を確認できたら自前モックから移行する (未確認) |
 | simple-notification | sakumock には `simplenotification` モックが存在するが、`internal/cli/simplenotification_test.go` は `httptest` による自前モックで実装している | 同上。整合を確認できたら移行する (未確認) |
 
-### SimpleMQ、EventBus、AppRun、IAM、KMS、Object Storage、Secret Manager、Service Endpoint Gateway
+### SimpleMQ
+
+| 操作 | 差分 | 影響と現状の扱い |
+| --- | --- | --- |
+| `update-queue` | 実 API は設定更新の応答にキューの `Description` を含めるが、sakumock v0.15.1 は `Settings` だけを指定した更新の応答で `Description` を空にして返す。 | ライブ E2E の `TestScenarioSimpleMQ` は更新応答の説明を照合するため、sakumock を相手にしたドライランがこの照合で失敗する。`internal/cli` の CLI 操作テストとチュートリアル harness は説明を照合しないため影響しない。upstream issue は未起票である。 |
+
+### SimpleMQ の動作メモ (差分ではないがテスト設計に関わる事項)
+
+- 受信 API の応答は 1 回につき最大 1 件である。`skr simplemq receive --count` で複数件を受信するテストは、受信の繰り返しを通る。
+- strict モードは、コントロールプレーンで作成したキューと `rotate-api-key` で発行したキーだけを受け付ける。
+
+### EventBus、AppRun、IAM、KMS、Object Storage、Secret Manager、Service Endpoint Gateway
 
 - いずれも sakumock のモックサーバーがあり、`internal/cli` の CLI 操作テストで使用している。既知の差分は未確認。見つけたらこの文書に節を追加する。AppRun Dedicated の既知の差分は「AppRun Dedicated」の節を参照。
 

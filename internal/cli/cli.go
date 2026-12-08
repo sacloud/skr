@@ -39,9 +39,11 @@ import (
 	"github.com/sacloud/skr/internal/nfs"
 	"github.com/sacloud/skr/internal/objectstorageapi"
 	"github.com/sacloud/skr/internal/proxylbapi"
+	"github.com/sacloud/skr/internal/secretmanager"
 	"github.com/sacloud/skr/internal/secretmanagerapi"
 	"github.com/sacloud/skr/internal/securitycontrolapi"
 	"github.com/sacloud/skr/internal/serviceendpointgatewayapi"
+	"github.com/sacloud/skr/internal/simplemq"
 	"github.com/sacloud/skr/internal/simplemqapi"
 	"github.com/sacloud/skr/internal/simplenotificationapi"
 	"github.com/sacloud/skr/internal/workflowsapi"
@@ -65,6 +67,7 @@ type cli struct {
 	EventbusAPI               eventbusapi.Commands               `cmd:"" name:"eventbus-api" help:"スケジュールまたはイベント検知をきっかけにジョブを実行する EventBus を操作します。CommonServiceItem 操作は --provider-class で種別 (eventbusprocessconfiguration、eventbusschedule、eventbustrigger) を指定します。実行先を eventbusprocessconfiguration で定義し、スケジュールまたはトリガーから参照します。認証には SDK のプロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数を使用します。結果は JSON で出力します。--query で必要な項目を抽出できます。ジョブ実行はベストエフォート型で、厳密なリアルタイム性は保証されません。詳細: https://manual.sakura.ad.jp/cloud/appliance/eventbus/about.html"`
 	Eventbus                  eventbus.Commands                  `cmd:"" name:"eventbus" help:"EventBus の実行設定、スケジュール、トリガーを操作します。実行設定でジョブの宛先を定義し、スケジュール (開始日時からの繰り返し) またはトリガー (イベント検知) から実行します。宛先別の個別フラグで入力し、完全な JSON 入力が必要なときは eventbus-api を使ってください。実行設定の secret は --secret-file で指定した保護したファイルまたは標準入力から読み込みます。SDK のプロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。ジョブ実行はベストエフォート型で、厳密なリアルタイム性は保証されません。詳細: https://manual.sakura.ad.jp/cloud/appliance/eventbus/about.html"`
 	SimpleMQAPI               simplemqapi.Commands               `cmd:"" name:"simplemq-api" help:"SimpleMQ のキュー管理 API とメッセージ API を操作します。キュー管理 API は SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。メッセージ API はキューの API キーを --api-key-file から読み込みます。結果は JSON で出力します。--query で必要な項目を抽出できます。"`
+	SimpleMQ                  simplemq.Commands                  `cmd:"" name:"simplemq" help:"SimpleMQ の高レベル操作です。メッセージ本文の Base64 エンコードとデコードを自動で行う送信 (send) と受信 (receive) を提供します。ファイルや標準入力からの複数メッセージの送信、メッセージが届くまで待つ受信、受信後の削除ができます。キューの管理と、メッセージの削除・可視性タイムアウトの延長は simplemq-api を使ってください。メッセージの送受信はキューの API キーで認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/appliance/simplemq/index.html"`
 	SimpleNotificationAPI     simplenotificationapi.Commands     `cmd:"" name:"simple-notification-api" help:"さくらのクラウド シンプル通知の通知先、通知先グループ、ルーティング設定、通知履歴を操作します。グループへの通知送信は実際の通知を発生させます。通知の到達は保証されず、結果は通知履歴でも確認してください。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/appliance/simplenotification/about.html"`
 	NetworkingSuiteAPI        networkingsuiteapi.Commands        `cmd:"" name:"networking-suite-api" help:"ネットワークスイートのサブネットグループ、サブネット、サーバ NIC 接続、IP アドレスを操作します。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。API エンドポイントは SDK の既定値を使います。対象ゾーンに合わせる場合は SAKURA_ENDPOINTS_NETWORKING_SUITE を設定してください。Create/Update はフラグまたは --request JSON で入力します。SRN はリソース一覧や参照結果から取得します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/network/networking-suite/index.html"`
 	AppRunDedicatedAPI        apprundedicatedapi.Commands        `cmd:"" name:"apprun-dedicated-api" help:"専用ワーカノード上でコンテナを実行する AppRun 専有型のクラスタ、アプリケーションなどを操作します。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/apprun-dedicated/about.html"`
@@ -75,6 +78,7 @@ type cli struct {
 	IAMAPI                    iamapi.Commands                    `cmd:"" name:"iam-api" help:"さくらのクラウド IAM のユーザー、グループ、組織、プロジェクト、フォルダ、ポリシーなどを操作します。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。各機能を利用するには、対象機能の権限を付与したサービスプリンシパルが必要です。詳細: https://manual.sakura.ad.jp/cloud/controlpanel/iam-policy.html"`
 	KmsAPI                    kmsapi.Commands                    `cmd:"" name:"kms-api" help:"さくらのクラウド KMS (Key Management Service) で暗号鍵を操作します。FIPS 140-3 level 3 認証の HSM と連携し、対称鍵 AES-256 bit の暗号化・復号を提供します。キーの削除は猶予期間 7〜90 日の削除予約制です。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。API エンドポイントのゾーンは SDK の既定値 (tk1a) を使い、SAKURA_ENDPOINTS_KMS で変更できます。平文や暗号文、BYOK の秘密鍵はファイルまたは標準入力から読み込みます。結果は JSON で出力しますが、decrypt-data-with-key の平文はバイト列のまま出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/appliance/kms/index.html"`
 	SecretManagerAPI          secretmanagerapi.Commands          `cmd:"" name:"secretmanager-api" help:"さくらのクラウド シークレットマネージャーでシークレット保管庫 (Vault) とシークレットを操作します。シークレットは Vault 単位で暗号化され、最新を含む 50 世代まで保管されます。Vault 作成には既存の KMS キー ID が必要です。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。シークレットの値は --value-file で指定したファイルまたは標準入力から読み込み、unveil は値をそのまま標準出力へ出力します。結果は JSON で出力しますが、unveil は値のみを出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/appliance/secretsmanager/index.html"`
+	SecretManager             secretmanager.Commands             `cmd:"" name:"secretmanager" help:"シークレットマネージャーの高レベル操作です。Vault のシークレットを環境変数に設定してコマンドを実行する exec と、シェルの export 文として出力する export を提供します。Vault とシークレットの作成・参照・更新・削除は secretmanager-api を使ってください。SDK のプロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。詳細: https://manual.sakura.ad.jp/cloud/appliance/secretsmanager/index.html"`
 	ServiceEndpointGatewayAPI serviceendpointgatewayapi.Commands `cmd:"" name:"service-endpoint-gateway-api" help:"さくらのクラウドのサービスエンドポイントゲートウェイを操作します。サービスエンドポイントゲートウェイはスイッチの拡張機能で、プライベートネットワーク内からオブジェクトストレージやコンテナレジストリなどのマネージドサービスへ閉域接続します。スイッチ単体が対象で、ルータ＋スイッチでは利用できません。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。Create はフラグまたは --request JSON で入力します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/network/switch/seg.html"`
 	SecurityControlAPI        securitycontrolapi.Commands        `cmd:"" name:"security-control-api" help:"さくらのクラウドのセキュリティコントロールを操作します。有効化状態 (activation)、評価ルールの設定 (evaluation-rule)、自動アクション (automated-action) を管理します。評価ルールはプロジェクトのリソース設定を検査し、自動アクションは評価結果をきっかけに通知やワークフローを実行します。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。API エンドポイントは SDK の既定値を使い、SAKURA_ENDPOINTS_SECURITY_CONTROL で変更できます。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/controlpanel/eventlog/security-control.html"`
 	WorkflowsAPI              workflowsapi.Commands              `cmd:"" name:"workflows-api" help:"さくらのクラウド Workflows のワークフロー、Runbook リビジョン、実行、サブスクリプションを操作します。ワークフローは YAML の Runbook で自動化手順を定義します。Runbook の内容は --runbook-file で指定したファイルまたは標準入力から読み込みます。サービスプリンシパルを利用するワークフローは API 経由では作成できないことが公式マニュアルで案内されています。ServicePrincipalId は --request JSON でのみ指定できます。SDK プロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。API エンドポイントは SDK の既定値を使い、SAKURA_ENDPOINTS_WORKFLOWS で変更できます。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/appliance/workflows/about.html"`
@@ -145,11 +149,13 @@ func newCLI() *cli {
 	result.initIAMAPI()
 	result.initKmsAPI()
 	result.initSecretManagerAPI()
+	result.initSecretManager()
 	result.initSecurityControlAPI()
 	result.initWorkflowsAPI()
 	result.initMonitoringSuiteAPI()
 	result.initServiceEndpointGatewayAPI()
 	result.initSimpleMQMessage()
+	result.initSimpleMQ()
 	result.initHTTP()
 	return result
 }
@@ -186,6 +192,10 @@ func runCLI(args []string, stdout, stderr io.Writer, commandLine *cli) int {
 		err = ctx.Run()
 	}
 	if err != nil {
+		// exec で実行したコマンドの終了コードは、メッセージを出力せずそのまま返します。
+		if exitErr, ok := errors.AsType[*secretmanager.ExitError](err); ok {
+			return exitErr.Code
+		}
 		if _, writeErr := fmt.Fprintln(stderr, err); writeErr != nil {
 			return 1
 		}

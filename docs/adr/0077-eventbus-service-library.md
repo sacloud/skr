@@ -16,7 +16,7 @@
 - 出力射影 (`ProjectProcessConfiguration`、`ProjectSchedule`、`ProjectTrigger`) をライブラリに含めます。[ADR 0075](0075-high-level-command-tier.md) の「射影は CLI の出力処理が担う」を本 ADR で改定します。secret を出力に含めない処理は利用者の安全に関わる共通の関心事であり、低レベル API を直接使う利用者にも有用です。CLI は射影結果をそのまま JSON 出力します。
 - CLI 固有の処理は `internal/eventbus` に残します。`--condition` の構文解析 (`ParseConditions`)、secret の入力読み込み (`--secret-file @path` と標準入力)、kong コマンド、`Runtime`、`ServiceFactory` が対象です。これらはライブラリの `TriggerCondition` や `Service` を参照します。
 - ライブラリの公開 API には、コードを読むだけで使える doc comment と、コンパイルが通る利用例 (`example_test.go`) を付けます。
-- `make test`、`make lint-go`、`make vulncheck` は、`includes/go/common.mk` の `SUBMODULES` 変数に列挙した独立モジュールにも実行します。新しい service モジュールを切り出したときはこの変数へ追加します。
+- `make test`、`make lint-go`、`make vulncheck` は、`Makefile` の `SUBMODULES` 変数に列挙した独立モジュールにも実行します。新しい service モジュールを切り出したときはこの変数へ追加します。
 - service 層の wire 形式やマージ規則のテストはライブラリの単体テスト (fake を注入) と sakumock 通信テストで行い、`internal/eventbus` では CLI 固有の処理だけを単体テストします。コマンド全体の正常系は `internal/cli` の sakumock テストで検証します。
 
 ## 影響

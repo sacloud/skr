@@ -1,7 +1,7 @@
 # status は live(ライブ検証済み) / implemented(実装済み・ライブ未実施) / deferred(延期) / todo(未整備) のいずれか。
 # 延期の場合は status の後に追跡 Issue の参照 (#144 など) と説明を書き、必要に応じて補足を書きます。
 # 末端サブコマンドごとの E2E 状況。1行1コマンドで、<path> <status> の順に書きます。
-# 詳細は docs/design/live-e2e-coverage.md を参照。
+# 規約の詳細は AGENTS.md を参照。
 apprun-api create-application live
 apprun-api create-user live
 apprun-api delete-application live
@@ -368,6 +368,8 @@ proxylb-api read live
 proxylb-api renew-lets-encrypt-cert deferred #199 正常系には実在ドメインの DNS 検証が必要で、Let's Encrypt 未設定時の異常系のみ確認済み
 proxylb-api set-certificates live
 proxylb-api update live
+secretmanager exec live
+secretmanager export live
 secretmanager-api create-vault live
 secretmanager-api create-vault-secret live
 secretmanager-api delete-vault live
@@ -410,6 +412,8 @@ simple-notification-api read-notification-history live
 simple-notification-api reorder-notification-routing live
 simple-notification-api send-notification live
 simple-notification-api update-common-service-item live
+simplemq receive live
+simplemq send live
 simplemq-api clear-queue live
 simplemq-api create-queue live
 simplemq-api delete-message live

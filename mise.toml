@@ -1,3 +1,11 @@
 [tools]
-go = "1.27.3"
+go = "1.27.4"
 
+# 開発ツールです。make tools (mise install) と CI がここから導入します (ADR 0099)。
+# バージョンは latest にせず固定します。addlicense はタグがないため、疑似バージョンで固定します。
+golangci-lint = "2.14.0"
+actionlint = "1.7.12"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
+"go:github.com/rinchsan/gosimports/cmd/gosimports" = "0.3.8"
+"go:github.com/sacloud/addlicense" = "0.0.0-20260413025127-d1c0a5183ef4"
+"go:github.com/google/go-licenses" = "1.0.0"
