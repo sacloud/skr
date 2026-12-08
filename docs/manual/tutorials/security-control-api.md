@@ -58,7 +58,7 @@ $ skr security-control-api read-activation
 
 未有効化のプロジェクトでは `404` が返ります。この場合、次のコマンドで有効化します。
 既に有効な場合はこの手順を飛ばし、後片付けで有効化状態を変更しません。
-一度でも有効化したプロジェクトでは、`update --is-active=false` で無効化した後も `create-activation` は `409` で拒否されます。
+一度でも有効化したプロジェクトでは、`update-activation --is-active=false` で無効化した後も `create-activation` は `409` で拒否されます。
 無効化した状態から再度有効化する場合は `create-activation` ではなく `update-activation` を使います。
 
 ```console

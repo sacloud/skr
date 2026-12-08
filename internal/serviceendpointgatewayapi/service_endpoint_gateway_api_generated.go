@@ -135,7 +135,7 @@ func (c *ApplianceReadCommand) Run(ctx *kong.Context) error {
 
 type ApplianceUpdateCommand struct {
 	ID      string  "arg:\"\" name:\"id\" help:\"更新するサービスエンドポイントゲートウェイのリソース ID。\""
-	Request *string "help:\"Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api appliance update ID --request '{\\\"Appliance\\\":{\\\"Settings\\\":{\\\"ServiceEndpointGateway\\\":{\\\"EnabledServices\\\":[{\\\"Type\\\":\\\"ObjectStorage\\\",\\\"Config\\\":{\\\"Endpoints\\\":[\\\"s3.isk01.sakurastorage.jp\\\"]}]}}}}}'\""
+	Request *string "help:\"Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api update-service-endpoint-gateway ID --request '{\\\"Appliance\\\":{\\\"Settings\\\":{\\\"ServiceEndpointGateway\\\":{\\\"EnabledServices\\\":[{\\\"Type\\\":\\\"ObjectStorage\\\",\\\"Config\\\":{\\\"Endpoints\\\":[\\\"s3.isk01.sakurastorage.jp\\\"]}]}}}}}'\""
 	factory ApplianceAPIFactory
 	runtime ApplianceRuntime
 }
