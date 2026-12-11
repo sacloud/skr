@@ -14,7 +14,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 
 ## パッケージと生成
 
-操作の大半は `api/commands/kms-key.json` で明示し、`make generate-api` から `internal/kmsapi/kms_key_api_generated.go` に生成します。生成するのは `list-keys`、`read-key`、`update-key`、`rotate-key`、`schedule-key-destruction` のコマンドと、API interface、factory、Runtime です。即時削除 API は CLI に公開しません。`internal/cli/` の配線は `make generate-wiring` から生成し、設定との一致を `internal/cli/wiring_test.go` で確認します。
+操作の大半は `api/commands/kms-key.json` で明示し、`make generate` から `internal/kmsapi/kms_key_api_generated.go` に生成します。生成するのは `list-keys`、`read-key`、`update-key`、`rotate-key`、`schedule-key-destruction` のコマンドと、API interface、factory、Runtime です。即時削除 API は CLI に公開しません。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/cli/wiring_test.go` で確認します。
 
 次の操作は手書きで `internal/kmsapi/commands.go` に実装します。
 

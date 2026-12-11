@@ -1,11 +1,11 @@
 # 低レベル API コマンド生成器
 
 - Status: Implemented
-- Related ADR: [ADR 0016](../adr/0016-generate-low-level-api-commands.md)、[ADR 0068](../adr/0068-generate-cli-wiring.md)
+- Related ADR: [ADR 0016](../adr/0016-generate-low-level-api-commands.md)、[ADR 0068](../adr/0068-generate-cli-wiring.md)、[ADR 0104](../adr/0104-derive-generated-outputs-and-regenerate-all.md)
 
 ## 目的
 
-`cmd/apigen-iaas` は、明示した IaaS SDK 操作のコマンド登録、型付き API インターフェース、操作ハンドラー、標準的なリクエスト入力と出力を Go ソースに生成します。IaaS 以外の Ogen 系 API には共通入口 `cmd/apigen-api` を使います。`cmd/apigen-wiring` は同じ設定 JSON から `internal/cli` 配下の配線コードを生成します (ADR 0068)。生成コードはリポジトリに含め、実行時や通常のビルド時に生成器を必要としません。設定解析と共有可能な生成処理は `internal/apigen` にあります。IaaS と Ogen 系 API は別の CLI 入口を保ち、共通化できる範囲で実装を共有します。
+`cmd/apigen` は、`api/commands/*.json` に明示した SDK 操作のコマンド登録、型付き API インターフェース、操作ハンドラー、標準的なリクエスト入力と出力を Go ソースに生成します。同じ設定 JSON から `internal/cli` 配下の配線コードも生成します (ADR 0068)。生成コードはリポジトリに含め、実行時や通常のビルド時に生成器を必要としません。設定解析と共有可能な生成処理は `internal/apigen` にあります。IaaS と Ogen 系 API は生成する型名と配線の形が異なるため、生成器の内部でモードを分け、共通化できる範囲で実装を共有します。
 
 生成器は SDK の操作を探索して公開範囲や入力の意味を決めません。対象操作、SDK メソッド名、リクエスト／レスポンス型、個別フラグ、ヘルプは設定で明示します。IaaS API コマンドは [ADR 0071](../adr/0071-iaas-api-uses-api-layer.md) に従い、`sacloud-sdk-go/api/iaas` の API 操作を直接呼び出します。IaaS の操作入力型は各 `internal/iaas/<resource>api/` package が定義し、API 層の操作引数へ変換します。設定内容は SDK の公開 API interface と API 用リクエスト型に照らして確認します。一部の更新リクエスト型は未指定値とゼロ値を区別できず、SDK がすべてのフィールドを送信するため、Internet と Server の手書き adapter は現在値を読み、未指定フィールドを保持してから API 操作を呼び出します。
 
@@ -50,7 +50,7 @@ Kong の既定のコマンド名で表記できない略語を含む場合は、
 
 ## IaaS 以外の API ドメイン
 
-IaaS 以外の EventBus と SimpleMQ も、同じ `cmd/apigen-api` / `generate-api` から生成します。ドメイン package を共有するため、設定には `command_prefix` を記述します。たとえば次の項目は、位置引数を取る操作と値渡しのリクエストを表します。
+IaaS 以外の EventBus と SimpleMQ も、同じ `cmd/apigen` から生成します。ドメイン package を共有するため、設定には `command_prefix` を記述します。たとえば次の項目は、位置引数を取る操作と値渡しのリクエストを表します。
 
 ```json
 {
@@ -70,27 +70,11 @@ IaaS 以外の EventBus と SimpleMQ も、同じ `cmd/apigen-api` / `generate-a
 
 `arguments` は SDK 操作の `context.Context` の後に並ぶ引数を定義します。既定では Kong の位置引数になり、`flag: true` を指定すると名前付きフラグになります。`required: true` は名前付きフラグの必須指定を表します。`factory_arguments` は各操作コマンドに共通して生成する名前付き入力と、API クライアント factory に渡す引数を定義します。SimpleMQ メッセージ API のキュー名と API キーファイルはこの方法でクライアント生成へ渡します。`request_by_value` は `request_type` をポインターではなく値で SDK 操作へ渡します。省略時はポインターで渡します。これらは SDK のメソッドシグネチャに合わせるための指定であり、操作範囲、引数の意味、ヘルプを自動推測するものではありません。
 
-リポジトリルートから、共通生成器に対象操作の設定と出力先を渡します。
+生成器が利用できることは、EventBus / SimpleMQ の全操作が生成済み、または CLI で公開済みであることを意味しません。プロバイダークラスの補完、秘密情報の扱い、独自の入力検証などは設定から意味を推測せず、対象の設計に従って手書きに残します。
 
-```console
-$ make generate-api API_CONFIG=path/to/eventbus-example.json API_OUTPUT=path/to/eventbus_api_generated.go
-$ make generate-api API_CONFIG=path/to/simplemq-example.json API_OUTPUT=path/to/simplemq_api_generated.go
-```
+SimpleMQ のキュー／メッセージコマンドは `api/commands/simplemq-queue.json` と `api/commands/simplemq-message.json` から `internal/simplemqapi/` に生成します。生成コマンドと Provider クラス補完、キュー設定のフラットなフラグ、メッセージ数と API キーの出力形状を同じ内部パッケージに置き、ルートの `package main` は CLI 登録と Runtime／SDK factory の接続を担当します。コマンド群の依存は生成された `New...Commands(runtime, factory)` constructor で一度に注入します。
 
-上記のパスは設定例です。設定ファイルと生成先は対象 API とパッケージ構成に合わせて用意します。生成器が利用できることは、EventBus / SimpleMQ の全操作が生成済み、または CLI で公開済みであることを意味しません。プロバイダークラスの補完、秘密情報の扱い、独自の入力検証などは設定から意味を推測せず、対象の設計に従って手書きに残します。
-
-SimpleMQ のキュー／メッセージコマンドは次の設定から `internal/simplemqapi/` に再生成します。生成コマンドと Provider クラス補完、キュー設定のフラットなフラグ、メッセージ数と API キーの出力形状を同じ内部パッケージに置き、ルートの `package main` は CLI 登録と Runtime／SDK factory の接続を担当します。コマンド群の依存は生成された `New...Commands(runtime, factory)` constructor で一度に注入します。
-
-```console
-$ make generate-api API_CONFIG=api/commands/simplemq-queue.json API_OUTPUT=internal/simplemqapi/simplemq_queue_api_generated.go
-$ make generate-api API_CONFIG=api/commands/simplemq-message.json API_OUTPUT=internal/simplemqapi/simplemq_message_api_generated.go
-```
-
-EventBus のコマンドも `internal/eventbusapi/` に再生成します。実行設定のシークレット更新 (`set-process-configuration-secret`)、Provider クラス補完、SDK クライアント生成は同じ内部パッケージの手書きコードに置きます。実行設定・スケジュール・トリガーは CommonServiceItem として統合し、`--provider-class` で種別を選択します (詳細は [api-command-operation-id-naming.md](api-command-operation-id-naming.md) を参照)。
-
-```console
-$ make generate-api API_CONFIG=api/commands/eventbus.json API_OUTPUT=internal/eventbusapi/eventbus_common_service_item_api_generated.go
-```
+EventBus のコマンドも `api/commands/eventbus.json` から `internal/eventbusapi/` に生成します。実行設定のシークレット更新 (`set-process-configuration-secret`)、Provider クラス補完、SDK クライアント生成は同じ内部パッケージの手書きコードに置きます。実行設定・スケジュール・トリガーは CommonServiceItem として統合し、`--provider-class` で種別を選択します (詳細は [api-command-operation-id-naming.md](api-command-operation-id-naming.md) を参照)。
 
 生成器は操作名とフィールド名を Go 識別子として扱います。Kong のコマンド名は既定で Go フィールド名から生成し、略語など既定表記が適切でない場合は設定の `command_name` で明示します。フラグ型は `string`、`bool`、`int`、`int64` に加えて、IaaS API のトップレベル `Tags` 専用の `[]string`、日時の `time.Time` をサポートします。配列フラグは `name: "tags"`、`field: "Tags"`、`type: "[]string"`、`separator: ","` の組み合わせだけを受け付けます。これは配列入力全般をフラグ化するものではなく、他の配列は JSON 経路に残します。`time.Time` フラグは Kong が RFC3339 形式でデコードし、形式が不正な値は CLI の解析エラーとして拒否します。モニタリングの開始・終了日時など、API リクエストの単純なスカラー日時項目に使います。この拡張は [ADR 0066](../adr/0066-internet-monitor-router-flags.md) に記録しています。`pointer: true` は明示指定された値だけをリクエストのポインター項目へ設定します。更新時の `Tags` がポインター型なら `pointer: true` を指定し、省略時の未指定状態を維持します。`conversion` を指定すると、その型へ変換してから設定します。`required: true` はフラグ経路での指定有無を検証します。`request_validator` を指定すると、JSON／フラグからリクエストを構築した後、SDK 呼び出し前にサービス固有の検証関数を実行します。
 
@@ -108,35 +92,33 @@ IaaS の検索では、フラグと `--request` JSON のどちらでも対象ゾ
 
 [ADR 0046](../adr/0046-common-iaas-zone-validation.md) に従い、単一ゾーンを対象とする生成操作には `validate_zone: true` を指定します。生成コードはフラグの代入・入力変換または JSON デコードの後、`request_validator` と API クライアント生成の前に `zones.ValidateSingleZone(request.Zone)` を呼び出します。空文字列と `all` を両経路で拒否し、空文字列は `Zone が必要です (--request JSON も指定できます)` と表示します。既存の必須フラグの指定有無の確認は維持します。Zone は文字列のフィールドを前提とし、型の一致は生成コードのビルドで検証します。この設定はリクエストを持つ生成操作だけで利用でき、手書きハンドラーでは共通関数を直接呼び出します。フラグ名から検証を自動推測せず、設定で有効化しない操作には検証とインポートを追加しません。
 
-リポジトリルートから実行し、生成先を明示します。
+## 再生成と生成先
+
+リポジトリルートで次を実行すると、すべての設定からコマンドと配線を再生成します ([ADR 0104](../adr/0104-derive-generated-outputs-and-regenerate-all.md))。
 
 ```console
-$ make generate-iaas-api API_CONFIG=path/to/example.json API_OUTPUT=example_api_generated.go
+$ make generate
 ```
 
-Switch コマンドは [`api/commands/iaas-switch.json`](../../api/commands/iaas-switch.json) を設定として使います。生成コードは `internal/iaas/switchapi/` に配置し、再生成時は次を実行します。
+生成器のモードと生成先は設定から規約で決まり、設定ごとの引数や `Makefile` への登録はありません。
 
-```console
-$ make generate-iaas-api API_CONFIG=api/commands/iaas-switch.json API_OUTPUT=internal/iaas/switchapi/switch_api_generated.go
-```
+- モード: `command_prefix` を持つ設定は Ogen 系 API、持たない設定は IaaS API として扱います。
+- コマンドの生成先: コマンド package のディレクトリ (IaaS は `internal/iaas/<package>/`、Ogen 系は `internal/<package>/`) に、設定ファイル名の `-` を `_` に置き換えた名前で出力します。[`api/commands/iaas-switch.json`](../../api/commands/iaas-switch.json) は `internal/iaas/switchapi/iaas_switch_api_generated.go`、`api/commands/kms-key.json` は `internal/kmsapi/kms_key_api_generated.go` になります。
+- 配線の生成先: `wiring_target` の最初の要素を小文字にした名前で `internal/cli` に出力します。`IaaSAPI.Switch` は `internal/cli/iaasapi_wiring_generated.go` になります。
 
-同じ処理は `go run ./cmd/apigen-iaas -config path/to/example.json -out example_api_generated.go` でも実行できます。設定を不正な JSON、未知のフィールド、重複した操作名／メソッド、未対応のフラグ型、モードに合わない `command_prefix` で受け付けず、出力は `go/format` で整形します。設定検証では、導出された Commands / API / Factory / Runtime と操作ごとの型を 1 つの名前集合へ登録して重複を拒否します。構築子 `New<Commands>` がインポートの別名と衝突しないことも、登録した名前集合に対して別途検査します。型の重複宣言でコンパイルできない生成コードを出力する前にエラーを返します。生成コードの整形だけでは設定との一致を保証しないため、各設定の再生成結果とコミット済み生成ファイルの一致をドメイン package と `internal/cli` のテストで検証します。IaaS と Ogen 系 API は生成対象の形と型名の導出規則が異なるため、IaaS は専用入口を保ち、サービス数が増える Ogen 系 API は共通入口 `cmd/apigen-api` を使います。
+再生成は、どの設定にも対応しなくなった生成ファイル (`*_api_generated.go`、`*_wiring_generated.go`) を削除します。
+
+生成器は、不正な JSON、未知のフィールド、重複した操作名／メソッド、未対応のフラグ型、モードに合わない `command_prefix` を含む設定を受け付けず、出力は `go/format` で整形します。設定検証では、導出された Commands / API / Factory / Runtime と操作ごとの型を 1 つの名前集合へ登録して重複を拒否します。構築子 `New<Commands>` がインポートの別名と衝突しないことも、登録した名前集合に対して別途検査します。型の重複宣言でコンパイルできない生成コードを出力する前にエラーを返します。生成コードの整形だけでは設定との一致を保証しないため、全設定の再生成結果とコミット済み生成ファイルの一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で検証します。このテストは設定ディレクトリを走査するため、設定を追加してもテストへの登録は不要です。
 
 ## internal/cli 配下の配線コード
 
-[ADR 0068](../adr/0068-generate-cli-wiring.md) に従い、`cmd/apigen-wiring` は同じ設定 JSON から `internal/cli` 配下の配線コードを生成します。配線対象の設定には、代入先を表す `wiring_target` (例: `"IaaSAPI.Archive"`) と、API クライアント生成式を表す `sdk_factory` (例: `"archive.New"`) を記述します。IaaS の設定では、共有クライアント生成式を `client_factory` (例: `"iaasclient.New"`) にも記述し、2 段階のクロージャで `client, err := client_factory(c.Trace)` から `sdk_factory(client)` を組み立てます。IaaS 以外の設定では `sdk_factory` を `c.Trace` で直接呼び出します。
+[ADR 0068](../adr/0068-generate-cli-wiring.md) に従い、`cmd/apigen` は同じ設定 JSON から `internal/cli` 配下の配線コードを生成します。配線対象の設定には、代入先を表す `wiring_target` (例: `"IaaSAPI.Archive"`) と、API クライアント生成式を表す `sdk_factory` (例: `"archive.New"`) を記述します。IaaS の設定では、共有クライアント生成式を `client_factory` (例: `"iaasclient.New"`) にも記述し、2 段階のクロージャで `client, err := client_factory(c.Trace)` から `sdk_factory(client)` を組み立てます。IaaS 以外の設定では `sdk_factory` を `c.Trace` で直接呼び出します。
 
 ドメイン固有の decoder を使う操作には `decoder` (例: `"eventbusapi.DecodeRequest"`) を記述します。省略時は共有の入力処理 `decodeRequest` を接続します。`request_transform` を指定した操作は、transform 関数をドメイン package に置き、配線は `packetfilterapi.TransformCreateRequest` の形で接続します。`factory_arguments` を持つ設定は、`factory_arguments` を引数に取る factory クロージャを生成します。`sdk_factory` は `c.Trace` に続けて `factory_arguments` を受け取る必要があります (例: `iamapi.NewUser2FAAPI(c.Trace, UserID)`)。IaaS API は `client_factory` で共有 `api/iaas.Client` を構築し、`sdk_factory` にはコマンド package の `NewAPI` を指定して API 層操作を注入します。IaaS API 用の配線とコマンド package は `sacloud-sdk-go/service/iaas` を import しません (ADR 0071)。`factory_arguments` と `client_factory` の併用は設定検証で拒否します。標準パターンに合わない設定には `"wiring": "handwritten"` を指定して配線対象から外し、手書き init に残します (例: 認証機構が別の simplemq-message)。
 
 配線コードはドメインごとに 1 ファイルへまとめます。`initIaaSAPI` のように、`wiring_target` の最初の要素を関数名の一部にします。同一ファイルに含まれる設定の `wiring_target` は同じ最初の要素を持つ必要があり、異なる最初の要素の混在は検証で拒否します。ルート構造体、フラグ定義、`newCLI()` からの init 呼び出しは手書きのままにします。
 
-リポジトリルートから実行します。Makefile のターゲットは、各ドメインの設定を検出して配線コードを再生成します。
-
-```console
-$ make generate-wiring
-```
-
-生成済みの配線ファイルと設定の一致は `internal/cli/wiring_test.go` が確認します。設定を変更した場合は `make generate-wiring` で再生成してください。
+配線を生成する設定には `wiring_target` が必須です。手書きの配線を使う設定には `"wiring": "handwritten"` を明示します。どちらも指定しない設定は読み込み時にエラーになります。配線コードも `make generate` で再生成し、設定との一致は同じテストが確認します。
 
 ## 手書きコードとの境界
 

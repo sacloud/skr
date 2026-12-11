@@ -18,29 +18,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
-	"github.com/sacloud/skr/internal/apigen"
 	zoneapi "github.com/sacloud/skr/internal/iaas/zoneapi"
 	iaasmock "github.com/sacloud/skr/internal/sakumock/iaas"
 )
-
-func TestZoneGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-zone.json"))
-	require.NoError(t, err, "read zone config")
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err, "decode zone config")
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err, "generate zone commands")
-	got, err := os.ReadFile(repositoryPath("internal/iaas/zoneapi/zone_api_generated.go"))
-	require.NoError(t, err, "read generated zone commands")
-	require.Equal(t, want, got, "generated Zone commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-zone.json API_OUTPUT=internal/iaas/zoneapi/zone_api_generated.go")
-}
 
 func TestIaaSZoneHelp(t *testing.T) {
 	for _, test := range []struct {

@@ -30,7 +30,6 @@ import (
 	"testing"
 
 	iammock "github.com/sacloud/sakumock/iam"
-	"github.com/sacloud/skr/internal/apigen"
 	"github.com/stretchr/testify/require"
 )
 
@@ -134,40 +133,6 @@ func TestRunIAMAPIHelp(t *testing.T) {
 				require.NotContains(t, help, text, "help output unexpectedly contains %q", text)
 			}
 		})
-	}
-}
-
-func TestIAMGeneratedCodeMatchesConfigs(t *testing.T) {
-	for _, test := range []struct {
-		config string
-		output string
-	}{
-		{"api/commands/iam-auth.json", "internal/iamapi/iam-auth_api_generated.go"},
-		{"api/commands/iam-folder.json", "internal/iamapi/iam-folder_api_generated.go"},
-		{"api/commands/iam-group.json", "internal/iamapi/iam_group_api_generated.go"},
-		{"api/commands/iam-id-policy.json", "internal/iamapi/iam-id-policy_api_generated.go"},
-		{"api/commands/iam-id-role.json", "internal/iamapi/iam-id-role_api_generated.go"},
-		{"api/commands/iam-organization.json", "internal/iamapi/iam-organization_api_generated.go"},
-		{"api/commands/iam-policy.json", "internal/iamapi/iam_policy_api_generated.go"},
-		{"api/commands/iam-project-api-key.json", "internal/iamapi/iam-project-api-key_api_generated.go"},
-		{"api/commands/iam-project.json", "internal/iamapi/iam-project_api_generated.go"},
-		{"api/commands/iam-role.json", "internal/iamapi/iam-role_api_generated.go"},
-		{"api/commands/iam-scim.json", "internal/iamapi/iam-scim_api_generated.go"},
-		{"api/commands/iam-service-policy.json", "internal/iamapi/iam-service-policy_api_generated.go"},
-		{"api/commands/iam-service-principal.json", "internal/iamapi/iam-service-principal_api_generated.go"},
-		{"api/commands/iam-sso.json", "internal/iamapi/iam-sso_api_generated.go"},
-		{"api/commands/iam-user-2fa.json", "internal/iamapi/iam-user-2fa_api_generated.go"},
-		{"api/commands/iam-user.json", "internal/iamapi/iam_user_api_generated.go"},
-	} {
-		configData, err := os.ReadFile(repositoryPath(test.config))
-		require.NoError(t, err)
-		config, err := apigen.DecodeConfig(configData, apigen.ModeOgen)
-		require.NoError(t, err, "decode %s", test.config)
-		want, err := apigen.Generate(config, apigen.ModeOgen)
-		require.NoError(t, err, "generate %s", test.config)
-		got, err := os.ReadFile(repositoryPath(test.output))
-		require.NoError(t, err)
-		require.Equal(t, want, got, "generated IAM API command is stale; run make generate-api API_CONFIG=%s API_OUTPUT=%s", test.config, test.output)
 	}
 }
 

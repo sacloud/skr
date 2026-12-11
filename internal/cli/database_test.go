@@ -27,23 +27,10 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/defaults"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
-	"github.com/sacloud/skr/internal/apigen"
 	databaseapi "github.com/sacloud/skr/internal/iaas/databaseapi"
 	sakumockiaas "github.com/sacloud/skr/internal/sakumock/iaas"
 	"github.com/stretchr/testify/require"
 )
-
-func TestDatabaseGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-database.json"))
-	require.NoError(t, err)
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err)
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err)
-	got, err := os.ReadFile(repositoryPath("internal/iaas/databaseapi/database_api_generated.go"))
-	require.NoError(t, err)
-	require.Equal(t, want, got, "generated Database commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-database.json API_OUTPUT=internal/iaas/databaseapi/database_api_generated.go")
-}
 
 func TestIaaSDatabaseHelp(t *testing.T) {
 	for _, test := range []struct {

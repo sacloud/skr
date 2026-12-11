@@ -25,29 +25,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sacloud/skr/internal/apigen"
 	"github.com/stretchr/testify/require"
 )
-
-func TestSimpleNotificationGeneratedCodeMatchesConfig(t *testing.T) {
-	for _, test := range []struct {
-		config string
-		output string
-	}{
-		{"api/commands/simple-notification.json", "internal/simplenotificationapi/simple_notification_common_service_item_api_generated.go"},
-		{"api/commands/simple-notification-history.json", "internal/simplenotificationapi/simple_notification_history_api_generated.go"},
-	} {
-		configData, err := os.ReadFile(repositoryPath(test.config))
-		require.NoError(t, err)
-		config, err := apigen.DecodeConfig(configData, apigen.ModeOgen)
-		require.NoError(t, err)
-		want, err := apigen.Generate(config, apigen.ModeOgen)
-		require.NoError(t, err)
-		got, err := os.ReadFile(repositoryPath(test.output))
-		require.NoError(t, err)
-		require.Equal(t, want, got, "generated API commands are stale; run make generate-api API_CONFIG=%s API_OUTPUT=%s", test.config, test.output)
-	}
-}
 
 func TestRunSimpleNotificationAPIHelp(t *testing.T) {
 	for _, test := range []struct {

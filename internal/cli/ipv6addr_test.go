@@ -19,27 +19,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
-	"github.com/sacloud/skr/internal/apigen"
 	ipv6addrapi "github.com/sacloud/skr/internal/iaas/ipv6addrapi"
 	"github.com/stretchr/testify/require"
 )
-
-func TestIPv6AddrGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-ipv6addr.json"))
-	require.NoError(t, err)
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err)
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err)
-	got, err := os.ReadFile(repositoryPath("internal/iaas/ipv6addrapi/ipv6addr_api_generated.go"))
-	require.NoError(t, err)
-	require.Equal(t, want, got, "generated IPv6Addr commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-ipv6addr.json API_OUTPUT=internal/iaas/ipv6addrapi/ipv6addr_api_generated.go")
-}
 
 func TestIaaSIPv6AddrHelp(t *testing.T) {
 	for _, test := range []struct {

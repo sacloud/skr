@@ -4,7 +4,7 @@
 
 `skr iam-api` は `sacloud-sdk-go v0.3.0` が公開する IAM API を操作します。実装と公開範囲の決定は [ADR 0031](../adr/0031-iam-api-commands.md) と [ADR 0032](../adr/0032-extend-iam-api-commands.md) に従います。
 
-コマンドはユーザー、グループ、ポリシーバインディングに加え、認証条件、フォルダ、IAM ロール、ID ポリシー、ID ロール、組織、プロジェクト、プロジェクト API キー、SCIM、サービス利用ポリシー、サービスプリンシパル、SSO、ユーザー 2 要素認証を扱います。各 API 群が公開する操作、引数、JSON リクエスト、ヘルプは `api/commands/iam-*.json` に明記します。定型コマンドは `cmd/apigen-api` で生成し、CLI と SDK factory の接続は `internal/cli`、IAM の手書き処理とコマンド集約は `internal/iamapi` が担当します。
+コマンドはユーザー、グループ、ポリシーバインディングに加え、認証条件、フォルダ、IAM ロール、ID ポリシー、ID ロール、組織、プロジェクト、プロジェクト API キー、SCIM、サービス利用ポリシー、サービスプリンシパル、SSO、ユーザー 2 要素認証を扱います。各 API 群が公開する操作、引数、JSON リクエスト、ヘルプは `api/commands/iam-*.json` に明記します。定型コマンドは `cmd/apigen` で生成し、CLI と SDK factory の接続は `internal/cli`、IAM の手書き処理とコマンド集約は `internal/iamapi` が担当します。
 
 ## 入力と秘密情報
 

@@ -40,7 +40,7 @@
 
 ## パッケージ構成
 
-- API コマンド生成器は、IaaS 用の `cmd/apigen-iaas` / `generate-iaas-api` と、Ogen 系 API 用の `cmd/apigen-api` / `generate-api` を使います。IaaS は Ogen 系 API と生成対象の形が異なるため専用入口を維持し、Ogen 系 API はサービスごとに入口を増やさず共通入口を使います。
+- API コマンドと `internal/cli` の配線コードは、`api/commands/*.json` の設定から `cmd/apigen` で生成します。設定を追加・変更したら `make generate` を実行します。生成器のモード (`command_prefix` を持つ設定は Ogen 系 API、持たない設定は IaaS API) と生成先のファイル名は設定から規約で決まるため、`Makefile` やテストへの登録は不要です。生成物と設定の一致は `internal/apigen` のテストが全設定を走査して検査します ([ADR 0104](docs/adr/0104-derive-generated-outputs-and-regenerate-all.md))。IaaS は Ogen 系 API と生成対象の形が異なるため、生成する型名と配線の形を分けています。
 - 生成器の設定解析・検証・共有可能なコード生成機構は `internal/apigen` に配置します。IaaS 固有の処理は `request_validator` などで明示し、生成コードと同じ `internal/iaas/<resource>api/` package に置いて直接呼び出します。全ゾーン検索のためのゾーン列挙や結果集約は生成器に追加しません。共通化できない処理を無理に共通パッケージへ集めず、生成処理の差が大きくなった場合は IaaS と Ogen 系 API の実装を個別に保守できる境界を検討します。
 - 生成器では、コマンド、API、factory、Runtime、操作ごとの型を含む生成型名全体の衝突を設定検証で拒否してください。検証のテストに加え、再生成したコードのビルドと設定との一致を確認してください。
 - 生成された IaaS リソースコマンド、リソース固有の検証、手書きハンドラーは同じ `internal/iaas/<resource>api/` package に配置します。たとえば Switch 固有の処理は `internal/iaas/switchapi/` に置きます。複数リソースで共有するクライアントとゾーン名の検証は `internal/iaas/client/` と `internal/iaas/zones/` に配置します。

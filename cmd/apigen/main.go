@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// apigen は、api/commands のすべての設定から API コマンドと internal/cli の配線コードを再生成します。
+// 生成器のモードと生成先は設定から規約で決まるため、引数は不要です。リポジトリルートで実行します。
 package main
 
 import (
@@ -23,15 +25,14 @@ import (
 )
 
 func main() {
-	configPath := flag.String("config", "", "path to the Ogen API generator config")
-	outputPath := flag.String("out", "", "path to the generated Go file")
+	root := flag.String("root", ".", "path to the repository root")
 	flag.Parse()
 
-	if *configPath == "" || *outputPath == "" {
-		fmt.Fprintln(os.Stderr, "both -config and -out are required")
+	if flag.NArg() != 0 {
+		fmt.Fprintln(os.Stderr, "usage: apigen [-root DIR]")
 		os.Exit(2)
 	}
-	if err := apigen.GenerateFile(*configPath, *outputPath, apigen.ModeOgen); err != nil {
+	if err := apigen.WriteProject(*root); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

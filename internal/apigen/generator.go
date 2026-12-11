@@ -23,7 +23,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -945,23 +944,4 @@ func Generate(config Config, mode Mode) ([]byte, error) {
 		return nil, fmt.Errorf("format generated source: %w", err)
 	}
 	return formatted, nil
-}
-
-func GenerateFile(configPath, outputPath string, mode Mode) error {
-	data, err := os.ReadFile(configPath) // #nosec G304 -- The config path is explicitly provided by the local CLI user.
-	if err != nil {
-		return fmt.Errorf("read config %q: %w", configPath, err)
-	}
-	config, err := DecodeConfig(data, mode)
-	if err != nil {
-		return err
-	}
-	source, err := Generate(config, mode)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(outputPath, source, 0o644); err != nil { // #nosec G306 G703 -- The local user selects the output path; generated Go source is non-sensitive and must remain readable.
-		return fmt.Errorf("write generated Go file %q: %w", outputPath, err)
-	}
-	return nil
 }

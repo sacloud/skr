@@ -21,14 +21,12 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
-	"github.com/sacloud/skr/internal/apigen"
 	diskapi "github.com/sacloud/skr/internal/iaas/diskapi"
 	internetapi "github.com/sacloud/skr/internal/iaas/internetapi"
 	serverapi "github.com/sacloud/skr/internal/iaas/serverapi"
@@ -252,18 +250,6 @@ func (api *internetAPITestDouble) DisableIPv6WithContext(_ context.Context, requ
 func (api *internetAPITestDouble) MonitorRouterWithContext(_ context.Context, request *internetapi.MonitorRouterRequest) ([]*iaas.MonitorRouterValue, error) {
 	api.monitorRouterRequest = request
 	return []*iaas.MonitorRouterValue{}, nil
-}
-
-func TestInternetGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-internet.json"))
-	require.NoError(t, err)
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err)
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err)
-	got, err := os.ReadFile(repositoryPath("internal/iaas/internetapi/internet_api_generated.go"))
-	require.NoError(t, err)
-	require.Equal(t, want, got, "generated Internet commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-internet.json API_OUTPUT=internal/iaas/internetapi/internet_api_generated.go")
 }
 
 func TestIaaSInternetHelp(t *testing.T) {
