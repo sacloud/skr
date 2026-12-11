@@ -18,48 +18,29 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/text"
 )
 
-func TestDiscoverCommandPaths(t *testing.T) {
-	help := `Usage: skr <command> [flags]
-
-Commands:
-  config current
-    Print the current profile name.
-
-  iaas-api switch find [flags]
-    Find switches.
-
-  eventbus-api trigger create --request=STRING
-    Create a trigger.
-
-Run "skr <command> --help" for more information on a command.
-`
-	got, err := discoverCommandPaths(help)
-	if err != nil {
-		t.Fatalf("discoverCommandPaths() error = %v", err)
-	}
-	want := []string{
+func TestExpandCommandPaths(t *testing.T) {
+	got := expandCommandPaths([]string{
+		"config current",
+		"eventbus-api trigger create",
+		"iaas-api switch create",
+		"iaas-api switch find",
+	})
+	require.Equal(t, []string{
 		"config",
 		"config current",
-		"iaas-api",
-		"iaas-api switch",
-		"iaas-api switch find",
 		"eventbus-api",
 		"eventbus-api trigger",
 		"eventbus-api trigger create",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("discoverCommandPaths() = %q, want %q", got, want)
-	}
-}
-
-func TestDiscoverCommandPathsWithoutCommands(t *testing.T) {
-	if _, err := discoverCommandPaths("Usage: skr [flags]\n"); err == nil {
-		t.Fatal("discoverCommandPaths() error = nil, want error")
-	}
+		"iaas-api",
+		"iaas-api switch",
+		"iaas-api switch create",
+		"iaas-api switch find",
+	}, got)
 }
 
 func TestRenderCommandBodyIncludesExpandCollapseControls(t *testing.T) {

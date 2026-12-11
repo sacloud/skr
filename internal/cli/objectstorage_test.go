@@ -38,10 +38,14 @@ func TestRunObjectStorageAPIHelp(t *testing.T) {
 		"object-storage-api update-bucket-encryption",
 		"object-storage-api create-permission-key",
 		"オブジェクト本体の転送ではなく",
-		"作成完了後からバケットの基本料金が発生します",
 	} {
 		require.Contains(t, stdout.String(), text, "help output does not contain %q", text)
 	}
+
+	// 各コマンドの詳細は、そのコマンド自身のヘルプに表示します
+	stdout.Reset()
+	require.Equal(t, 0, run([]string{"object-storage-api", "create-bucket", "--help"}, &stdout, &stderr), "stderr: %s", stderr.String())
+	require.Contains(t, stdout.String(), "作成完了後からバケットの基本料金が発生します")
 }
 
 func TestRunObjectStoragePermissionCreateHelpDocumentsJSONInput(t *testing.T) {
