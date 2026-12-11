@@ -19,7 +19,7 @@
 
 ## パッケージと生成
 
-操作の大半は `api/commands/iaas-database.json` で明示します。コマンドコードは `make generate` で `internal/iaas/databaseapi/iaas_database_api_generated.go` に生成します。生成するのは `find`、`read`、`delete`、`boot`、`shutdown`、`reset`、`monitor-cpu`、`monitor-disk`、`monitor-interface`、`monitor-database`、`list-parameter` です。API interface、factory、Runtime も生成します。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/cli/wiring_test.go` で確認します。
+操作の大半は `api/commands/iaas-database.json` で明示します。コマンドコードは `make generate` で `internal/iaas/databaseapi/iaas_database_api_generated.go` に生成します。生成するのは `find`、`read`、`delete`、`boot`、`shutdown`、`reset`、`monitor-cpu`、`monitor-disk`、`monitor-interface`、`monitor-database`、`list-parameter` です。API interface、factory、Runtime も生成します。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
 
 `create` と `update` は手書きで `internal/iaas/databaseapi/commands.go` に実装し、api 層の操作 (`iaas.DatabaseOp` の `Create` / `Update`) を直接呼び出します。`create` は作成リクエストにパスワードという秘密情報を含むため、`--request` は保護したファイルまたは標準入力に限定する方針 ([ADR 0070](../adr/0070-service-endpoint-gateway-create-input.md)) に従い、個別フラグと `--request` JSON の両経路を設けるためです。`update` もパスワードを含む JSON を受け付けるため、同じ経路に限定します。
 

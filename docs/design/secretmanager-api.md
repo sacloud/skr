@@ -17,7 +17,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 
 ## パッケージと生成
 
-操作は `api/commands/secretmanager-vault.json` と `api/commands/secretmanager-secret.json` で明示し、`make generate` から `internal/secretmanagerapi/` に生成します。生成するのは `vault` の全操作と `list-vault-secrets`、`delete-vault-secret` のコマンドと、API interface、factory、Runtime です。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/cli/wiring_test.go` で確認します。
+操作は `api/commands/secretmanager-vault.json` と `api/commands/secretmanager-secret.json` で明示し、`make generate` から `internal/secretmanagerapi/` に生成します。生成するのは `vault` の全操作と `list-vault-secrets`、`delete-vault-secret` のコマンドと、API interface、factory、Runtime です。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
 
 次の操作は手書きで `internal/secretmanagerapi/commands.go` に実装します。
 

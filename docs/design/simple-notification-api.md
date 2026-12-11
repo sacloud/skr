@@ -20,7 +20,7 @@ CommonServiceItem 操作と通知履歴の操作は、それぞれ `api/commands
 `make generate` から `internal/simplenotificationapi/` に生成します。専用操作 4 つは手書きコマンドとして同じパッケージに配置し、共通操作の factory を種別を固定して呼び出します。リソース固有の SDK 接続、リクエスト補完、通知先入力の保護処理も同じパッケージに配置します。
 パッケージは CommonServiceItem と履歴の constructor (`NewCommonServiceItemAPI`、`NewHistoryAPI`) を公開し、通知先のエラー保護 adapter は factory の中に隠蔽します。`internal/cli/` の配線は `make generate` から生成します。
 
-生成コードを直接編集せず、設定を変更して再生成します。コマンドの生成コードと設定の一致は `internal/cli/simplenotification_test.go` で、配線の一致は `internal/cli/wiring_test.go` で確認します。手書き処理と SDK 呼び出しは `internal/simplenotificationapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
+生成コードを直接編集せず、設定を変更して再生成します。コマンドと配線の生成コードが設定と一致することは、`internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。手書き処理と SDK 呼び出しは `internal/simplenotificationapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
 
 トレース設定はコマンド初期化時に固定せず、引数解析後のクライアント生成時に参照します。`--trace` の有無で HTTP トレースの出力を切り替えることを、CLI から公開 SDK を通すテストで確認します。
 
