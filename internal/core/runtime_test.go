@@ -29,6 +29,12 @@ func TestRuntimeReportsMissingCallbacks(t *testing.T) {
 	require.ErrorContains(t, runtime.Output(&kong.Context{}, nil), "API 出力処理が設定されていません")
 }
 
+func TestRuntimePrepareOutputRequiresWriteOutput(t *testing.T) {
+	// API を呼び出したあとで出力に失敗しないよう、事前検証の段階で拒否します
+	runtime := Runtime{ValidateOutput: func(*kong.Context) error { return nil }}
+	require.ErrorContains(t, runtime.PrepareOutput(&kong.Context{}), "API 出力処理が設定されていません")
+}
+
 func TestRuntimeDelegatesToCallbacks(t *testing.T) {
 	decodeErr := errors.New("decode failed")
 	validateErr := errors.New("validate failed")

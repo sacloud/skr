@@ -52,8 +52,9 @@ func (r Runtime) Decode(input string, destination any) error {
 
 // PrepareOutput は API を呼び出す前に出力の指定を検証します。
 // 結果を出力するコマンドは、API を呼び出す前にこのメソッドを呼び出します。
+// API を呼び出したあとで出力できない事態を避けるため、WriteOutput が未設定の場合もここでエラーにします。
 func (r Runtime) PrepareOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
+	if r.ValidateOutput == nil || r.WriteOutput == nil {
 		return fmt.Errorf("API 出力処理が設定されていません")
 	}
 	return r.ValidateOutput(ctx)
