@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -38,7 +39,7 @@ func TestCreateRejectsUnsupportedJSONFieldsBeforeCallingAPI(t *testing.T) {
 			factoryCalls := 0
 			command := &CreateCommand{
 				Request: &tt.input,
-				runtime: Runtime{
+				runtime: core.Runtime{
 					DecodeRequest: func(input string, target any) error {
 						return json.Unmarshal([]byte(input), target)
 					},
@@ -72,7 +73,7 @@ func TestUpdateRejectsUnsupportedJSONFieldsBeforeCallingAPI(t *testing.T) {
 			factoryCalls := 0
 			command := &UpdateCommand{
 				Request: &tt.input,
-				runtime: Runtime{
+				runtime: core.Runtime{
 					DecodeRequest: func(input string, target any) error {
 						return json.Unmarshal([]byte(input), target)
 					},

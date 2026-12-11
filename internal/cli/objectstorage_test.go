@@ -25,6 +25,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	objectstoragemock "github.com/sacloud/sakumock/objectstorage"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/sacloud/skr/internal/objectstorageapi"
 	"github.com/stretchr/testify/require"
 )
@@ -283,7 +284,7 @@ func TestObjectStorageAPIWithSakumock(t *testing.T) {
 		requireAbsent("read-account", item.site)
 	}
 
-	commands := objectstorageapi.NewCommands(objectstorageapi.Runtime{}, nil)
+	commands := objectstorageapi.NewCommands(core.Runtime{}, nil)
 	parser, err := kong.New(&commands)
 	require.NoError(t, err)
 	var verifyCoverage func(*kong.Node, []string)
@@ -384,9 +385,7 @@ func TestObjectStorageInvalidQueryBeforeAPIFactory(t *testing.T) {
 		for _, expression := range []string{"(", "unknown_function"} {
 			t.Run(strings.Join(args, " ")+"/"+expression, func(t *testing.T) {
 				commandLine := newCLI()
-				commandLine.ObjectStorageAPI = objectstorageapi.NewCommands(objectstorageapi.Runtime{
-					DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-				}, func(string) (objectstorageapi.API, error) {
+				commandLine.ObjectStorageAPI = objectstorageapi.NewCommands(apiRuntime(), func(string) (objectstorageapi.API, error) {
 					t.Fatal("API factory called with invalid query")
 					return objectstorageapi.API{}, nil
 				})

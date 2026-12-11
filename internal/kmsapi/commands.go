@@ -24,6 +24,7 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/kms"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/kms/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -41,11 +42,11 @@ type KeyCreateCommand struct {
 	Description  *string `help:"任意: キーの説明。"`
 	PlainKeyFile *string `name:"plain-key-file" help:"任意: BYOK モードでインポートする秘密鍵。256 bit の対称鍵を base64 エンコードした内容のファイルを指定し、- の場合は標準入力から読み込みます。"`
 	factory      KeyAPIFactory
-	runtime      KeyRuntime
+	runtime      core.Runtime
 }
 
 func (c *KeyCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	request, err := createRequestParams(c.Request, c.Name, c.Description, c.PlainKeyFile, c.runtime.DecodeRequest)
@@ -64,7 +65,7 @@ func (c *KeyCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, key)
+	return c.runtime.Output(ctx, key)
 }
 
 // KeyChangeStatusCommand は KMS キーの状態変更コマンドです。状態の選択値を
@@ -73,11 +74,11 @@ type KeyChangeStatusCommand struct {
 	ID      string `arg:"" help:"状態を変更する KMS キー ID。"`
 	Status  string `name:"status" required:"" help:"必須: 設定する状態。active (有効: 暗号化・復号可)、restricted (制限中: 復号のみ可)、suspended (一時停止中: 操作不可) のいずれか。"`
 	factory KeyAPIFactory
-	runtime KeyRuntime
+	runtime core.Runtime
 }
 
 func (c *KeyChangeStatusCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	status, err := changeKeyStateStatus(c.Status)
@@ -96,7 +97,7 @@ func (c *KeyChangeStatusCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, changed)
+	return c.runtime.Output(ctx, changed)
 }
 
 // KeyEncryptCommand は KMS キーでの暗号化コマンドです。平文をコマンドライン引数に
@@ -106,11 +107,11 @@ type KeyEncryptCommand struct {
 	PlainFile string `name:"plain-file" required:"" help:"必須: 暗号化する平文のファイル。- の場合は標準入力から読み込みます。平文は API 向けに base64 エンコードされて送信されます。"`
 	Algo      string `name:"algo" help:"任意: 暗号化アルゴリズム。aes-256-gcm (既定)、aes-256-cbc、aes-256-kw のいずれか。"`
 	factory   KeyAPIFactory
-	runtime   KeyRuntime
+	runtime   core.Runtime
 }
 
 func (c *KeyEncryptCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	algo, err := encryptionRequestAlgo(c.Algo)
@@ -136,7 +137,7 @@ func (c *KeyEncryptCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, cipher)
+	return c.runtime.Output(ctx, cipher)
 }
 
 // KeyDecryptCommand は KMS キーでの復号コマンドです。暗号文を引数に含めず、
@@ -145,7 +146,7 @@ type KeyDecryptCommand struct {
 	ID         string `arg:"" help:"復号に使う KMS キー ID。"`
 	CipherFile string `name:"cipher-file" required:"" help:"必須: encrypt-data-with-key が出力した暗号文 (base64 テキスト) のファイル。- の場合は標準入力から読み込みます。encrypt-data-with-key の JSON 出力をリダイレクトしたファイルもそのまま使えます。復号した平文はバイト列のまま標準出力に出力され、--query と --query-raw は適用されません。"`
 	factory    KeyAPIFactory
-	runtime    KeyRuntime
+	runtime    core.Runtime
 }
 
 func (c *KeyDecryptCommand) Run(ctx *kong.Context) error {
@@ -252,20 +253,6 @@ func encryptionRequestAlgo(value string) (v1.EncryptionRequestAlgo, error) {
 	default:
 		return "", fmt.Errorf("--algo には aes-256-gcm、aes-256-cbc、aes-256-kw のいずれかを指定してください")
 	}
-}
-
-func (r KeyRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r KeyRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
 }
 
 // decodeCipherText は暗号文の入力を正規化します。encrypt-data-with-key の JSON 出力を

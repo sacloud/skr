@@ -6,10 +6,10 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	group "github.com/sacloud/sacloud-sdk-go/api/iam/apis/group"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type GroupCommands struct {
@@ -34,13 +34,7 @@ type GroupAPI interface {
 
 type GroupAPIFactory func() (GroupAPI, error)
 
-type GroupRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewGroupCommands(runtime GroupRuntime, factory GroupAPIFactory) GroupCommands {
+func NewGroupCommands(runtime core.Runtime, factory GroupAPIFactory) GroupCommands {
 	var commands GroupCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -63,14 +57,11 @@ type GroupCreateCommand struct {
 	Name        string "name:\"name\" help:\"必須: グループ名。\" required:\"\""
 	Description string "name:\"description\" help:\"必須: グループの説明。空文字列も指定できます。\" required:\"\""
 	factory     GroupAPIFactory
-	runtime     GroupRuntime
+	runtime     core.Runtime
 }
 
 func (c *GroupCreateCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -84,23 +75,17 @@ func (c *GroupCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type GroupReadCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"list の出力にあるグループ ID。\""
 	factory GroupAPIFactory
-	runtime GroupRuntime
+	runtime core.Runtime
 }
 
 func (c *GroupReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -114,10 +99,7 @@ func (c *GroupReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type GroupUpdateCommand struct {
@@ -125,14 +107,11 @@ type GroupUpdateCommand struct {
 	Name        string "name:\"name\" help:\"必須: グループ名。\" required:\"\""
 	Description string "name:\"description\" help:\"必須: グループの説明。空文字列も指定できます。\" required:\"\""
 	factory     GroupAPIFactory
-	runtime     GroupRuntime
+	runtime     core.Runtime
 }
 
 func (c *GroupUpdateCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -146,16 +125,13 @@ func (c *GroupUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type GroupDeleteCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"削除するグループ ID。\""
 	factory GroupAPIFactory
-	runtime GroupRuntime
+	runtime core.Runtime
 }
 
 func (c *GroupDeleteCommand) Run(ctx *kong.Context) error {
@@ -172,14 +148,11 @@ func (c *GroupDeleteCommand) Run(ctx *kong.Context) error {
 type GroupReadMembershipsCommand struct {
 	GroupID int "arg:\"\" name:\"group-id\" help:\"所属ユーザーを確認するグループ ID。\""
 	factory GroupAPIFactory
-	runtime GroupRuntime
+	runtime core.Runtime
 }
 
 func (c *GroupReadMembershipsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -193,17 +166,14 @@ func (c *GroupReadMembershipsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type GroupUpdateMembershipsCommand struct {
 	GroupID int     "arg:\"\" name:\"group-id\" help:\"所属ユーザーを更新するグループ ID。\""
 	Request *string "help:\"ユーザー ID の JSON 配列を直接または @path.json で指定します。例: --request '[1,2,3]'\""
 	factory GroupAPIFactory
-	runtime GroupRuntime
+	runtime core.Runtime
 }
 
 func (c *GroupUpdateMembershipsCommand) Run(ctx *kong.Context) error {
@@ -213,19 +183,13 @@ func (c *GroupUpdateMembershipsCommand) Run(ctx *kong.Context) error {
 	}
 	request := &[]int{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -239,8 +203,5 @@ func (c *GroupUpdateMembershipsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

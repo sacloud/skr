@@ -6,12 +6,12 @@ package nfsapi
 import (
 	"context"
 	"fmt"
-	"time"
-
 	"github.com/alecthomas/kong"
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	types "github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 	zones "github.com/sacloud/skr/internal/iaas/zones"
+	"time"
 )
 
 type Commands struct {
@@ -44,14 +44,7 @@ type API interface {
 
 type APIFactory func() (API, error)
 
-type Runtime struct {
-	DecodeRequest          func(string, any) error
-	ValidateOutput         func(*kong.Context) error
-	WriteOutput            func(*kong.Context, any) error
-	TransformCreateRequest func(*CreateCommand, *CreateRequest) error
-}
-
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
 	commands.Find.runtime = runtime
 	commands.Find.factory = factory
@@ -86,7 +79,7 @@ type FindCommand struct {
 	Count   *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
 	From    *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *FindCommand) Run(ctx *kong.Context) error {
@@ -101,10 +94,7 @@ func (c *FindCommand) Run(ctx *kong.Context) error {
 	}
 	request := &FindRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -134,10 +124,7 @@ func (c *FindCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -151,10 +138,7 @@ func (c *FindCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ReadCommand struct {
@@ -162,7 +146,7 @@ type ReadCommand struct {
 	Zone    *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
 	ID      *int64  "name:\"id\" help:\"必須: 作成結果の ID (数値)。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ReadCommand) Run(ctx *kong.Context) error {
@@ -174,10 +158,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	}
 	request := &ReadRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -201,10 +182,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -218,10 +196,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type CreateCommand struct {
@@ -237,7 +212,7 @@ type CreateCommand struct {
 	IconID         *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
 	IPAddresses    []string  "name:\"ip-address\" help:\"必須: NFS のネットワークインタフェースに付与する IPv4 アドレス。1 回の指定で 1 個のアドレスを指定し、最大 2 個まで繰り返し指定できます。作成後の変更はできません。例: --ip-address 192.168.0.11 --ip-address 192.168.0.12\" sep:\"none\""
 	factory        APIFactory
-	runtime        Runtime
+	runtime        core.Runtime
 }
 
 func (c *CreateCommand) Run(ctx *kong.Context) error {
@@ -257,10 +232,7 @@ func (c *CreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &CreateRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -313,20 +285,14 @@ func (c *CreateCommand) Run(ctx *kong.Context) error {
 			value := types.ID(*c.IconID)
 			request.IconID = value
 		}
-		if c.runtime.TransformCreateRequest == nil {
-			return fmt.Errorf("API リクエスト入力変換が設定されていません")
-		}
-		if err := c.runtime.TransformCreateRequest(c, request); err != nil {
+		if err := TransformCreateRequest(c, request); err != nil {
 			return err
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -340,10 +306,7 @@ func (c *CreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type UpdateCommand struct {
@@ -355,7 +318,7 @@ type UpdateCommand struct {
 	Tags        *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。\" sep:\",\""
 	IconID      *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。未指定時は 0 を API リクエストへ送信します。\""
 	factory     APIFactory
-	runtime     Runtime
+	runtime     core.Runtime
 }
 
 func (c *UpdateCommand) Run(ctx *kong.Context) error {
@@ -371,10 +334,7 @@ func (c *UpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &UpdateRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -412,10 +372,7 @@ func (c *UpdateCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -429,10 +386,7 @@ func (c *UpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type DeleteCommand struct {
@@ -442,7 +396,7 @@ type DeleteCommand struct {
 	FailIfNotFound *bool   "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします (真偽値)。\""
 	Force          *bool   "name:\"force\" help:\"任意: 電源 OFF (強制終了) してから削除します (真偽値)。\""
 	factory        APIFactory
-	runtime        Runtime
+	runtime        core.Runtime
 }
 
 func (c *DeleteCommand) Run(ctx *kong.Context) error {
@@ -456,10 +410,7 @@ func (c *DeleteCommand) Run(ctx *kong.Context) error {
 	}
 	request := &DeleteRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -505,7 +456,7 @@ type BootCommand struct {
 	ID      *int64  "name:\"id\" help:\"必須: 起動対象の ID (数値)。\""
 	NoWait  *bool   "name:\"no-wait\" help:\"任意: 起動の完了を待たずに返ります (真偽値)。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BootCommand) Run(ctx *kong.Context) error {
@@ -518,10 +469,7 @@ func (c *BootCommand) Run(ctx *kong.Context) error {
 	}
 	request := &BootRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -565,7 +513,7 @@ type ShutdownCommand struct {
 	NoWait        *bool   "name:\"no-wait\" help:\"任意: シャットダウンの完了を待たずに返ります (真偽値)。\""
 	ForceShutdown *bool   "name:\"force\" help:\"任意: 強制終了します (真偽値)。\""
 	factory       APIFactory
-	runtime       Runtime
+	runtime       core.Runtime
 }
 
 func (c *ShutdownCommand) Run(ctx *kong.Context) error {
@@ -579,10 +527,7 @@ func (c *ShutdownCommand) Run(ctx *kong.Context) error {
 	}
 	request := &ShutdownRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -627,7 +572,7 @@ type ResetCommand struct {
 	Zone    *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
 	ID      *int64  "name:\"id\" help:\"必須: 再起動対象の ID (数値)。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ResetCommand) Run(ctx *kong.Context) error {
@@ -639,10 +584,7 @@ func (c *ResetCommand) Run(ctx *kong.Context) error {
 	}
 	request := &ResetRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -683,7 +625,7 @@ type MonitorCPUCommand struct {
 	Start   *time.Time "name:\"start\" help:\"任意: 取得期間の開始 (RFC3339 形式)。例: --start 2025-01-01T00:00:00+09:00\""
 	End     *time.Time "name:\"end\" help:\"任意: 取得期間の終了 (RFC3339 形式)。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *MonitorCPUCommand) Run(ctx *kong.Context) error {
@@ -697,10 +639,7 @@ func (c *MonitorCPUCommand) Run(ctx *kong.Context) error {
 	}
 	request := &MonitorCPURequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -730,10 +669,7 @@ func (c *MonitorCPUCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -747,10 +683,7 @@ func (c *MonitorCPUCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MonitorFreeDiskSizeCommand struct {
@@ -760,7 +693,7 @@ type MonitorFreeDiskSizeCommand struct {
 	Start   *time.Time "name:\"start\" help:\"任意: 取得期間の開始 (RFC3339 形式)。データは日単位のため 00:00:00 の正時で指定します。例: --start 2025-01-01T00:00:00+09:00\""
 	End     *time.Time "name:\"end\" help:\"任意: 取得期間の終了 (RFC3339 形式)。データは日単位のため 00:00:00 の正時で指定します。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *MonitorFreeDiskSizeCommand) Run(ctx *kong.Context) error {
@@ -774,10 +707,7 @@ func (c *MonitorFreeDiskSizeCommand) Run(ctx *kong.Context) error {
 	}
 	request := &MonitorFreeDiskSizeRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -807,10 +737,7 @@ func (c *MonitorFreeDiskSizeCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -824,10 +751,7 @@ func (c *MonitorFreeDiskSizeCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MonitorInterfaceCommand struct {
@@ -837,7 +761,7 @@ type MonitorInterfaceCommand struct {
 	Start   *time.Time "name:\"start\" help:\"任意: 取得期間の開始 (RFC3339 形式)。例: --start 2025-01-01T00:00:00+09:00\""
 	End     *time.Time "name:\"end\" help:\"任意: 取得期間の終了 (RFC3339 形式)。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *MonitorInterfaceCommand) Run(ctx *kong.Context) error {
@@ -851,10 +775,7 @@ func (c *MonitorInterfaceCommand) Run(ctx *kong.Context) error {
 	}
 	request := &MonitorInterfaceRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -884,10 +805,7 @@ func (c *MonitorInterfaceCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -901,8 +819,5 @@ func (c *MonitorInterfaceCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

@@ -5,8 +5,7 @@ package licenseinfoapi
 
 import (
 	"context"
-
-	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type Commands struct {
@@ -19,13 +18,7 @@ type API interface {
 
 type APIFactory func() (API, error)
 
-type Runtime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
 	commands.Find.runtime = runtime
 	commands.Find.factory = factory

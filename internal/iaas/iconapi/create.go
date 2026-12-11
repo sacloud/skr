@@ -22,6 +22,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type CreateCommand struct {
@@ -30,7 +31,7 @@ type CreateCommand struct {
 	ImageFile *string   `name:"image-file" help:"必須: PNG または JPEG の画像ファイル。API 用に Base64 形式へ変換します。画像データを引数に直接指定しないでください。"`
 	Tags      *[]string `name:"tags" sep:"," help:"任意: タグ。カンマ区切りで指定します。"`
 	factory   APIFactory
-	runtime   Runtime
+	runtime   core.Runtime
 }
 
 func (c *CreateCommand) Run(ctx *kong.Context) error {

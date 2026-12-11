@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 )
 
 // AlertProjectListHistoriesCommand はアラート履歴の一覧表示コマンドです。
@@ -33,7 +34,7 @@ type AlertProjectListHistoriesCommand struct {
 	StartsAt  *time.Time `name:"starts-at" help:"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。"`
 
 	factory AlertProjectAPIFactory
-	runtime AlertProjectRuntime
+	runtime core.Runtime
 }
 
 func (c *AlertProjectListHistoriesCommand) Run(ctx *kong.Context) error {
@@ -70,7 +71,7 @@ type NotificationTargetCreateCommand struct {
 	Description *string `name:"description" help:"任意: 説明。"`
 
 	factory NotificationTargetAPIFactory
-	runtime NotificationTargetRuntime
+	runtime core.Runtime
 }
 
 // notificationTargetCreateRequest は --request の入力を受ける中間型です。

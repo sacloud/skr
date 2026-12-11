@@ -6,9 +6,9 @@ package apprunapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ApplicationCommands struct {
@@ -31,13 +31,7 @@ type ApplicationAPI interface {
 
 type ApplicationAPIFactory func() (ApplicationAPI, error)
 
-type ApplicationRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewApplicationCommands(runtime ApplicationRuntime, factory ApplicationAPIFactory) ApplicationCommands {
+func NewApplicationCommands(runtime core.Runtime, factory ApplicationAPIFactory) ApplicationCommands {
 	var commands ApplicationCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -60,7 +54,7 @@ type ApplicationListCommand struct {
 	SortField *string "name:\"sort-field\" help:\"並び替えに使うフィールド名。\""
 	SortOrder *string "name:\"sort-order\" help:\"並び順。asc または desc。\""
 	factory   ApplicationAPIFactory
-	runtime   ApplicationRuntime
+	runtime   core.Runtime
 }
 
 func (c *ApplicationListCommand) Run(ctx *kong.Context) error {
@@ -84,10 +78,7 @@ func (c *ApplicationListCommand) Run(ctx *kong.Context) error {
 	if err := ValidateApplicationListRequest(request); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -101,23 +92,17 @@ func (c *ApplicationListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ApplicationReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"取得するアプリケーション ID。\""
 	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplicationReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -131,16 +116,13 @@ func (c *ApplicationReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ApplicationCreateCommand struct {
 	Request *string "help:\"CreateApplicationBody JSON。name、timeout_seconds、port、min_scale、max_scale、components を指定します。components には name、max_cpu、max_memory、deploy_source.container_registry.image が必要です。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
 	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplicationCreateCommand) Run(ctx *kong.Context) error {
@@ -153,19 +135,13 @@ func (c *ApplicationCreateCommand) Run(ctx *kong.Context) error {
 		if *c.Request != "-" && (len(*c.Request) == 0 || (*c.Request)[0] != '@') {
 			return fmt.Errorf("--request には @path.json または -（標準入力）を指定してください")
 		}
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -179,17 +155,14 @@ func (c *ApplicationCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ApplicationUpdateCommand struct {
 	ID      string  "arg:\"\" name:\"id\" help:\"更新するアプリケーション ID。\""
 	Request *string "help:\"PatchApplicationBody JSON。変更する API フィールドを指定します。components を指定するときはコンポーネントの設定を含めてください。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
 	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplicationUpdateCommand) Run(ctx *kong.Context) error {
@@ -202,19 +175,13 @@ func (c *ApplicationUpdateCommand) Run(ctx *kong.Context) error {
 		if *c.Request != "-" && (len(*c.Request) == 0 || (*c.Request)[0] != '@') {
 			return fmt.Errorf("--request には @path.json または -（標準入力）を指定してください")
 		}
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -228,16 +195,13 @@ func (c *ApplicationUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ApplicationDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除するアプリケーション ID。\""
 	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplicationDeleteCommand) Run(ctx *kong.Context) error {
@@ -254,14 +218,11 @@ func (c *ApplicationDeleteCommand) Run(ctx *kong.Context) error {
 type ApplicationStatusCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"ステータスを取得するアプリケーション ID。\""
 	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplicationStatusCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -275,8 +236,5 @@ func (c *ApplicationStatusCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

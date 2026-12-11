@@ -19,6 +19,7 @@ import (
 	"fmt"
 
 	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type FindCommand struct {
@@ -26,7 +27,7 @@ type FindCommand struct {
 	Count   *int    `name:"count" help:"任意: 取得件数です。"`
 	From    *int    `name:"from" help:"任意: 取得開始位置です。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *FindCommand) Run(ctx *kong.Context) error {

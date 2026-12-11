@@ -27,7 +27,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/tk1b/api/se
 - `update-evaluation-rule`: `--service-principal-id` と `--targets` は API リクエストのフィールドに直接対応せず、SDK の入力補完 (`SetupEvaluationRuleInput`) が組み立てる補助入力のため。個別フラグ経路では SDK の入力補完を呼びます。`--request` JSON 経路では union をそのままデコードします。
 - `create-automated-action` / `update-automated-action`: アクションの実行先 (`action.actionType`) を `--notification-group-id` か `--workflow-id` のどちらか一方から一意に組み立てるため。実行先ごとのパラメータと相互排他を CLI で検証します。
 
-手書き操作でも API interface、factory、Runtime、`Commands` 型のフィールドは生成コードと共有します。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
+手書き操作でも API interface、factory、`Commands` 型のフィールドは生成コードと共有し、Runtime は共有の型 `core.Runtime` を使います。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
 
 生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/securitycontrolapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
 

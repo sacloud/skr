@@ -65,9 +65,7 @@ func TestIaaSIconAPIWithLocalMock(t *testing.T) {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
 		commandLine := newCLI()
-		commandLine.IaaSAPI.Icon = iconapi.NewCommands(iconapi.Runtime{
-			DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-		}, func() (iconapi.API, error) {
+		commandLine.IaaSAPI.Icon = iconapi.NewCommands(apiRuntime(), func() (iconapi.API, error) {
 			return iconapi.NewAPI(server), nil
 		})
 		require.Equal(t, 0, runCLI(args, &stdout, &stderr, commandLine), "stderr: %s", stderr.String())
@@ -146,9 +144,7 @@ func TestIaaSIconAPIWithLocalMock(t *testing.T) {
 	require.Len(t, output, 0, "delete output = %s, want empty", output)
 	runCommand("iaas-api", "icon", "delete", "--id", created.ID.String())
 	commandLine := newCLI()
-	commandLine.IaaSAPI.Icon = iconapi.NewCommands(iconapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, func() (iconapi.API, error) { return iconapi.NewAPI(server), nil })
+	commandLine.IaaSAPI.Icon = iconapi.NewCommands(apiRuntime(), func() (iconapi.API, error) { return iconapi.NewAPI(server), nil })
 	var stdout, stderr bytes.Buffer
 	if code := runCLI([]string{"iaas-api", "icon", "delete", "--id", created.ID.String(), "--fail-if-not-found"},
 		&stdout, &stderr, commandLine); code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "not_found") {
@@ -171,9 +167,7 @@ func TestIaaSIconCreateRequestFile(t *testing.T) {
 	require.NoError(t, err)
 
 	commandLine := newCLI()
-	commandLine.IaaSAPI.Icon = iconapi.NewCommands(iconapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, func() (iconapi.API, error) { return iconapi.NewAPI(server), nil })
+	commandLine.IaaSAPI.Icon = iconapi.NewCommands(apiRuntime(), func() (iconapi.API, error) { return iconapi.NewAPI(server), nil })
 	var stdout, stderr bytes.Buffer
 	require.Equal(t, 0, runCLI([]string{"iaas-api", "icon", "create", "--request", "@" + requestFile}, &stdout, &stderr, commandLine), "stderr: %s", stderr.String())
 	var created iaas.Icon
@@ -187,9 +181,7 @@ func TestIaaSIconCreateRequestFile(t *testing.T) {
 func TestIaaSIconReturnsAPICreateErrors(t *testing.T) {
 	caller := &iconAPICaller{}
 	commandLine := newCLI()
-	commandLine.IaaSAPI.Icon = iconapi.NewCommands(iconapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, func() (iconapi.API, error) { return iconapi.NewAPI(caller), nil })
+	commandLine.IaaSAPI.Icon = iconapi.NewCommands(apiRuntime(), func() (iconapi.API, error) { return iconapi.NewAPI(caller), nil })
 	var stdout, stderr bytes.Buffer
 	code := runCLI([]string{"iaas-api", "icon", "create", "--request", `{"Name":"missing-image"}`}, &stdout, &stderr, commandLine)
 	require.EqualValues(t, 1, code, "code=%d stdout=%q stderr=%q; want SDK Image validation error", code, stdout.String(), stderr.String())

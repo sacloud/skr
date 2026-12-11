@@ -22,30 +22,11 @@ import (
 	"syscall"
 
 	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 )
-
-// Runtime は CLI 側から注入する出力処理の集合です。
-type Runtime struct {
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
 
 // ServiceFactory は API クライアントを構築して Service を返します。
 type ServiceFactory func() (*Service, error)
-
-func (r Runtime) validateOutput(kongCtx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(kongCtx)
-}
-
-func (r Runtime) writeOutput(kongCtx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(kongCtx, value)
-}
 
 // newService は factory から Service を構築します。
 func newService(factory ServiceFactory) (*Service, error) {
@@ -68,7 +49,7 @@ type Commands struct {
 }
 
 // NewCommands は runtime と factory を各コマンドへ一括注入します。
-func NewCommands(runtime Runtime, factory ServiceFactory) Commands {
+func NewCommands(runtime core.Runtime, factory ServiceFactory) Commands {
 	return Commands{
 		Plans: PlansCommand{factory: factory, runtime: runtime},
 	}
@@ -80,11 +61,11 @@ type PlansCommand struct {
 	All  bool   `flag:"" name:"all" help:"利用不可 (disabled) のプランも含めて出力します。省略時は利用可能 (available) なプランのみを出力します。"`
 
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *PlansCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	svc, err := newService(c.factory)
@@ -97,5 +78,5 @@ func (c *PlansCommand) Run(kongCtx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(kongCtx, plans)
+	return c.runtime.Output(kongCtx, plans)
 }

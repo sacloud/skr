@@ -6,9 +6,9 @@ package securitycontrolapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ActivationCommands struct {
@@ -25,13 +25,7 @@ type ActivationAPI interface {
 
 type ActivationAPIFactory func() (ActivationAPI, error)
 
-type ActivationRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewActivationCommands(runtime ActivationRuntime, factory ActivationAPIFactory) ActivationCommands {
+func NewActivationCommands(runtime core.Runtime, factory ActivationAPIFactory) ActivationCommands {
 	var commands ActivationCommands
 	commands.Create.runtime = runtime
 	commands.Create.factory = factory
@@ -45,14 +39,11 @@ func NewActivationCommands(runtime ActivationRuntime, factory ActivationAPIFacto
 type ActivationCreateCommand struct {
 	ServicePrincipalID string "name:\"service-principal-id\" help:\"必須: プロジェクトに紐づけるサービスプリンシパル ID。評価対象リソースへのアクセス権限を付与します。例: 112700012345\" required:\"\""
 	factory            ActivationAPIFactory
-	runtime            ActivationRuntime
+	runtime            core.Runtime
 }
 
 func (c *ActivationCreateCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -66,22 +57,16 @@ func (c *ActivationCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ActivationReadCommand struct {
 	factory ActivationAPIFactory
-	runtime ActivationRuntime
+	runtime core.Runtime
 }
 
 func (c *ActivationReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -95,24 +80,18 @@ func (c *ActivationReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ActivationUpdateCommand struct {
 	ServicePrincipalID string "name:\"service-principal-id\" help:\"必須: プロジェクトに紐づけるサービスプリンシパル ID。評価対象リソースへのアクセス権限を付与します。例: 112700012345\" required:\"\""
 	IsActive           bool   "name:\"is-active\" help:\"必須: true の場合、セキュリティコントロールを有効化します。false の場合は無効化します。\" required:\"\""
 	factory            ActivationAPIFactory
-	runtime            ActivationRuntime
+	runtime            core.Runtime
 }
 
 func (c *ActivationUpdateCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -126,8 +105,5 @@ func (c *ActivationUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

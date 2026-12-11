@@ -33,6 +33,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/projectapikey"
 	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/user"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -62,11 +63,11 @@ type UserListCommand struct {
 	PerPage  *int    `name:"per-page" help:"任意: 1 ページあたりの取得件数。"`
 	Ordering *string `name:"ordering" help:"任意: 並び順。code または -code を指定します。"`
 	factory  UserAPIFactory
-	runtime  UserRuntime
+	runtime  core.Runtime
 }
 
 func (c *UserListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	params := user.ListParams{Page: c.Page, PerPage: c.PerPage}
@@ -85,7 +86,7 @@ func (c *UserListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, items)
+	return c.runtime.Output(ctx, items)
 }
 
 type UserCreateCommand struct {
@@ -95,11 +96,11 @@ type UserCreateCommand struct {
 	Email        *string `name:"email" help:"任意: SSO プロファイル有効時に外部 IdP のログインで利用するメールアドレス。ユーザーの通知用メールアドレスは register-email で登録します。"`
 	PasswordFile string  `name:"password-file" help:"必須: パスワードを記載したファイル。- の場合は標準入力から読み込みます。パスワードは英数字と ASCII 記号のみで、英字と数字を必ず含めます。組織のパスワードポリシーに従います。"`
 	factory      UserAPIFactory
-	runtime      UserRuntime
+	runtime      core.Runtime
 }
 
 func (c *UserCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.Name == nil || *c.Name == "" {
@@ -133,7 +134,7 @@ func (c *UserCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, created)
+	return c.runtime.Output(ctx, created)
 }
 
 type UserUpdateCommand struct {
@@ -142,11 +143,11 @@ type UserUpdateCommand struct {
 	Description  *string `name:"description" help:"必須: ユーザーの説明。空文字列も指定できます。"`
 	PasswordFile *string `name:"password-file" help:"任意: 変更後のパスワードを記載したファイル。- の場合は標準入力から読み込みます。未指定のときはパスワードを変更しません。"`
 	factory      UserAPIFactory
-	runtime      UserRuntime
+	runtime      core.Runtime
 }
 
 func (c *UserUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.Name == nil || *c.Name == "" {
@@ -174,7 +175,7 @@ func (c *UserUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, updated)
+	return c.runtime.Output(ctx, updated)
 }
 
 type GroupListCommand struct {
@@ -183,11 +184,11 @@ type GroupListCommand struct {
 	Ordering *string `name:"ordering" help:"任意: 並び順。name または -name を指定します。"`
 	UserID   *int    `name:"user-id" help:"任意: 指定したユーザーが所属するグループに絞り込みます。"`
 	factory  GroupAPIFactory
-	runtime  GroupRuntime
+	runtime  core.Runtime
 }
 
 func (c *GroupListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	params := group.ListParams{Page: c.Page, PerPage: c.PerPage}
@@ -209,35 +210,7 @@ func (c *GroupListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, items)
-}
-
-func (r UserRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r UserRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
-}
-
-func (r GroupRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r GroupRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
+	return c.runtime.Output(ctx, items)
 }
 
 // userAPI は SDK の UserAPI をラップし、一覧出力を items 配列にします。
@@ -403,7 +376,7 @@ func newIAMClient(trace bool) (*v1.Client, error) {
 type ServicePrincipalIssueTokenCommand struct {
 	AssertionFile string `name:"assertion-file" required:"" help:"必須: アサーションを記載したファイル。- の場合は標準入力から読み込みます。"`
 	factory       ServicePrincipalAPIFactory
-	runtime       ServicePrincipalRuntime
+	runtime       core.Runtime
 }
 
 func (c *ServicePrincipalIssueTokenCommand) Run(ctx *kong.Context) error {
@@ -438,7 +411,7 @@ type ServicePrincipalUploadKeyCommand struct {
 	ID            int    `arg:"" name:"id" help:"公開鍵を登録するサービスプリンシパル ID。"`
 	PublicKeyFile string `name:"public-key-file" required:"" help:"必須: 公開鍵ファイル。- の場合は標準入力から読み込みます。"`
 	factory       ServicePrincipalAPIFactory
-	runtime       ServicePrincipalRuntime
+	runtime       core.Runtime
 }
 
 func (c *ServicePrincipalUploadKeyCommand) Run(ctx *kong.Context) error {

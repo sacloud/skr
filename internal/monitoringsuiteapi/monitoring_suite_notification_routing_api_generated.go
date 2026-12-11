@@ -6,11 +6,11 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type NotificationRoutingCommands struct {
@@ -33,13 +33,7 @@ type NotificationRoutingAPI interface {
 
 type NotificationRoutingAPIFactory func() (NotificationRoutingAPI, error)
 
-type NotificationRoutingRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewNotificationRoutingCommands(runtime NotificationRoutingRuntime, factory NotificationRoutingAPIFactory) NotificationRoutingCommands {
+func NewNotificationRoutingCommands(runtime core.Runtime, factory NotificationRoutingAPIFactory) NotificationRoutingCommands {
 	var commands NotificationRoutingCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -62,7 +56,7 @@ type NotificationRoutingListCommand struct {
 	From      *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	Target    *int   "name:\"target\" help:\"任意: 通知先のリソース ID で絞り込みます。\""
 	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	runtime   core.Runtime
 }
 
 func (c *NotificationRoutingListCommand) Run(ctx *kong.Context) error {
@@ -76,10 +70,7 @@ func (c *NotificationRoutingListCommand) Run(ctx *kong.Context) error {
 	if c.Target != nil {
 		request.Target = c.Target
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -93,17 +84,14 @@ func (c *NotificationRoutingListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type NotificationRoutingCreateCommand struct {
 	ProjectID string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	Request   *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
 	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	runtime   core.Runtime
 }
 
 func (c *NotificationRoutingCreateCommand) Run(ctx *kong.Context) error {
@@ -113,19 +101,13 @@ func (c *NotificationRoutingCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.NotificationRoutingCreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -139,24 +121,18 @@ func (c *NotificationRoutingCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type NotificationRoutingReadCommand struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取る通知ルーティングの UID。list-alert-project-notification-routings の出力にある UID。\""
 	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	runtime   core.Runtime
 }
 
 func (c *NotificationRoutingReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -170,10 +146,7 @@ func (c *NotificationRoutingReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type NotificationRoutingUpdateCommand struct {
@@ -181,7 +154,7 @@ type NotificationRoutingUpdateCommand struct {
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"更新する通知ルーティングの UID。\""
 	Request   *string   "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
 	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	runtime   core.Runtime
 }
 
 func (c *NotificationRoutingUpdateCommand) Run(ctx *kong.Context) error {
@@ -191,19 +164,13 @@ func (c *NotificationRoutingUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.NotificationRoutingUpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -217,17 +184,14 @@ func (c *NotificationRoutingUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type NotificationRoutingDeleteCommand struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"削除する通知ルーティングの UID。\""
 	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	runtime   core.Runtime
 }
 
 func (c *NotificationRoutingDeleteCommand) Run(ctx *kong.Context) error {
@@ -245,7 +209,7 @@ type NotificationRoutingReorderCommand struct {
 	ProjectID string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	Request   *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
 	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	runtime   core.Runtime
 }
 
 func (c *NotificationRoutingReorderCommand) Run(ctx *kong.Context) error {
@@ -255,10 +219,7 @@ func (c *NotificationRoutingReorderCommand) Run(ctx *kong.Context) error {
 	}
 	request := &[]v1.NotificationRoutingOrderRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {

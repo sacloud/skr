@@ -24,7 +24,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 
 - `create-service-endpoint-gateway`: 個別フラグと `--request` JSON の両経路を設けるため ([ADR 0070](../adr/0070-service-endpoint-gateway-create-input.md))。
 
-手書き操作でも API interface、factory、Runtime、`Commands` 型のフィールドは生成コードと共有します。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
+手書き操作でも API interface、factory、`Commands` 型のフィールドは生成コードと共有し、Runtime は共有の型 `core.Runtime` を使います。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
 
 生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/serviceendpointgatewayapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
 

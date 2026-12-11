@@ -13,25 +13,13 @@ import (
 )
 
 func (c *cli) initSecurityControlAPI() {
-	c.SecurityControlAPI.Activation = securitycontrolapi.NewActivationCommands(securitycontrolapi.ActivationRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (securitycontrolapi.ActivationAPI, error) {
+	c.SecurityControlAPI.Activation = securitycontrolapi.NewActivationCommands(apiRuntime(), func() (securitycontrolapi.ActivationAPI, error) {
 		return securitycontrolapi.NewActivationAPI(c.Trace)
 	})
-	c.SecurityControlAPI.AutomatedAction = securitycontrolapi.NewAutomatedActionCommands(securitycontrolapi.AutomatedActionRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (securitycontrolapi.AutomatedActionAPI, error) {
+	c.SecurityControlAPI.AutomatedAction = securitycontrolapi.NewAutomatedActionCommands(apiRuntime(), func() (securitycontrolapi.AutomatedActionAPI, error) {
 		return securitycontrolapi.NewAutomatedActionAPI(c.Trace)
 	})
-	c.SecurityControlAPI.EvaluationRule = securitycontrolapi.NewEvaluationRuleCommands(securitycontrolapi.EvaluationRuleRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (securitycontrolapi.EvaluationRuleAPI, error) {
+	c.SecurityControlAPI.EvaluationRule = securitycontrolapi.NewEvaluationRuleCommands(apiRuntime(), func() (securitycontrolapi.EvaluationRuleAPI, error) {
 		return securitycontrolapi.NewEvaluationRuleAPI(c.Trace)
 	})
 }

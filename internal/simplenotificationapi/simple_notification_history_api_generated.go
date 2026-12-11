@@ -6,9 +6,9 @@ package simplenotificationapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type HistoryCommands struct {
@@ -23,13 +23,7 @@ type HistoryAPI interface {
 
 type HistoryAPIFactory func() (HistoryAPI, error)
 
-type HistoryRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewHistoryCommands(runtime HistoryRuntime, factory HistoryAPIFactory) HistoryCommands {
+func NewHistoryCommands(runtime core.Runtime, factory HistoryAPIFactory) HistoryCommands {
 	var commands HistoryCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -40,14 +34,11 @@ func NewHistoryCommands(runtime HistoryRuntime, factory HistoryAPIFactory) Histo
 
 type HistoryListCommand struct {
 	factory HistoryAPIFactory
-	runtime HistoryRuntime
+	runtime core.Runtime
 }
 
 func (c *HistoryListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -61,23 +52,17 @@ func (c *HistoryListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type HistoryReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"参照する通知履歴 ID。\""
 	factory HistoryAPIFactory
-	runtime HistoryRuntime
+	runtime core.Runtime
 }
 
 func (c *HistoryReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -91,8 +76,5 @@ func (c *HistoryReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

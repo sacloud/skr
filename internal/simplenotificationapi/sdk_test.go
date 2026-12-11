@@ -28,6 +28,7 @@ import (
 	"github.com/alecthomas/kong"
 	simplenotification "github.com/sacloud/sacloud-sdk-go/api/simple-notification"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 	"github.com/stretchr/testify/require"
 )
@@ -88,14 +89,13 @@ func TestCommonServiceItemCommandsUseSDKRequestAndResponse(t *testing.T) {
 	createCommand := CommonServiceItemCreateCommand{
 		ProviderClass: "saknoticegroup",
 		Request:       &requestJSON,
-		runtime: CommonServiceItemRuntime{
+		runtime: core.Runtime{
 			DecodeRequest:  DecodeRequest,
 			ValidateOutput: func(*kong.Context) error { return nil },
 			WriteOutput: func(_ *kong.Context, value any) error {
 				createOutput = value
 				return nil
 			},
-			SetCreateRequestProviderInput: SetCreateRequestProviderInput,
 		},
 		factory: func(string) (CommonServiceItemAPI, error) {
 			return simplenotification.NewGroupOp(apiClient), nil
@@ -131,7 +131,7 @@ func TestCommonServiceItemCommandsUseSDKRequestAndResponse(t *testing.T) {
 	sendCommand := CommonServiceItemSendMessageCommand{
 		ID:      "123456789013",
 		Message: &message,
-		runtime: CommonServiceItemRuntime{
+		runtime: core.Runtime{
 			ValidateOutput: func(*kong.Context) error { return nil },
 			WriteOutput: func(_ *kong.Context, value any) error {
 				sendOutput = value
@@ -201,7 +201,7 @@ func TestSendMessageAndReorderViaRequestJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runtime := CommonServiceItemRuntime{
+	runtime := core.Runtime{
 		DecodeRequest:  DecodeRequest,
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput:    func(*kong.Context, any) error { return nil },
@@ -302,7 +302,7 @@ func TestCommonServiceItemUpdateSettingsThroughSDK(t *testing.T) {
 				ID:            "123456789013",
 				ProviderClass: "saknoticegroup",
 				Request:       &input,
-				runtime: CommonServiceItemRuntime{
+				runtime: core.Runtime{
 					DecodeRequest:  DecodeRequest,
 					ValidateOutput: func(*kong.Context) error { return nil },
 					WriteOutput: func(_ *kong.Context, value any) error {
@@ -375,14 +375,13 @@ func TestCommonServiceItemCreateThroughDestinationOpSetsServiceClass(t *testing.
 	command := CommonServiceItemCreateCommand{
 		ProviderClass: "saknoticedestination",
 		Request:       &requestInput,
-		runtime: CommonServiceItemRuntime{
+		runtime: core.Runtime{
 			DecodeRequest:  DecodeRequest,
 			ValidateOutput: func(*kong.Context) error { return nil },
 			WriteOutput: func(_ *kong.Context, value any) error {
 				output = value
 				return nil
 			},
-			SetCreateRequestProviderInput: SetCreateRequestProviderInput,
 		},
 		factory: func(string) (CommonServiceItemAPI, error) {
 			return destinationAdapter{simplenotification.NewDestinationOp(apiClient)}, nil

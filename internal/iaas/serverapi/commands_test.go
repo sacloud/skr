@@ -26,6 +26,8 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
+	"github.com/sacloud/skr/internal/core"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParseDevices(t *testing.T) {
@@ -134,10 +136,9 @@ func TestCreateCommandDevicesAndExclusivity(t *testing.T) {
 			}
 			api := &createTestAPI{}
 			command.factory = func() (API, error) { return api, nil }
-			command.runtime = Runtime{
-				TransformCreateRequest: TransformCreateRequest,
-				ValidateOutput:         func(*kong.Context) error { return nil },
-				WriteOutput:            func(*kong.Context, any) error { return nil },
+			command.runtime = core.Runtime{
+				ValidateOutput: func(*kong.Context) error { return nil },
+				WriteOutput:    func(*kong.Context, any) error { return nil },
 			}
 			err = command.Run(ctx)
 			if (err != nil) != test.wantError {
@@ -168,73 +169,47 @@ func TestCreateCommandDevicesAndExclusivity(t *testing.T) {
 
 func TestCreateCommandRequestTransformLifecycle(t *testing.T) {
 	baseArgs := []string{"--zone", "is1b", "--name", "server", "--cpu", "1", "--memory-gb", "1"}
-	transformError := errors.New("transform failed")
 	for _, test := range []struct {
 		name string
 		args []string
-		mode string
 		want string
 	}{
-		{name: "flag transform", args: append(append([]string{}, baseArgs...), "--disk", "plan-id=4,size-gb=20"), mode: "normal"},
-		{name: "without devices", args: baseArgs, mode: "normal"},
-		{name: "missing callback", args: baseArgs, mode: "missing", want: "入力変換が設定されていません"},
-		{name: "callback error", args: baseArgs, mode: "error", want: transformError.Error()},
-		{name: "validator rejects flags", args: []string{"--zone", "all", "--name", "server", "--cpu", "1", "--memory-gb", "1"}, mode: "normal", want: `Zone に "all"`},
-		{name: "validator rejects JSON", args: []string{"--request", `{"Zone":"all","Name":"json","CPU":2,"MemoryGB":4}`}, mode: "missing", want: `Zone に "all"`},
-		{name: "JSON bypasses transform", args: []string{"--request", `{"Zone":"is1b","Name":"json","CPU":2,"MemoryGB":4,"NetworkInterfaces":[{"Upstream":"disconnected"}]}`}, mode: "missing"},
-		{name: "explicit empty disk", args: []string{"--request", "{}", "--disk", ""}, mode: "normal", want: "併用できません"},
-		{name: "explicit empty nic", args: []string{"--request", "{}", "--nic", ""}, mode: "normal", want: "併用できません"},
-		{name: "missing name", args: []string{"--zone", "is1b", "--cpu", "1", "--memory-gb", "1", "--disk", "plan-id=4,size-gb=20"}, mode: "normal", want: "--name が必要です"},
-		{name: "no input", mode: "normal", want: "--zone が必要です"},
+		{name: "flag transform", args: append(append([]string{}, baseArgs...), "--disk", "plan-id=4,size-gb=20")},
+		{name: "without devices", args: baseArgs},
+		{name: "transform error", args: append(append([]string{}, baseArgs...), "--disk", "plan-id=4"), want: "size-gb"},
+		{name: "validator rejects flags", args: []string{"--zone", "all", "--name", "server", "--cpu", "1", "--memory-gb", "1"}, want: `Zone に "all"`},
+		{name: "validator rejects JSON", args: []string{"--request", `{"Zone":"all","Name":"json","CPU":2,"MemoryGB":4}`}, want: `Zone に "all"`},
+		{name: "JSON bypasses transform", args: []string{"--request", `{"Zone":"is1b","Name":"json","CPU":2,"MemoryGB":4,"NetworkInterfaces":[{"Upstream":"disconnected"}]}`}},
+		{name: "explicit empty disk", args: []string{"--request", "{}", "--disk", ""}, want: "併用できません"},
+		{name: "explicit empty nic", args: []string{"--request", "{}", "--nic", ""}, want: "併用できません"},
+		{name: "missing name", args: []string{"--zone", "is1b", "--cpu", "1", "--memory-gb", "1", "--disk", "plan-id=4,size-gb=20"}, want: "--name が必要です"},
+		{name: "no input", want: "--zone が必要です"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			command := CreateCommand{}
 			parser, err := kong.New(&command)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			ctx, err := parser.Parse(test.args)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			api := &createTestAPI{}
 			command.factory = func() (API, error) { return api, nil }
-			transformed := false
-			command.runtime = Runtime{
+			command.runtime = core.Runtime{
 				DecodeRequest:  func(input string, target any) error { return json.Unmarshal([]byte(input), target) },
 				ValidateOutput: func(*kong.Context) error { return nil },
 				WriteOutput:    func(*kong.Context, any) error { return nil },
 			}
-			if test.mode != "missing" {
-				command.runtime.TransformCreateRequest = func(c *CreateCommand, request *CreateRequest) error {
-					transformed = true
-					if request.Name != "server" || request.Zone == "" || request.CPU != 1 || request.MemoryGB != 1 {
-						t.Fatalf("scalars were not assigned before transformation: %+v", request)
-					}
-					if test.mode == "error" {
-						return transformError
-					}
-					return TransformCreateRequest(c, request)
-				}
-			}
 			err = command.Run(ctx)
 			if test.want != "" {
-				if err == nil || !strings.Contains(err.Error(), test.want) {
-					t.Fatalf("Run() = %v, want %q", err, test.want)
-				}
-				if api.request != nil {
-					t.Fatal("failed input reached API")
-				}
-				if test.mode == "error" && !errors.Is(err, transformError) {
-					t.Fatal("transform error identity was lost")
-				}
+				require.ErrorContains(t, err, test.want)
+				require.Nil(t, api.request, "failed input reached API")
 				return
 			}
-			if err != nil || api.request == nil {
-				t.Fatalf("Run() = %v, request = %+v", err, api.request)
-			}
-			if command.Request != nil && (transformed || api.request.Name != "json" || len(api.request.NetworkInterfaces) != 1) {
-				t.Fatal("JSON request was transformed or lost fields")
+			require.NoError(t, err)
+			require.NotNil(t, api.request)
+			if command.Request != nil {
+				// JSON 経路は入力変換を通らず、リクエストをそのまま API へ渡します
+				require.Equal(t, "json", api.request.Name)
+				require.Len(t, api.request.NetworkInterfaces, 1)
 			}
 		})
 	}
@@ -280,7 +255,7 @@ func TestBootCommandOptionalUserData(t *testing.T) {
 			}
 			api := &bootTestAPI{}
 			command.factory = func() (API, error) { return api, nil }
-			command.runtime = Runtime{}
+			command.runtime = core.Runtime{}
 			err = command.Run(ctx)
 			if (err != nil) != test.wantError {
 				t.Fatalf("error = %v, wantError = %v", err, test.wantError)

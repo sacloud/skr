@@ -6,9 +6,9 @@ package apprunapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type TrafficCommands struct {
@@ -23,13 +23,7 @@ type TrafficAPI interface {
 
 type TrafficAPIFactory func() (TrafficAPI, error)
 
-type TrafficRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewTrafficCommands(runtime TrafficRuntime, factory TrafficAPIFactory) TrafficCommands {
+func NewTrafficCommands(runtime core.Runtime, factory TrafficAPIFactory) TrafficCommands {
 	var commands TrafficCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -41,14 +35,11 @@ func NewTrafficCommands(runtime TrafficRuntime, factory TrafficAPIFactory) Traff
 type TrafficListCommand struct {
 	ApplicationID string "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
 	factory       TrafficAPIFactory
-	runtime       TrafficRuntime
+	runtime       core.Runtime
 }
 
 func (c *TrafficListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -62,17 +53,14 @@ func (c *TrafficListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TrafficUpdateCommand struct {
 	ApplicationID string  "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
 	Request       *string "help:\"UpdateTrafficBody JSON 配列。各要素は is_latest_version と percent、または version_name と percent の組です。percent はトラフィック分散割合です。最新バージョンに分散する場合は is_latest_version を指定します。直接指定、@path.json、または -（標準入力）に対応します。\""
 	factory       TrafficAPIFactory
-	runtime       TrafficRuntime
+	runtime       core.Runtime
 }
 
 func (c *TrafficUpdateCommand) Run(ctx *kong.Context) error {
@@ -82,19 +70,13 @@ func (c *TrafficUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &v1.UpdateTrafficBody{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -108,8 +90,5 @@ func (c *TrafficUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

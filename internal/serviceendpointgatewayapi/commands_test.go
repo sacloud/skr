@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/service-endpoint-gateway/apis/v1"
@@ -83,8 +84,8 @@ func (f *fakeApplianceAPI) Reset(context.Context, string) error {
 }
 
 // testRuntime は出力処理をスタブに差し替えた ApplianceRuntime です。
-func testRuntime() ApplianceRuntime {
-	return ApplianceRuntime{
+func testRuntime() core.Runtime {
+	return core.Runtime{
 		// decodeRequest と同じ共有処理の動作を模擬します (@path 形式に対応)
 		DecodeRequest:  decodeTestRequest,
 		ValidateOutput: func(*kong.Context) error { return nil },

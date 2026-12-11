@@ -27,6 +27,7 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -163,12 +164,11 @@ func (f *fakeNFSAPI) MonitorInterfaceWithContext(_ context.Context, request *Mon
 }
 
 // testRuntime は出力処理をスタブに差し替えた Runtime です。
-func testRuntime() Runtime {
-	return Runtime{
-		DecodeRequest:          decodeTestRequest,
-		ValidateOutput:         func(*kong.Context) error { return nil },
-		WriteOutput:            writeTestOutput,
-		TransformCreateRequest: TransformCreateRequest,
+func testRuntime() core.Runtime {
+	return core.Runtime{
+		DecodeRequest:  decodeTestRequest,
+		ValidateOutput: func(*kong.Context) error { return nil },
+		WriteOutput:    writeTestOutput,
 	}
 }
 

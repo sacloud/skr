@@ -6,9 +6,9 @@ package apprunapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type UserCommands struct {
@@ -23,13 +23,7 @@ type UserAPI interface {
 
 type UserAPIFactory func() (UserAPI, error)
 
-type UserRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewUserCommands(runtime UserRuntime, factory UserAPIFactory) UserCommands {
+func NewUserCommands(runtime core.Runtime, factory UserAPIFactory) UserCommands {
 	var commands UserCommands
 	commands.Read.runtime = runtime
 	commands.Read.factory = factory
@@ -40,14 +34,11 @@ func NewUserCommands(runtime UserRuntime, factory UserAPIFactory) UserCommands {
 
 type UserReadCommand struct {
 	factory UserAPIFactory
-	runtime UserRuntime
+	runtime core.Runtime
 }
 
 func (c *UserReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -61,22 +52,16 @@ func (c *UserReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type UserCreateCommand struct {
 	factory UserAPIFactory
-	runtime UserRuntime
+	runtime core.Runtime
 }
 
 func (c *UserCreateCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -90,8 +75,5 @@ func (c *UserCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

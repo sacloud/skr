@@ -6,10 +6,10 @@ package kmsapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	kms "github.com/sacloud/sacloud-sdk-go/api/kms"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/kms/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type KeyCommands struct {
@@ -38,13 +38,7 @@ type KeyAPI interface {
 
 type KeyAPIFactory func() (KeyAPI, error)
 
-type KeyRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewKeyCommands(runtime KeyRuntime, factory KeyAPIFactory) KeyCommands {
+func NewKeyCommands(runtime core.Runtime, factory KeyAPIFactory) KeyCommands {
 	var commands KeyCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -71,14 +65,11 @@ type KeyListCommand struct {
 	Count   *int "name:\"count\" help:\"任意: 1 ページの取得件数。\""
 	From    *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	factory KeyAPIFactory
-	runtime KeyRuntime
+	runtime core.Runtime
 }
 
 func (c *KeyListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -92,23 +83,17 @@ func (c *KeyListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type KeyReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"list-keys の出力にある KMS キー ID。\""
 	factory KeyAPIFactory
-	runtime KeyRuntime
+	runtime core.Runtime
 }
 
 func (c *KeyReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -122,10 +107,7 @@ func (c *KeyReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type KeyUpdateCommand struct {
@@ -134,7 +116,7 @@ type KeyUpdateCommand struct {
 	Name        *string "name:\"name\" help:\"必須: 更新後のキー名 (1〜255 文字)。例: my-key\""
 	Description *string "name:\"description\" help:\"任意: 更新後のキーの説明。省略するとリクエスト本文に含まれません。\""
 	factory     KeyAPIFactory
-	runtime     KeyRuntime
+	runtime     core.Runtime
 }
 
 func (c *KeyUpdateCommand) Run(ctx *kong.Context) error {
@@ -146,10 +128,7 @@ func (c *KeyUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &kms.UpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -166,10 +145,7 @@ func (c *KeyUpdateCommand) Run(ctx *kong.Context) error {
 			request.Description = c.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -183,23 +159,17 @@ func (c *KeyUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type KeyRotateCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"ローテーションする KMS キー ID。\""
 	factory KeyAPIFactory
-	runtime KeyRuntime
+	runtime core.Runtime
 }
 
 func (c *KeyRotateCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -213,24 +183,18 @@ func (c *KeyRotateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type KeyScheduleDestructionCommand struct {
 	ID          string "arg:\"\" name:\"id\" help:\"削除を予約する KMS キー ID。\""
 	PendingDays int    "name:\"pending-days\" help:\"必須: 削除までの猶予日数 (7〜90)。\" required:\"\""
 	factory     KeyAPIFactory
-	runtime     KeyRuntime
+	runtime     core.Runtime
 }
 
 func (c *KeyScheduleDestructionCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -244,8 +208,5 @@ func (c *KeyScheduleDestructionCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

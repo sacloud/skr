@@ -6,12 +6,12 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"time"
-
 	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
+	"time"
 )
 
 type AlertRuleCommands struct {
@@ -36,13 +36,7 @@ type AlertRuleAPI interface {
 
 type AlertRuleAPIFactory func() (AlertRuleAPI, error)
 
-type AlertRuleRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewAlertRuleCommands(runtime AlertRuleRuntime, factory AlertRuleAPIFactory) AlertRuleCommands {
+func NewAlertRuleCommands(runtime core.Runtime, factory AlertRuleAPIFactory) AlertRuleCommands {
 	var commands AlertRuleCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -66,14 +60,11 @@ type AlertRuleListCommand struct {
 	Count     *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From      *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	factory   AlertRuleAPIFactory
-	runtime   AlertRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *AlertRuleListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -87,10 +78,7 @@ func (c *AlertRuleListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AlertRuleCreateCommand struct {
@@ -108,7 +96,7 @@ type AlertRuleCreateCommand struct {
 	ThresholdDurationWarning  *int64  "name:\"threshold-duration-warning\" help:\"任意: warning しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
 	ThresholdDurationCritical *int64  "name:\"threshold-duration-critical\" help:\"任意: critical しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
 	factory                   AlertRuleAPIFactory
-	runtime                   AlertRuleRuntime
+	runtime                   core.Runtime
 }
 
 func (c *AlertRuleCreateCommand) Run(ctx *kong.Context) error {
@@ -129,10 +117,7 @@ func (c *AlertRuleCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.AlertRuleCreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -179,10 +164,7 @@ func (c *AlertRuleCreateCommand) Run(ctx *kong.Context) error {
 			request.ThresholdDurationCritical = c.ThresholdDurationCritical
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -196,24 +178,18 @@ func (c *AlertRuleCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AlertRuleReadCommand struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"読み取るアラートルールの UID。list-alert-project-rules の出力にある UID。\""
 	factory   AlertRuleAPIFactory
-	runtime   AlertRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *AlertRuleReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -227,10 +203,7 @@ func (c *AlertRuleReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AlertRuleUpdateCommand struct {
@@ -249,7 +222,7 @@ type AlertRuleUpdateCommand struct {
 	ThresholdDurationWarning  *int64    "name:\"threshold-duration-warning\" help:\"任意: warning しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
 	ThresholdDurationCritical *int64    "name:\"threshold-duration-critical\" help:\"任意: critical しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
 	factory                   AlertRuleAPIFactory
-	runtime                   AlertRuleRuntime
+	runtime                   core.Runtime
 }
 
 func (c *AlertRuleUpdateCommand) Run(ctx *kong.Context) error {
@@ -270,10 +243,7 @@ func (c *AlertRuleUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.AlertRuleUpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -314,10 +284,7 @@ func (c *AlertRuleUpdateCommand) Run(ctx *kong.Context) error {
 			request.ThresholdDurationCritical = c.ThresholdDurationCritical
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -331,17 +298,14 @@ func (c *AlertRuleUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AlertRuleDeleteCommand struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"削除するアラートルールの UID。\""
 	factory   AlertRuleAPIFactory
-	runtime   AlertRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *AlertRuleDeleteCommand) Run(ctx *kong.Context) error {
@@ -364,7 +328,7 @@ type AlertRuleListHistoriesCommand struct {
 	Severity  *string    "name:\"severity\" help:\"任意: 重要度で絞り込みます。critical、warning のいずれか。\""
 	StartsAt  *time.Time "name:\"starts-at\" help:\"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。\""
 	factory   AlertRuleAPIFactory
-	runtime   AlertRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *AlertRuleListHistoriesCommand) Run(ctx *kong.Context) error {
@@ -385,10 +349,7 @@ func (c *AlertRuleListHistoriesCommand) Run(ctx *kong.Context) error {
 	if c.StartsAt != nil {
 		request.StartsAt = c.StartsAt
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -402,10 +363,7 @@ func (c *AlertRuleListHistoriesCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AlertRuleReadHistoryCommand struct {
@@ -413,14 +371,11 @@ type AlertRuleReadHistoryCommand struct {
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"アラートルールの UID。\""
 	HistoryID uuid.UUID "arg:\"\" name:\"history-id\" help:\"読み取る履歴の UID。\""
 	factory   AlertRuleAPIFactory
-	runtime   AlertRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *AlertRuleReadHistoryCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -434,8 +389,5 @@ func (c *AlertRuleReadHistoryCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

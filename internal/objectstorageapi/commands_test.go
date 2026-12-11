@@ -26,6 +26,7 @@ import (
 	"github.com/alecthomas/kong"
 	objectstorage "github.com/sacloud/sacloud-sdk-go/api/object-storage"
 	v2 "github.com/sacloud/sacloud-sdk-go/api/object-storage/apis/v2"
+	"github.com/sacloud/skr/internal/core"
 )
 
 func TestBucketCreateUsesSiteBucketAndPlan(t *testing.T) {
@@ -177,8 +178,8 @@ func (f *fakeBucketExtraAPI) EnableEncryption(ctx context.Context, keyID string)
 	return f.enableEncryption(ctx, keyID)
 }
 
-func testRuntime() Runtime {
-	return Runtime{
+func testRuntime() core.Runtime {
+	return core.Runtime{
 		DecodeRequest: func(input string, destination any) error {
 			return json.Unmarshal([]byte(input), destination)
 		},

@@ -6,10 +6,10 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	folder "github.com/sacloud/sacloud-sdk-go/api/iam/apis/folder"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type FolderCommands struct {
@@ -32,13 +32,7 @@ type FolderAPI interface {
 
 type FolderAPIFactory func() (FolderAPI, error)
 
-type FolderRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewFolderCommands(runtime FolderRuntime, factory FolderAPIFactory) FolderCommands {
+func NewFolderCommands(runtime core.Runtime, factory FolderAPIFactory) FolderCommands {
 	var commands FolderCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -61,7 +55,7 @@ type FolderListCommand struct {
 	Name     *string "name:\"name\" help:\"任意: 名前で絞り込みます。\""
 	ParentID *int    "name:\"parent-id\" help:\"任意: 親フォルダ ID で絞り込みます。\""
 	factory  FolderAPIFactory
-	runtime  FolderRuntime
+	runtime  core.Runtime
 }
 
 func (c *FolderListCommand) Run(ctx *kong.Context) error {
@@ -78,10 +72,7 @@ func (c *FolderListCommand) Run(ctx *kong.Context) error {
 	if c.ParentID != nil {
 		request.ParentID = c.ParentID
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -95,10 +86,7 @@ func (c *FolderListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type FolderCreateCommand struct {
@@ -107,7 +95,7 @@ type FolderCreateCommand struct {
 	Description *string "name:\"description\" help:\"任意: フォルダの説明。\""
 	ParentID    *int    "name:\"parent-id\" help:\"任意: 親フォルダ ID。\""
 	factory     FolderAPIFactory
-	runtime     FolderRuntime
+	runtime     core.Runtime
 }
 
 func (c *FolderCreateCommand) Run(ctx *kong.Context) error {
@@ -120,10 +108,7 @@ func (c *FolderCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &folder.CreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -143,10 +128,7 @@ func (c *FolderCreateCommand) Run(ctx *kong.Context) error {
 			request.ParentID = c.ParentID
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -160,23 +142,17 @@ func (c *FolderCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type FolderReadCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"読み取るフォルダ ID。\""
 	factory FolderAPIFactory
-	runtime FolderRuntime
+	runtime core.Runtime
 }
 
 func (c *FolderReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -190,10 +166,7 @@ func (c *FolderReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type FolderUpdateCommand struct {
@@ -201,14 +174,11 @@ type FolderUpdateCommand struct {
 	Name        string  "name:\"name\" help:\"必須: 更新後のフォルダ名。\" required:\"\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。\""
 	factory     FolderAPIFactory
-	runtime     FolderRuntime
+	runtime     core.Runtime
 }
 
 func (c *FolderUpdateCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -222,17 +192,14 @@ func (c *FolderUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type FolderMoveCommand struct {
 	IDs      []int "name:\"ids\" help:\"移動するフォルダ ID をカンマ区切りで指定します。\" required:\"\""
 	ParentID *int  "name:\"parent-id\" help:\"必須: 移動先の親フォルダ ID。\" required:\"\""
 	factory  FolderAPIFactory
-	runtime  FolderRuntime
+	runtime  core.Runtime
 }
 
 func (c *FolderMoveCommand) Run(ctx *kong.Context) error {
@@ -249,7 +216,7 @@ func (c *FolderMoveCommand) Run(ctx *kong.Context) error {
 type FolderDeleteCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"削除するフォルダ ID。\""
 	factory FolderAPIFactory
-	runtime FolderRuntime
+	runtime core.Runtime
 }
 
 func (c *FolderDeleteCommand) Run(ctx *kong.Context) error {

@@ -6,11 +6,11 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type MetricsRoutingCommands struct {
@@ -31,13 +31,7 @@ type MetricsRoutingAPI interface {
 
 type MetricsRoutingAPIFactory func() (MetricsRoutingAPI, error)
 
-type MetricsRoutingRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewMetricsRoutingCommands(runtime MetricsRoutingRuntime, factory MetricsRoutingAPIFactory) MetricsRoutingCommands {
+func NewMetricsRoutingCommands(runtime core.Runtime, factory MetricsRoutingAPIFactory) MetricsRoutingCommands {
 	var commands MetricsRoutingCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -59,7 +53,7 @@ type MetricsRoutingListCommand struct {
 	ResourceID    *int64  "name:\"resource-id\" help:\"任意: 対象リソース ID で絞り込みます。\""
 	Variant       *string "name:\"variant\" help:\"任意: ルーティングの種別で絞り込みます。\""
 	factory       MetricsRoutingAPIFactory
-	runtime       MetricsRoutingRuntime
+	runtime       core.Runtime
 }
 
 func (c *MetricsRoutingListCommand) Run(ctx *kong.Context) error {
@@ -79,10 +73,7 @@ func (c *MetricsRoutingListCommand) Run(ctx *kong.Context) error {
 	if c.Variant != nil {
 		request.Variant = c.Variant
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -96,10 +87,7 @@ func (c *MetricsRoutingListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsRoutingCreateCommand struct {
@@ -109,7 +97,7 @@ type MetricsRoutingCreateCommand struct {
 	Variant          *string "name:\"variant\" help:\"必須: ルーティングの種別。Publisher の対応する種別を指定します。\""
 	MetricsStorageID *string "name:\"metrics-storage-id\" help:\"必須: 転送先のメトリクスストレージのリソース ID。\""
 	factory          MetricsRoutingAPIFactory
-	runtime          MetricsRoutingRuntime
+	runtime          core.Runtime
 }
 
 func (c *MetricsRoutingCreateCommand) Run(ctx *kong.Context) error {
@@ -123,10 +111,7 @@ func (c *MetricsRoutingCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.MetricsRoutingCreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -155,10 +140,7 @@ func (c *MetricsRoutingCreateCommand) Run(ctx *kong.Context) error {
 			request.MetricsStorageID = *c.MetricsStorageID
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -172,23 +154,17 @@ func (c *MetricsRoutingCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsRoutingReadCommand struct {
 	UID     uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取るメトリクスルーティングの UID。list-metric-routings の出力にある UID。\""
 	factory MetricsRoutingAPIFactory
-	runtime MetricsRoutingRuntime
+	runtime core.Runtime
 }
 
 func (c *MetricsRoutingReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -202,10 +178,7 @@ func (c *MetricsRoutingReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsRoutingUpdateCommand struct {
@@ -216,7 +189,7 @@ type MetricsRoutingUpdateCommand struct {
 	Variant          *string   "name:\"variant\" help:\"任意: ルーティングの種別。省略するとリクエストに含まれません。\""
 	MetricsStorageID *string   "name:\"metrics-storage-id\" help:\"任意: 転送先のメトリクスストレージのリソース ID。省略するとリクエストに含まれません。\""
 	factory          MetricsRoutingAPIFactory
-	runtime          MetricsRoutingRuntime
+	runtime          core.Runtime
 }
 
 func (c *MetricsRoutingUpdateCommand) Run(ctx *kong.Context) error {
@@ -230,10 +203,7 @@ func (c *MetricsRoutingUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.MetricsRoutingUpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -253,10 +223,7 @@ func (c *MetricsRoutingUpdateCommand) Run(ctx *kong.Context) error {
 			request.MetricsStorageID = c.MetricsStorageID
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -270,16 +237,13 @@ func (c *MetricsRoutingUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsRoutingDeleteCommand struct {
 	UID     uuid.UUID "arg:\"\" name:\"uid\" help:\"削除するメトリクスルーティングの UID。\""
 	factory MetricsRoutingAPIFactory
-	runtime MetricsRoutingRuntime
+	runtime core.Runtime
 }
 
 func (c *MetricsRoutingDeleteCommand) Run(ctx *kong.Context) error {

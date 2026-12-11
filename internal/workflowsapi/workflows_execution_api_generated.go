@@ -6,9 +6,9 @@ package workflowsapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type WorkflowExecutionCommands struct {
@@ -31,13 +31,7 @@ type WorkflowExecutionAPI interface {
 
 type WorkflowExecutionAPIFactory func() (WorkflowExecutionAPI, error)
 
-type WorkflowExecutionRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewWorkflowExecutionCommands(runtime WorkflowExecutionRuntime, factory WorkflowExecutionAPIFactory) WorkflowExecutionCommands {
+func NewWorkflowExecutionCommands(runtime core.Runtime, factory WorkflowExecutionAPIFactory) WorkflowExecutionCommands {
 	var commands WorkflowExecutionCommands
 	commands.Create.runtime = runtime
 	commands.Create.factory = factory
@@ -58,14 +52,11 @@ type WorkflowExecutionReadCommand struct {
 	WorkflowID  string "arg:\"\" name:\"workflow-id\" help:\"読み取る実行が属するワークフロー ID。\""
 	ExecutionID string "arg:\"\" name:\"execution-id\" help:\"読み取る実行 ID。create-execution の出力にある ExecutionId。\""
 	factory     WorkflowExecutionAPIFactory
-	runtime     WorkflowExecutionRuntime
+	runtime     core.Runtime
 }
 
 func (c *WorkflowExecutionReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -79,24 +70,18 @@ func (c *WorkflowExecutionReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowExecutionCancelCommand struct {
 	WorkflowID  string "arg:\"\" name:\"workflow-id\" help:\"キャンセルする実行が属するワークフロー ID。\""
 	ExecutionID string "arg:\"\" name:\"execution-id\" help:\"キャンセルする実行 ID。\""
 	factory     WorkflowExecutionAPIFactory
-	runtime     WorkflowExecutionRuntime
+	runtime     core.Runtime
 }
 
 func (c *WorkflowExecutionCancelCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -110,17 +95,14 @@ func (c *WorkflowExecutionCancelCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowExecutionDeleteCommand struct {
 	WorkflowID  string "arg:\"\" name:\"workflow-id\" help:\"削除する実行が属するワークフロー ID。\""
 	ExecutionID string "arg:\"\" name:\"execution-id\" help:\"削除する実行 ID。\""
 	factory     WorkflowExecutionAPIFactory
-	runtime     WorkflowExecutionRuntime
+	runtime     core.Runtime
 }
 
 func (c *WorkflowExecutionDeleteCommand) Run(ctx *kong.Context) error {

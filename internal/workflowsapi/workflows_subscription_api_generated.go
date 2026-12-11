@@ -6,9 +6,9 @@ package workflowsapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type WorkflowSubscriptionCommands struct {
@@ -27,13 +27,7 @@ type WorkflowSubscriptionAPI interface {
 
 type WorkflowSubscriptionAPIFactory func() (WorkflowSubscriptionAPI, error)
 
-type WorkflowSubscriptionRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewWorkflowSubscriptionCommands(runtime WorkflowSubscriptionRuntime, factory WorkflowSubscriptionAPIFactory) WorkflowSubscriptionCommands {
+func NewWorkflowSubscriptionCommands(runtime core.Runtime, factory WorkflowSubscriptionAPIFactory) WorkflowSubscriptionCommands {
 	var commands WorkflowSubscriptionCommands
 	commands.ListPlans.runtime = runtime
 	commands.ListPlans.factory = factory
@@ -48,14 +42,11 @@ func NewWorkflowSubscriptionCommands(runtime WorkflowSubscriptionRuntime, factor
 
 type WorkflowSubscriptionListPlansCommand struct {
 	factory WorkflowSubscriptionAPIFactory
-	runtime WorkflowSubscriptionRuntime
+	runtime core.Runtime
 }
 
 func (c *WorkflowSubscriptionListPlansCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -69,22 +60,16 @@ func (c *WorkflowSubscriptionListPlansCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowSubscriptionReadCommand struct {
 	factory WorkflowSubscriptionAPIFactory
-	runtime WorkflowSubscriptionRuntime
+	runtime core.Runtime
 }
 
 func (c *WorkflowSubscriptionReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -98,17 +83,14 @@ func (c *WorkflowSubscriptionReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowSubscriptionCreateCommand struct {
 	Request *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
 	PlanId  *int    "name:\"plan-id\" help:\"契約するプランの ID。list-plans の出力にある ID。\""
 	factory WorkflowSubscriptionAPIFactory
-	runtime WorkflowSubscriptionRuntime
+	runtime core.Runtime
 }
 
 func (c *WorkflowSubscriptionCreateCommand) Run(ctx *kong.Context) error {
@@ -119,10 +101,7 @@ func (c *WorkflowSubscriptionCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &v1.CreateSubscriptionReq{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -145,7 +124,7 @@ func (c *WorkflowSubscriptionCreateCommand) Run(ctx *kong.Context) error {
 
 type WorkflowSubscriptionDeleteCommand struct {
 	factory WorkflowSubscriptionAPIFactory
-	runtime WorkflowSubscriptionRuntime
+	runtime core.Runtime
 }
 
 func (c *WorkflowSubscriptionDeleteCommand) Run(ctx *kong.Context) error {

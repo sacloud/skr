@@ -6,9 +6,9 @@ package apprunapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type VersionCommands struct {
@@ -27,13 +27,7 @@ type VersionAPI interface {
 
 type VersionAPIFactory func() (VersionAPI, error)
 
-type VersionRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewVersionCommands(runtime VersionRuntime, factory VersionAPIFactory) VersionCommands {
+func NewVersionCommands(runtime core.Runtime, factory VersionAPIFactory) VersionCommands {
 	var commands VersionCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -53,7 +47,7 @@ type VersionListCommand struct {
 	SortField     *string "name:\"sort-field\" help:\"並び替えに使うフィールド名。\""
 	SortOrder     *string "name:\"sort-order\" help:\"並び順。asc または desc。\""
 	factory       VersionAPIFactory
-	runtime       VersionRuntime
+	runtime       core.Runtime
 }
 
 func (c *VersionListCommand) Run(ctx *kong.Context) error {
@@ -77,10 +71,7 @@ func (c *VersionListCommand) Run(ctx *kong.Context) error {
 	if err := ValidateVersionListRequest(request); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -94,24 +85,18 @@ func (c *VersionListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type VersionReadCommand struct {
 	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
 	VersionID     string "name:\"version-id\" help:\"取得するバージョン ID。\" required:\"\""
 	factory       VersionAPIFactory
-	runtime       VersionRuntime
+	runtime       core.Runtime
 }
 
 func (c *VersionReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -125,17 +110,14 @@ func (c *VersionReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type VersionDeleteCommand struct {
 	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
 	VersionID     string "name:\"version-id\" help:\"削除するバージョン ID。\" required:\"\""
 	factory       VersionAPIFactory
-	runtime       VersionRuntime
+	runtime       core.Runtime
 }
 
 func (c *VersionDeleteCommand) Run(ctx *kong.Context) error {
@@ -153,14 +135,11 @@ type VersionStatusCommand struct {
 	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
 	VersionID     string "name:\"version-id\" help:\"対象バージョン ID。\" required:\"\""
 	factory       VersionAPIFactory
-	runtime       VersionRuntime
+	runtime       core.Runtime
 }
 
 func (c *VersionStatusCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -174,8 +153,5 @@ func (c *VersionStatusCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

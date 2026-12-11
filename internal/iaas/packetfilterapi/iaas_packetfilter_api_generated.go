@@ -6,10 +6,10 @@ package packetfilterapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	types "github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 	zones "github.com/sacloud/skr/internal/iaas/zones"
 )
 
@@ -31,15 +31,7 @@ type API interface {
 
 type APIFactory func() (API, error)
 
-type Runtime struct {
-	DecodeRequest          func(string, any) error
-	ValidateOutput         func(*kong.Context) error
-	WriteOutput            func(*kong.Context, any) error
-	TransformCreateRequest func(*CreateCommand, *CreateRequest) error
-	TransformUpdateRequest func(*UpdateCommand, *UpdateRequest) error
-}
-
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
 	commands.Find.runtime = runtime
 	commands.Find.factory = factory
@@ -60,7 +52,7 @@ type FindCommand struct {
 	Count   *int    "name:\"count\" help:\"任意: 取得件数 (整数)。\""
 	From    *int    "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *FindCommand) Run(ctx *kong.Context) error {
@@ -73,10 +65,7 @@ func (c *FindCommand) Run(ctx *kong.Context) error {
 	}
 	request := &FindRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -99,10 +88,7 @@ func (c *FindCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -116,10 +102,7 @@ func (c *FindCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ReadCommand struct {
@@ -127,7 +110,7 @@ type ReadCommand struct {
 	Zone    *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
 	ID      *int64  "name:\"id\" help:\"必須: パケットフィルタの ID (数値)。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ReadCommand) Run(ctx *kong.Context) error {
@@ -139,10 +122,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	}
 	request := &ReadRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -166,10 +146,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -183,10 +160,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type CreateCommand struct {
@@ -196,7 +170,7 @@ type CreateCommand struct {
 	Description *string  "name:\"description\" help:\"任意: 説明 (最大512文字)。\""
 	Expression  []string "name:\"expressions\" help:\"任意: ルールの JSON 配列を直接、または @path.json で指定します。1回だけ指定できます。\" sep:\"none\""
 	factory     APIFactory
-	runtime     Runtime
+	runtime     core.Runtime
 }
 
 func (c *CreateCommand) Run(ctx *kong.Context) error {
@@ -210,10 +184,7 @@ func (c *CreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &CreateRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -235,20 +206,14 @@ func (c *CreateCommand) Run(ctx *kong.Context) error {
 		if c.Description != nil {
 			request.Description = *c.Description
 		}
-		if c.runtime.TransformCreateRequest == nil {
-			return fmt.Errorf("API リクエスト入力変換が設定されていません")
-		}
-		if err := c.runtime.TransformCreateRequest(c, request); err != nil {
+		if err := TransformCreateRequest(c, request); err != nil {
 			return err
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -262,10 +227,7 @@ func (c *CreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type UpdateCommand struct {
@@ -277,7 +239,7 @@ type UpdateCommand struct {
 	OriginalExpressionHash *string  "name:\"original-expression-hash\" help:\"任意: ルール更新時に read で取得した ExpressionHash。\""
 	Expression             []string "name:\"expressions\" help:\"任意: ルールの JSON 配列を直接、または @path.json で指定します。1回だけ指定できます。\" sep:\"none\""
 	factory                APIFactory
-	runtime                Runtime
+	runtime                core.Runtime
 }
 
 func (c *UpdateCommand) Run(ctx *kong.Context) error {
@@ -293,10 +255,7 @@ func (c *UpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &UpdateRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -325,20 +284,14 @@ func (c *UpdateCommand) Run(ctx *kong.Context) error {
 		if c.OriginalExpressionHash != nil {
 			request.OriginalExpressionHash = *c.OriginalExpressionHash
 		}
-		if c.runtime.TransformUpdateRequest == nil {
-			return fmt.Errorf("API リクエスト入力変換が設定されていません")
-		}
-		if err := c.runtime.TransformUpdateRequest(c, request); err != nil {
+		if err := TransformUpdateRequest(c, request); err != nil {
 			return err
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -352,10 +305,7 @@ func (c *UpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type DeleteCommand struct {
@@ -367,7 +317,7 @@ type DeleteCommand struct {
 	WaitForReleaseTimeout *int    "name:\"wait-for-release-timeout\" help:\"任意: 削除待機のタイムアウト (秒)。\""
 	WaitForReleaseTick    *int    "name:\"wait-for-release-tick\" help:\"任意: 削除待機中の確認間隔 (秒)。\""
 	factory               APIFactory
-	runtime               Runtime
+	runtime               core.Runtime
 }
 
 func (c *DeleteCommand) Run(ctx *kong.Context) error {
@@ -383,10 +333,7 @@ func (c *DeleteCommand) Run(ctx *kong.Context) error {
 	}
 	request := &DeleteRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {

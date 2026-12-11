@@ -80,11 +80,7 @@ func (api *dnsAPITestDouble) DeleteWithContext(_ context.Context, request *dns.D
 }
 
 func setDNSAPIFactory(commandLine *cli, factory dnsapi.APIFactory) {
-	commandLine.DNSAPI = dnsapi.NewCommands(dnsapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, factory)
+	commandLine.DNSAPI = dnsapi.NewCommands(apiRuntime(), factory)
 }
 
 func TestRunDNSAPIHelp(t *testing.T) {

@@ -12,18 +12,10 @@ import (
 )
 
 func (c *cli) initSecretManagerAPI() {
-	c.SecretManagerAPI.Secret = secretmanagerapi.NewSecretCommands(secretmanagerapi.SecretRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (secretmanagerapi.SecretAPI, error) {
+	c.SecretManagerAPI.Secret = secretmanagerapi.NewSecretCommands(apiRuntime(), func() (secretmanagerapi.SecretAPI, error) {
 		return secretmanagerapi.NewSecretAPI(c.Trace)
 	})
-	c.SecretManagerAPI.Vault = secretmanagerapi.NewVaultCommands(secretmanagerapi.VaultRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (secretmanagerapi.VaultAPI, error) {
+	c.SecretManagerAPI.Vault = secretmanagerapi.NewVaultCommands(apiRuntime(), func() (secretmanagerapi.VaultAPI, error) {
 		return secretmanagerapi.NewVaultAPI(c.Trace)
 	})
 }

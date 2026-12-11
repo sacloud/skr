@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 )
 
 func TestFindCommandPassesOptionalPaginationFlags(t *testing.T) {
@@ -125,7 +126,7 @@ func intPointer(value int) *int {
 func newFindCommandForTest(api *findCommandAPITestDouble) *FindCommand {
 	return &FindCommand{
 		factory: func() (API, error) { return api, nil },
-		runtime: Runtime{
+		runtime: core.Runtime{
 			DecodeRequest: func(input string, request any) error {
 				return json.Unmarshal([]byte(input), request)
 			},

@@ -6,12 +6,12 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"time"
-
 	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
+	"time"
 )
 
 type LogStorageCommands struct {
@@ -48,13 +48,7 @@ type LogStorageAPI interface {
 
 type LogStorageAPIFactory func() (LogStorageAPI, error)
 
-type LogStorageRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewLogStorageCommands(runtime LogStorageRuntime, factory LogStorageAPIFactory) LogStorageCommands {
+func NewLogStorageCommands(runtime core.Runtime, factory LogStorageAPIFactory) LogStorageCommands {
 	var commands LogStorageCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -94,7 +88,7 @@ type LogStorageListCommand struct {
 	ResourceID           *string "name:\"resource-id\" help:\"任意: リソース ID で絞り込みます。\""
 	Status               *string "name:\"status\" help:\"任意: 状態で絞り込みます。assigned、deleted、free、init、purged のいずれか。\""
 	factory              LogStorageAPIFactory
-	runtime              LogStorageRuntime
+	runtime              core.Runtime
 }
 
 func (c *LogStorageListCommand) Run(ctx *kong.Context) error {
@@ -122,10 +116,7 @@ func (c *LogStorageListCommand) Run(ctx *kong.Context) error {
 		value := v1.ListLogStoragesStatus(*c.Status)
 		request.Status = &value
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -139,10 +130,7 @@ func (c *LogStorageListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageCreateCommand struct {
@@ -153,7 +141,7 @@ type LogStorageCreateCommand struct {
 	KmsKeyID           *int64  "name:\"kms-key-id\" help:\"任意: データ暗号化に使う KMS キーの ID。null で解除します。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略すると設定しません。\""
 	factory            LogStorageAPIFactory
-	runtime            LogStorageRuntime
+	runtime            core.Runtime
 }
 
 func (c *LogStorageCreateCommand) Run(ctx *kong.Context) error {
@@ -168,10 +156,7 @@ func (c *LogStorageCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.LogStorageCreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -200,10 +185,7 @@ func (c *LogStorageCreateCommand) Run(ctx *kong.Context) error {
 			request.ServicePrincipalID = value
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -217,23 +199,17 @@ func (c *LogStorageCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"読み取るログストレージのリソース ID。list-log-storages の出力にある ID。\""
 	factory LogStorageAPIFactory
-	runtime LogStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *LogStorageReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -247,10 +223,7 @@ func (c *LogStorageReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageUpdateCommand struct {
@@ -260,7 +233,7 @@ type LogStorageUpdateCommand struct {
 	Description        *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略するとリクエストに含まれません。null での解除は --request JSON で {\\\"ServicePrincipalID\\\":null} を指定します。\""
 	factory            LogStorageAPIFactory
-	runtime            LogStorageRuntime
+	runtime            core.Runtime
 }
 
 func (c *LogStorageUpdateCommand) Run(ctx *kong.Context) error {
@@ -273,10 +246,7 @@ func (c *LogStorageUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.LogStorageUpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -294,10 +264,7 @@ func (c *LogStorageUpdateCommand) Run(ctx *kong.Context) error {
 			request.ServicePrincipalID = value
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -311,16 +278,13 @@ func (c *LogStorageUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除するログストレージのリソース ID。\""
 	factory LogStorageAPIFactory
-	runtime LogStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *LogStorageDeleteCommand) Run(ctx *kong.Context) error {
@@ -338,14 +302,11 @@ type LogStorageSetExpireCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"保存期間を設定するログストレージのリソース ID。\""
 	Days    int    "name:\"days\" help:\"必須: 保存期間 (日数)。\" required:\"\""
 	factory LogStorageAPIFactory
-	runtime LogStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *LogStorageSetExpireCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -359,10 +320,7 @@ func (c *LogStorageSetExpireCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageReadDailyStatsCommand struct {
@@ -370,14 +328,11 @@ type LogStorageReadDailyStatsCommand struct {
 	StartDate *time.Time "name:\"start-date\" help:\"任意: 取得範囲の開始日。RFC3339 形式で指定します。\""
 	EndDate   *time.Time "name:\"end-date\" help:\"任意: 取得範囲の終了日。RFC3339 形式で指定します。\""
 	factory   LogStorageAPIFactory
-	runtime   LogStorageRuntime
+	runtime   core.Runtime
 }
 
 func (c *LogStorageReadDailyStatsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -391,24 +346,18 @@ func (c *LogStorageReadDailyStatsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageReadMonthlyStatsCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"利用量を取得するログストレージのリソース ID。\""
 	Year    int    "name:\"year\" help:\"必須: 取得する年。\""
 	factory LogStorageAPIFactory
-	runtime LogStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *LogStorageReadMonthlyStatsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -422,10 +371,7 @@ func (c *LogStorageReadMonthlyStatsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageListKeysCommand struct {
@@ -433,14 +379,11 @@ type LogStorageListKeysCommand struct {
 	Count   *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From    *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	factory LogStorageAPIFactory
-	runtime LogStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *LogStorageListKeysCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -454,24 +397,18 @@ func (c *LogStorageListKeysCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageCreateKeyCommand struct {
 	ID          string  "arg:\"\" name:\"id\" help:\"アクセスキーを発行するログストレージのリソース ID。\""
 	Description *string "name:\"description\" help:\"任意: アクセスキーの説明。\""
 	factory     LogStorageAPIFactory
-	runtime     LogStorageRuntime
+	runtime     core.Runtime
 }
 
 func (c *LogStorageCreateKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -485,24 +422,18 @@ func (c *LogStorageCreateKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageReadKeyCommand struct {
 	ID      string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
 	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-log-storage-keys の出力にある UID。\""
 	factory LogStorageAPIFactory
-	runtime LogStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *LogStorageReadKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -516,10 +447,7 @@ func (c *LogStorageReadKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageUpdateKeyCommand struct {
@@ -527,14 +455,11 @@ type LogStorageUpdateKeyCommand struct {
 	KeyID       uuid.UUID "arg:\"\" name:\"key-id\" help:\"更新するアクセスキーの UID。\""
 	Description *string   "name:\"description\" help:\"任意: アクセスキーの説明。省略するとリクエストに含まれません。\""
 	factory     LogStorageAPIFactory
-	runtime     LogStorageRuntime
+	runtime     core.Runtime
 }
 
 func (c *LogStorageUpdateKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -548,17 +473,14 @@ func (c *LogStorageUpdateKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogStorageDeleteKeyCommand struct {
 	ID      string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
 	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
 	factory LogStorageAPIFactory
-	runtime LogStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *LogStorageDeleteKeyCommand) Run(ctx *kong.Context) error {

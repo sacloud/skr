@@ -89,8 +89,8 @@ func TestGenerate(t *testing.T) {
 		"Tags",
 		"sep:\\\",\\\"",
 		"request.Tags = *c.Tags",
-		"c.runtime.WriteOutput(ctx, result)",
-		"if err := c.runtime.ValidateOutput(ctx); err != nil",
+		"c.runtime.Output(ctx, result)",
+		"if err := c.runtime.PrepareOutput(ctx); err != nil",
 		"return op.DeleteWithContext(context.Background(), request)",
 		"if err := ValidateDeleteRequest(request); err != nil",
 		"FindCommand",
@@ -131,10 +131,10 @@ func TestGenerateIaaSDerivesFixedTypeNames(t *testing.T) {
 	require.NoError(t, err)
 	for _, want := range []string{
 		"type Commands struct",
-		"func NewCommands(runtime Runtime, factory APIFactory) Commands",
+		"func NewCommands(runtime core.Runtime, factory APIFactory) Commands",
 		"type API interface",
 		"type APIFactory func() (API, error)",
-		"type Runtime struct",
+		`"github.com/sacloud/skr/internal/core"`,
 		"List ListCommand",
 		"type ListCommand struct",
 	} {
@@ -164,10 +164,9 @@ func TestGenerateOgenDerivesTypeNamesFromPrefix(t *testing.T) {
 	require.NoError(t, err, "generated source does not parse")
 	for _, want := range []string{
 		"type ScheduleCommands struct",
-		"func NewScheduleCommands(runtime ScheduleRuntime, factory ScheduleAPIFactory) ScheduleCommands",
+		"func NewScheduleCommands(runtime core.Runtime, factory ScheduleAPIFactory) ScheduleCommands",
 		"type ScheduleAPI interface",
 		"type ScheduleAPIFactory func() (ScheduleAPI, error)",
-		"type ScheduleRuntime struct",
 		"List ScheduleListCommand",
 		"type ScheduleListCommand struct",
 	} {
@@ -278,7 +277,7 @@ func TestGenerateZoneValidation(t *testing.T) {
 	text := string(source)
 	require.Contains(t, text, `zones "github.com/sacloud/skr/internal/iaas/zones"`, "shared zone validator import is missing")
 	zoneValidation := strings.Index(text, "if err := zones.ValidateSingleZone(request.Zone); err != nil")
-	transform := strings.Index(text, "if err := c.runtime.TransformCreateRequest(c, request); err != nil")
+	transform := strings.Index(text, "if err := TransformCreateRequest(c, request); err != nil")
 	validator := strings.Index(text, "if err := ValidateCreateRequest(request); err != nil")
 	factory := strings.Index(text, "op, err := c.factory(")
 	require.NotEqual(t, -1, zoneValidation)
@@ -382,7 +381,7 @@ func TestGenerateNoRequestFlagSuppressesRequestButKeepsFlags(t *testing.T) {
 	for _, notWant := range []string{
 		"Request *string",
 		"--request と個別フラグは併用できません",
-		"c.runtime.DecodeRequest(",
+		"c.runtime.Decode(",
 		// repeated flags は transform に委ね、直接代入しない (通常経路と同じ契約)
 		"request.Items =",
 	} {
@@ -390,7 +389,7 @@ func TestGenerateNoRequestFlagSuppressesRequestButKeepsFlags(t *testing.T) {
 	}
 
 	// 通常経路と同じ順序で transform → ゾーン検証 → validator を生成する
-	transform := strings.Index(string(source), "c.runtime.TransformListRequest(c, request)")
+	transform := strings.Index(string(source), "TransformListRequest(c, request)")
 	zone := strings.Index(string(source), "zones.ValidateSingleZone(request.Zone)")
 	validate := strings.Index(string(source), "if err := ValidateListRequest(request); err != nil")
 	require.NotEqual(t, -1, transform)
@@ -654,7 +653,7 @@ func TestGenerateFactoryArgumentsAndNamedMethodArguments(t *testing.T) {
 	require.NoError(t, err, "generated source does not parse")
 	for _, want := range []string{
 		"type APIFactory func(QueueName string, APIKeyFile string) (API, error)",
-		"func NewCommands(runtime Runtime, factory APIFactory) Commands",
+		"func NewCommands(runtime core.Runtime, factory APIFactory) Commands",
 		`name:\"queue-name\" help:\"対象キュー名。\" required:\"\"`,
 		`name:\"content\" help:\"本文。\" required:\"\"`,
 		"op.Send(context.Background(), c.Content)",
@@ -766,7 +765,6 @@ func TestRegisterGeneratedTypeNameRejectsDuplicates(t *testing.T) {
 	require.NoError(t, registerGeneratedTypeName(names, "Commands"))
 	require.NoError(t, registerGeneratedTypeName(names, "API"))
 	require.NoError(t, registerGeneratedTypeName(names, "APIFactory"))
-	require.NoError(t, registerGeneratedTypeName(names, "Runtime"))
 	require.NoError(t, registerGeneratedTypeName(names, "ListCommand"))
 
 	err := registerGeneratedTypeName(names, "Commands")
@@ -819,7 +817,6 @@ func TestResolveProducesDistinctGeneratedTypeNames(t *testing.T) {
 				resolved.CommandsType,
 				resolved.APIType,
 				resolved.FactoryType,
-				resolved.RuntimeType,
 				"New" + resolved.CommandsType,
 				resolved.Operations[0].CommandType,
 				resolved.Operations[1].CommandType,
@@ -923,19 +920,16 @@ func TestGenerateRequestTransform(t *testing.T) {
 	require.NoError(t, err)
 	text := string(source)
 	for _, want := range []string{
-		"TransformCreateRequest func(*CreateCommand, *CreateRequest) error",
 		"Items",
 		"[]string",
 		`sep:\"none\"`,
 		"flagsSet = flagsSet || len(c.Items) != 0",
-		"if c.runtime.TransformCreateRequest == nil",
-		"if err := c.runtime.TransformCreateRequest(c, request); err != nil",
-		"API リクエスト入力変換が設定されていません",
+		"if err := TransformCreateRequest(c, request); err != nil",
 	} {
 		require.Contains(t, text, want, "generated source does not contain %q", want)
 	}
 	assign := strings.Index(text, "request.Name = *c.Name")
-	transform := strings.Index(text, "c.runtime.TransformCreateRequest(c, request)")
+	transform := strings.Index(text, "TransformCreateRequest(c, request)")
 	validate := strings.Index(text, "if err := ValidateCreateRequest(request); err != nil")
 	require.NotEqual(t, -1, assign)
 	require.Greater(t, transform, assign, "transform must follow scalar assignment")
@@ -961,7 +955,7 @@ func TestValidateRequestTransform(t *testing.T) {
 		{"missing transform", func(c *Config) { c.Operations[0].RequestTransform = "" }, "requires request_transform"},
 		{"invalid transform", func(c *Config) { c.Operations[0].RequestTransform = "x.y" }, "exported Go identifier"},
 		{"private transform", func(c *Config) { c.Operations[0].RequestTransform = "transform" }, "exported Go identifier"},
-		{"reserved callback", func(c *Config) { c.Operations[0].RequestTransform = "DecodeRequest" }, "duplicate runtime field"},
+		{"transform type collision", func(c *Config) { c.Operations[0].RequestTransform = "CreateCommand" }, "conflicts with a generated type"},
 		{"no request", func(c *Config) { c.Operations[0].RequestType = "" }, "requires a request_type"},
 		{"request validator type collision", func(c *Config) { c.Operations[0].RequestValidator = "CreateCommand" }, "conflicts with a generated type"},
 		{"request validator import collision", func(c *Config) {
@@ -969,7 +963,7 @@ func TestValidateRequestTransform(t *testing.T) {
 		}, "conflicts with an import alias"},
 		{"request validator transform collision", func(c *Config) {
 			c.Operations[0].RequestValidator = "TransformCreateRequest"
-		}, "conflicts with a generated Runtime field"},
+		}, "conflicts with a request transform"},
 		{"request validator c collision", func(c *Config) {
 			c.Operations[0].RequestValidator = "c"
 		}, "conflicts with a generated local name"},
@@ -1015,7 +1009,7 @@ func TestValidateRequestTransform(t *testing.T) {
 			op := c.Operations[0]
 			op.Name, op.Method = "Update", "Update"
 			c.Operations = append(c.Operations, op)
-		}, "duplicate runtime field"},
+		}, "duplicate request transform name"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			config := transformTestConfig()

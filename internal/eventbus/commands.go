@@ -32,6 +32,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 
 	eventbusapi "github.com/sacloud/skr/service/eventbus-service-go"
 )
@@ -45,29 +46,9 @@ func deref(value *string) string {
 	return *value
 }
 
-// Runtime は CLI 側から注入する出力処理の集合です。
-type Runtime struct {
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
 // ServiceFactory は API クライアントを構築して service/eventbus-service-go の
 // Service を返します。
 type ServiceFactory func() (*eventbusapi.Service, error)
-
-func (r Runtime) validateOutput(kongCtx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(kongCtx)
-}
-
-func (r Runtime) writeOutput(kongCtx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(kongCtx, value)
-}
 
 // newService は factory から Service を構築します。
 // newService は factory から service/eventbus-service-go の Service を構築します。
@@ -93,7 +74,7 @@ type Commands struct {
 }
 
 // NewCommands は runtime と factory を各コマンドへ一括注入します。
-func NewCommands(runtime Runtime, factory ServiceFactory) Commands {
+func NewCommands(runtime core.Runtime, factory ServiceFactory) Commands {
 	return Commands{
 		ProcessConfiguration: ProcessConfigurationCommands{
 			List:      ProcessListCommand{factory: factory, runtime: runtime},
@@ -133,11 +114,11 @@ type ProcessConfigurationCommands struct {
 // ProcessListCommand は実行設定の一覧を表示します。
 type ProcessListCommand struct {
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ProcessListCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	svc, err := newService(c.factory)
@@ -158,18 +139,18 @@ func (c *ProcessListCommand) Run(kongCtx *kong.Context) error {
 		}
 		projected = append(projected, output)
 	}
-	return c.runtime.writeOutput(kongCtx, projected)
+	return c.runtime.Output(kongCtx, projected)
 }
 
 // ProcessReadCommand は ID を指定して実行設定を表示します。
 type ProcessReadCommand struct {
 	ID      string `arg:"" name:"id" help:"表示する実行設定 ID。skr eventbus process-configuration list の出力で確認できます。"`
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ProcessReadCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	svc, err := newService(c.factory)
@@ -186,7 +167,7 @@ func (c *ProcessReadCommand) Run(kongCtx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(kongCtx, output)
+	return c.runtime.Output(kongCtx, output)
 }
 
 // ProcessCreateCommand は宛先別の個別入力で実行設定を作成します。
@@ -201,11 +182,11 @@ type ProcessCreateCommand struct {
 	Action      *string `help:"--destination autoscale のときのアクション。scale_up または scale_down。"`
 	ResourceID  *string `help:"--destination autoscale のときの対象リソース ID。"`
 	factory     ServiceFactory
-	runtime     Runtime
+	runtime     core.Runtime
 }
 
 func (c *ProcessCreateCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	svc, err := newService(c.factory)
@@ -247,11 +228,11 @@ type ProcessUpdateCommand struct {
 	Action      *string `help:"--destination autoscale のときのアクション。scale_up または scale_down。"`
 	ResourceID  *string `help:"--destination autoscale のときの対象リソース ID。"`
 	factory     ServiceFactory
-	runtime     Runtime
+	runtime     core.Runtime
 }
 
 func (c *ProcessUpdateCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	svc, err := newService(c.factory)
@@ -283,7 +264,7 @@ func (c *ProcessUpdateCommand) Run(kongCtx *kong.Context) error {
 type ProcessDeleteCommand struct {
 	ID      string `arg:"" name:"id" help:"削除する実行設定 ID。skr eventbus process-configuration list の出力で確認できます。"`
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ProcessDeleteCommand) Run(_ *kong.Context) error {
@@ -302,7 +283,7 @@ type ProcessSetSecretCommand struct {
 	ID         string `arg:"" name:"id" help:"secret を登録する実行設定 ID。skr eventbus process-configuration list の出力で確認できます。"`
 	SecretFile string `name:"secret-file" required:"" help:"secret の JSON。@path で保護したファイル、- で標準入力から読み込みます。SimpleMQ 宛先は {\"APIKey\":\"...\"}、それ以外は {\"AccessToken\":\"...\",\"AccessTokenSecret\":\"...\"} の形式です。"`
 	factory    ServiceFactory
-	runtime    Runtime
+	runtime    core.Runtime
 }
 
 func (c *ProcessSetSecretCommand) Run(_ *kong.Context) error {
@@ -328,14 +309,14 @@ func (c *ProcessSetSecretCommand) Run(_ *kong.Context) error {
 // writeCreateUpdateOutput は create・update の成功応答を出力へ射影します。
 // 射影に失敗した場合は、変更自体が成功していることと確認できた ID を伝え、
 // 自動再送は行いません。
-func writeCreateUpdateOutput[T any](runtime Runtime, kongCtx *kong.Context, item *v1.CommonServiceItem, output T, err error) error {
+func writeCreateUpdateOutput[T any](runtime core.Runtime, kongCtx *kong.Context, item *v1.CommonServiceItem, output T, err error) error {
 	if err != nil {
 		if item != nil {
 			return fmt.Errorf("API 操作は成功しましたが、応答の処理に失敗しました (ID: %s): %w", item.ID, err)
 		}
 		return fmt.Errorf("API 操作は成功しましたが、応答の処理に失敗しました: %w", err)
 	}
-	return runtime.writeOutput(kongCtx, output)
+	return runtime.Output(kongCtx, output)
 }
 
 // ScheduleCommands はスケジュールのコマンド群です。
@@ -350,11 +331,11 @@ type ScheduleCommands struct {
 // ScheduleListCommand はスケジュールの一覧を表示します。
 type ScheduleListCommand struct {
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ScheduleListCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	svc, err := newService(c.factory)
@@ -375,18 +356,18 @@ func (c *ScheduleListCommand) Run(kongCtx *kong.Context) error {
 		}
 		projected = append(projected, output)
 	}
-	return c.runtime.writeOutput(kongCtx, projected)
+	return c.runtime.Output(kongCtx, projected)
 }
 
 // ScheduleReadCommand は ID を指定してスケジュールを表示します。
 type ScheduleReadCommand struct {
 	ID      string `arg:"" name:"id" help:"表示するスケジュール ID。skr eventbus schedule list の出力で確認できます。"`
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ScheduleReadCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	svc, err := newService(c.factory)
@@ -403,7 +384,7 @@ func (c *ScheduleReadCommand) Run(kongCtx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(kongCtx, output)
+	return c.runtime.Output(kongCtx, output)
 }
 
 // ScheduleCreateCommand は実行モード (間隔または Crontab) を指定してスケジュールを作成します。
@@ -416,11 +397,11 @@ type ScheduleCreateCommand struct {
 	RecurringUnit          *string `help:"繰り返しの単位。min、hour、day のいずれか。--recurring-step と組み合わせます。"`
 	Crontab                *string `help:"繰り返しを Crontab 形式で指定します。--recurring-step、--recurring-unit と同時に指定できません。"`
 	factory                ServiceFactory
-	runtime                Runtime
+	runtime                core.Runtime
 }
 
 func (c *ScheduleCreateCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	startsAt, err := parseStartsAt(c.StartsAt)
@@ -462,11 +443,11 @@ type ScheduleUpdateCommand struct {
 	RecurringUnit          *string `help:"繰り返しの新しい単位。min、hour、day のいずれか。--recurring-step と組み合わせます。片方だけの変更はエラーになります。"`
 	Crontab                *string `help:"繰り返しを Crontab 形式で指定します。指定すると間隔指定 (step と unit) は解除されます。--recurring-step、--recurring-unit と同時に指定できません。"`
 	factory                ServiceFactory
-	runtime                Runtime
+	runtime                core.Runtime
 }
 
 func (c *ScheduleUpdateCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	startsAt, err := parseOptionalStartsAt(c.StartsAt)
@@ -500,7 +481,7 @@ func (c *ScheduleUpdateCommand) Run(kongCtx *kong.Context) error {
 type ScheduleDeleteCommand struct {
 	ID      string `arg:"" name:"id" help:"削除するスケジュール ID。skr eventbus schedule list の出力で確認できます。"`
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ScheduleDeleteCommand) Run(_ *kong.Context) error {
@@ -525,11 +506,11 @@ type TriggerCommands struct {
 // TriggerListCommand はトリガーの一覧を表示します。
 type TriggerListCommand struct {
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *TriggerListCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	svc, err := newService(c.factory)
@@ -550,18 +531,18 @@ func (c *TriggerListCommand) Run(kongCtx *kong.Context) error {
 		}
 		projected = append(projected, output)
 	}
-	return c.runtime.writeOutput(kongCtx, projected)
+	return c.runtime.Output(kongCtx, projected)
 }
 
 // TriggerReadCommand は ID を指定してトリガーを表示します。
 type TriggerReadCommand struct {
 	ID      string `arg:"" name:"id" help:"表示するトリガー ID。skr eventbus trigger list の出力で確認できます。"`
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *TriggerReadCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	svc, err := newService(c.factory)
@@ -578,7 +559,7 @@ func (c *TriggerReadCommand) Run(kongCtx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(kongCtx, output)
+	return c.runtime.Output(kongCtx, output)
 }
 
 // TriggerCreateCommand は反復可能な --type と --condition でトリガーを作成します。
@@ -590,11 +571,11 @@ type TriggerCreateCommand struct {
 	Condition              []string `sep:"none" help:"イベントの一致条件。key=名前,op=eq|in,value=値 の形式で指定します。key は小文字英数字 (20 文字以内) で data は使えません。value は反復可能で、op=in のとき複数の値で包含を表します。反復可能で、指定した条件全体で置き換えます。"`
 	ProcessConfigurationID string   `required:"" help:"実行する実行設定の ID。skr eventbus process-configuration list の出力で確認できます。"`
 	factory                ServiceFactory
-	runtime                Runtime
+	runtime                core.Runtime
 }
 
 func (c *TriggerCreateCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	conditions, err := ParseConditions(c.Condition)
@@ -634,11 +615,11 @@ type TriggerUpdateCommand struct {
 	Condition              []string `sep:"none" help:"イベントの新しい一致条件。key=名前,op=eq|in,value=値 の形式で指定します。value は反復可能です。反復可能で、指定時に既存の条件全体を置き換えます。未指定のときは現状維持します。"`
 	ProcessConfigurationID *string  `help:"実行する実行設定の新しい ID。未指定のときは現状維持します。"`
 	factory                ServiceFactory
-	runtime                Runtime
+	runtime                core.Runtime
 }
 
 func (c *TriggerUpdateCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	conditions, err := ParseConditions(c.Condition)
@@ -671,7 +652,7 @@ func (c *TriggerUpdateCommand) Run(kongCtx *kong.Context) error {
 type TriggerDeleteCommand struct {
 	ID      string `arg:"" name:"id" help:"削除するトリガー ID。skr eventbus trigger list の出力で確認できます。"`
 	factory ServiceFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *TriggerDeleteCommand) Run(_ *kong.Context) error {

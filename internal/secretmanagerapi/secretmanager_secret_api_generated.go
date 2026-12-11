@@ -6,10 +6,10 @@ package secretmanagerapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/secretmanager/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type SecretCommands struct {
@@ -28,13 +28,7 @@ type SecretAPI interface {
 
 type SecretAPIFactory func() (SecretAPI, error)
 
-type SecretRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewSecretCommands(runtime SecretRuntime, factory SecretAPIFactory) SecretCommands {
+func NewSecretCommands(runtime core.Runtime, factory SecretAPIFactory) SecretCommands {
 	var commands SecretCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -52,14 +46,11 @@ type SecretListCommand struct {
 	Count   *int   "name:\"count\" help:\"任意: 1 ページの取得件数。\""
 	From    *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	factory SecretAPIFactory
-	runtime SecretRuntime
+	runtime core.Runtime
 }
 
 func (c *SecretListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -73,17 +64,14 @@ func (c *SecretListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SecretDeleteCommand struct {
 	VaultID string "arg:\"\" name:\"vault-id\" help:\"シークレットが属する Vault のリソース ID。\""
 	Name    string "arg:\"\" name:\"name\" help:\"削除するシークレット名。\""
 	factory SecretAPIFactory
-	runtime SecretRuntime
+	runtime core.Runtime
 }
 
 func (c *SecretDeleteCommand) Run(ctx *kong.Context) error {

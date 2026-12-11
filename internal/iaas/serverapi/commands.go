@@ -23,6 +23,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/sacloud/skr/internal/iaas/zones"
 )
 
@@ -55,7 +56,7 @@ type BootCommand struct {
 	ID       int64   `name:"id" required:"" help:"必須: 起動するサーバ ID。"`
 	UserData *string `name:"user-data" help:"任意: cloud-init user-data。省略すると user-data なしで起動します。@path.yaml でファイルから、- で標準入力から読み込みます。インライン値は指定できません。"`
 	factory  APIFactory
-	runtime  Runtime
+	runtime  core.Runtime
 }
 
 func (c *BootCommand) Run(_ *kong.Context) error {

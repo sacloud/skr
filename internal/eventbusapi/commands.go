@@ -25,6 +25,7 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/eventbus"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -41,7 +42,7 @@ type CommonServiceItemUpdateSecretCommand struct {
 	ID         string `arg:"" help:"シークレットを更新する実行設定 ID。"`
 	SecretFile string `name:"secret-file" required:"" help:"Secret オブジェクトの JSON ファイル。- の場合は標準入力から読み込みます。SimpleMQ: {\"APIKey\":\"...\"}。API キー認証: {\"AccessToken\":\"...\",\"AccessTokenSecret\":\"...\"}。"`
 	factory    CommonServiceItemAPIFactory
-	runtime    CommonServiceItemRuntime
+	runtime    core.Runtime
 }
 
 // commonServiceItemSecretUpdater はシークレット更新をサポートする API 操作が実装するメソッドです。

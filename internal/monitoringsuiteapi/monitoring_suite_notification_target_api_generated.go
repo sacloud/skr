@@ -6,11 +6,11 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type NotificationTargetCommands struct {
@@ -31,13 +31,7 @@ type NotificationTargetAPI interface {
 
 type NotificationTargetAPIFactory func() (NotificationTargetAPI, error)
 
-type NotificationTargetRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewNotificationTargetCommands(runtime NotificationTargetRuntime, factory NotificationTargetAPIFactory) NotificationTargetCommands {
+func NewNotificationTargetCommands(runtime core.Runtime, factory NotificationTargetAPIFactory) NotificationTargetCommands {
 	var commands NotificationTargetCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -58,7 +52,7 @@ type NotificationTargetListCommand struct {
 	From        *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	ServiceType *string "name:\"service-type\" help:\"任意: サービス種別で絞り込みます。SAKURA_EVENT_BUS、SAKURA_SIMPLE_NOTICE のいずれか。\""
 	factory     NotificationTargetAPIFactory
-	runtime     NotificationTargetRuntime
+	runtime     core.Runtime
 }
 
 func (c *NotificationTargetListCommand) Run(ctx *kong.Context) error {
@@ -73,10 +67,7 @@ func (c *NotificationTargetListCommand) Run(ctx *kong.Context) error {
 		value := v1.ListAlertProjectNotificationTargetsServiceType(*c.ServiceType)
 		request.ServiceType = &value
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -90,24 +81,18 @@ func (c *NotificationTargetListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type NotificationTargetReadCommand struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取る通知先の UID。list-alert-project-notification-targets の出力にある UID。\""
 	factory   NotificationTargetAPIFactory
-	runtime   NotificationTargetRuntime
+	runtime   core.Runtime
 }
 
 func (c *NotificationTargetReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -121,10 +106,7 @@ func (c *NotificationTargetReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type NotificationTargetUpdateCommand struct {
@@ -135,7 +117,7 @@ type NotificationTargetUpdateCommand struct {
 	URL         *string   "name:\"url\" help:\"任意: 通知先 URL。省略するとリクエストに含まれません。\""
 	Description *string   "name:\"description\" help:\"任意: 説明。省略するとリクエストに含まれません。\""
 	factory     NotificationTargetAPIFactory
-	runtime     NotificationTargetRuntime
+	runtime     core.Runtime
 }
 
 func (c *NotificationTargetUpdateCommand) Run(ctx *kong.Context) error {
@@ -148,10 +130,7 @@ func (c *NotificationTargetUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.NotificationTargetUpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -169,10 +148,7 @@ func (c *NotificationTargetUpdateCommand) Run(ctx *kong.Context) error {
 			request.Description = c.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -186,17 +162,14 @@ func (c *NotificationTargetUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type NotificationTargetDeleteCommand struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"削除する通知先の UID。\""
 	factory   NotificationTargetAPIFactory
-	runtime   NotificationTargetRuntime
+	runtime   core.Runtime
 }
 
 func (c *NotificationTargetDeleteCommand) Run(ctx *kong.Context) error {

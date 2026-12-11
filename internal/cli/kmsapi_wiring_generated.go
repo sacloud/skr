@@ -11,11 +11,7 @@ import (
 )
 
 func (c *cli) initKmsAPI() {
-	c.KmsAPI.Key = kmsapi.NewKeyCommands(kmsapi.KeyRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (kmsapi.KeyAPI, error) {
+	c.KmsAPI.Key = kmsapi.NewKeyCommands(apiRuntime(), func() (kmsapi.KeyAPI, error) {
 		return kmsapi.NewKeyAPI(c.Trace)
 	})
 }

@@ -14,7 +14,9 @@
 
 package cli
 
-import "github.com/sacloud/skr/internal/containerregistryapi"
+import (
+	"github.com/sacloud/skr/internal/containerregistryapi"
+)
 
 func (c *cli) initContainerRegistryAPI() {
 	c.ContainerRegistryAPI = containerregistryapi.NewCommands(containerRegistryRuntime(), func() (containerregistryapi.API, error) {

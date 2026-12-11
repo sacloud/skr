@@ -37,114 +37,75 @@ import (
 )
 
 func setArchiveAPIFactory(commandLine *cli, factory archiveapi.APIFactory) {
-	commandLine.IaaSAPI.Archive = archiveapi.NewCommands(archiveapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Archive = archiveapi.NewCommands(apiRuntime(), factory)
 }
 
 func setDatabaseAPIFactory(commandLine *cli, factory databaseapi.APIFactory) {
-	commandLine.IaaSAPI.Database = databaseapi.NewCommands(databaseapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Database = databaseapi.NewCommands(apiRuntime(), factory)
 }
 
 func setDiskAPIFactory(commandLine *cli, factory diskapi.APIFactory) {
-	commandLine.IaaSAPI.Disk = diskapi.NewCommands(diskapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Disk = diskapi.NewCommands(apiRuntime(), factory)
 }
 
 func setDiskPlanAPIFactory(commandLine *cli, factory diskplanapi.APIFactory) {
-	commandLine.IaaSAPI.Product.Disk = diskplanapi.NewCommands(diskplanapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Product.Disk = diskplanapi.NewCommands(apiRuntime(), factory)
 }
 
 func setInternetAPIFactory(commandLine *cli, factory internetapi.APIFactory) {
-	commandLine.IaaSAPI.Internet = internetapi.NewCommands(internetapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Internet = internetapi.NewCommands(apiRuntime(), factory)
 }
 
 func setInternetPlanAPIFactory(commandLine *cli, factory internetplanapi.APIFactory) {
-	commandLine.IaaSAPI.Product.Internet = internetplanapi.NewCommands(internetplanapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Product.Internet = internetplanapi.NewCommands(apiRuntime(), factory)
 }
 
 func setIPAddressAPIFactory(commandLine *cli, factory ipaddressapi.APIFactory) {
-	commandLine.IaaSAPI.IPAddress = ipaddressapi.NewCommands(ipaddressapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.IPAddress = ipaddressapi.NewCommands(apiRuntime(), factory)
 }
 
 func setIPv6AddrAPIFactory(commandLine *cli, factory ipv6addrapi.APIFactory) {
-	commandLine.IaaSAPI.IPv6Addr = ipv6addrapi.NewCommands(ipv6addrapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.IPv6Addr = ipv6addrapi.NewCommands(apiRuntime(), factory)
 }
 
 func setIPv6NetAPIFactory(commandLine *cli, factory ipv6netapi.APIFactory) {
-	commandLine.IaaSAPI.IPv6Net = ipv6netapi.NewCommands(ipv6netapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.IPv6Net = ipv6netapi.NewCommands(apiRuntime(), factory)
 }
 
 func setLicenseInfoAPIFactory(commandLine *cli, factory licenseinfoapi.APIFactory) {
-	commandLine.IaaSAPI.Product.License = licenseinfoapi.NewCommands(licenseinfoapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Product.License = licenseinfoapi.NewCommands(apiRuntime(), factory)
 }
 
 func setPacketFilterAPIFactory(commandLine *cli, factory packetfilterapi.APIFactory) {
-	commandLine.IaaSAPI.PacketFilter = packetfilterapi.NewCommands(packetfilterapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-		TransformCreateRequest: packetfilterapi.TransformCreateRequest,
-		TransformUpdateRequest: packetfilterapi.TransformUpdateRequest,
-	}, factory)
+	commandLine.IaaSAPI.PacketFilter = packetfilterapi.NewCommands(apiRuntime(), factory)
 }
 
 func setPrivateHostPlanAPIFactory(commandLine *cli, factory privatehostplanapi.APIFactory) {
-	commandLine.IaaSAPI.Product.PrivateHost = privatehostplanapi.NewCommands(privatehostplanapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Product.PrivateHost = privatehostplanapi.NewCommands(apiRuntime(), factory)
 }
 
 func setServerAPIFactory(commandLine *cli, factory serverapi.APIFactory) {
-	commandLine.IaaSAPI.Server = serverapi.NewCommands(serverapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-		TransformCreateRequest: serverapi.TransformCreateRequest,
-	}, factory)
+	commandLine.IaaSAPI.Server = serverapi.NewCommands(apiRuntime(), factory)
 }
 
 func setServerPlanAPIFactory(commandLine *cli, factory serverplanapi.APIFactory) {
-	commandLine.IaaSAPI.Product.Server = serverplanapi.NewCommands(serverplanapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Product.Server = serverplanapi.NewCommands(apiRuntime(), factory)
 }
 
 func setSwitchAPIFactory(commandLine *cli, factory switchapi.APIFactory) {
-	commandLine.IaaSAPI.Switch = switchapi.NewCommands(switchapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Switch = switchapi.NewCommands(apiRuntime(), factory)
 }
 
 func setZoneAPIFactory(commandLine *cli, factory zoneapi.APIFactory) {
-	commandLine.IaaSAPI.Zone = zoneapi.NewCommands(zoneapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Zone = zoneapi.NewCommands(apiRuntime(), factory)
 }
 
 func setRegionAPIFactory(commandLine *cli, factory regionapi.APIFactory) {
-	commandLine.IaaSAPI.Region = regionapi.NewCommands(regionapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.Region = regionapi.NewCommands(apiRuntime(), factory)
 }
 
 func setServiceClassAPIFactory(commandLine *cli, factory serviceclassapi.APIFactory) {
-	commandLine.IaaSAPI.ServiceClass = serviceclassapi.NewCommands(serviceclassapi.Runtime{
-		DecodeRequest: decodeRequest, ValidateOutput: validateOutput, WriteOutput: writeOutput,
-	}, factory)
+	commandLine.IaaSAPI.ServiceClass = serviceclassapi.NewCommands(apiRuntime(), factory)
 }
 
 func setContainerRegistryAPIFactory(commandLine *cli, runtime containerregistryapi.Runtime, factory containerregistryapi.APIFactory) {

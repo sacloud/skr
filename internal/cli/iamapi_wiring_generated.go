@@ -26,116 +26,52 @@ import (
 )
 
 func (c *cli) initIAMAPI() {
-	c.IAMAPI.Auth = iamapi.NewAuthCommands(iamapi.AuthRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.AuthAPI, error) {
+	c.IAMAPI.Auth = iamapi.NewAuthCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.AuthAPI, error) {
 		return iamapi.NewAuthAPI(c.Trace)
 	})
-	c.IAMAPI.Folder = iamapi.NewFolderCommands(iamapi.FolderRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.FolderAPI, error) {
+	c.IAMAPI.Folder = iamapi.NewFolderCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.FolderAPI, error) {
 		return iamapi.NewFolderAPI(c.Trace)
 	})
-	c.IAMAPI.Group = iamapi.NewGroupCommands(iamapi.GroupRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.GroupAPI, error) {
+	c.IAMAPI.Group = iamapi.NewGroupCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.GroupAPI, error) {
 		return iamapi.NewGroupAPI(c.Trace)
 	})
-	c.IAMAPI.IDPolicy = iamapi.NewIDPolicyCommands(iamapi.IDPolicyRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.IDPolicyAPI, error) {
+	c.IAMAPI.IDPolicy = iamapi.NewIDPolicyCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.IDPolicyAPI, error) {
 		return iamapi.NewIDPolicyAPI(c.Trace)
 	})
-	c.IAMAPI.IDRole = iamapi.NewIDRoleCommands(iamapi.IDRoleRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.IDRoleAPI, error) {
+	c.IAMAPI.IDRole = iamapi.NewIDRoleCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.IDRoleAPI, error) {
 		return iamapi.NewIDRoleAPI(c.Trace)
 	})
-	c.IAMAPI.Organization = iamapi.NewOrganizationCommands(iamapi.OrganizationRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.OrganizationAPI, error) {
+	c.IAMAPI.Organization = iamapi.NewOrganizationCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.OrganizationAPI, error) {
 		return iamapi.NewOrganizationAPI(c.Trace)
 	})
-	c.IAMAPI.Policy = iamapi.NewPolicyCommands(iamapi.PolicyRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.PolicyAPI, error) {
+	c.IAMAPI.Policy = iamapi.NewPolicyCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.PolicyAPI, error) {
 		return iamapi.NewPolicyAPI(c.Trace)
 	})
-	c.IAMAPI.ProjectAPIKey = iamapi.NewProjectAPIKeyCommands(iamapi.ProjectAPIKeyRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.ProjectAPIKeyAPI, error) {
+	c.IAMAPI.ProjectAPIKey = iamapi.NewProjectAPIKeyCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.ProjectAPIKeyAPI, error) {
 		return iamapi.NewProjectAPIKeyAPI(c.Trace)
 	})
-	c.IAMAPI.Project = iamapi.NewProjectCommands(iamapi.ProjectRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.ProjectAPI, error) {
+	c.IAMAPI.Project = iamapi.NewProjectCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.ProjectAPI, error) {
 		return iamapi.NewProjectAPI(c.Trace)
 	})
-	c.IAMAPI.IAMRole = iamapi.NewIAMRoleCommands(iamapi.IAMRoleRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.IAMRoleAPI, error) {
+	c.IAMAPI.IAMRole = iamapi.NewIAMRoleCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.IAMRoleAPI, error) {
 		return iamapi.NewIAMRoleAPI(c.Trace)
 	})
-	c.IAMAPI.SCIM = iamapi.NewScimCommands(iamapi.ScimRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.ScimAPI, error) {
+	c.IAMAPI.SCIM = iamapi.NewScimCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.ScimAPI, error) {
 		return iamapi.NewSCIMAPI(c.Trace)
 	})
-	c.IAMAPI.ServicePolicy = iamapi.NewServicePolicyCommands(iamapi.ServicePolicyRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.ServicePolicyAPI, error) {
+	c.IAMAPI.ServicePolicy = iamapi.NewServicePolicyCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.ServicePolicyAPI, error) {
 		return iamapi.NewServicePolicyAPI(c.Trace)
 	})
-	c.IAMAPI.ServicePrincipal = iamapi.NewServicePrincipalCommands(iamapi.ServicePrincipalRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.ServicePrincipalAPI, error) {
+	c.IAMAPI.ServicePrincipal = iamapi.NewServicePrincipalCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.ServicePrincipalAPI, error) {
 		return iamapi.NewServicePrincipalAPI(c.Trace)
 	})
-	c.IAMAPI.SSO = iamapi.NewSSOCommands(iamapi.SSORuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.SSOAPI, error) {
+	c.IAMAPI.SSO = iamapi.NewSSOCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.SSOAPI, error) {
 		return iamapi.NewSSOAPI(c.Trace)
 	})
-	c.IAMAPI.User2FA = iamapi.NewUser2FACommands(iamapi.User2FARuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func(UserID int) (iamapi.User2FAAPI, error) {
+	c.IAMAPI.User2FA = iamapi.NewUser2FACommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func(UserID int) (iamapi.User2FAAPI, error) {
 		return iamapi.NewUser2FAAPI(c.Trace, UserID)
 	})
-	c.IAMAPI.User = iamapi.NewUserCommands(iamapi.UserRuntime{
-		DecodeRequest:  iamapi.DecodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iamapi.UserAPI, error) {
+	c.IAMAPI.User = iamapi.NewUserCommands(apiRuntime().WithDecodeRequest(iamapi.DecodeRequest), func() (iamapi.UserAPI, error) {
 		return iamapi.NewUserAPI(c.Trace)
 	})
 }

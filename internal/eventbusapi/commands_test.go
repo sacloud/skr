@@ -27,6 +27,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 func TestParseProviderClass(t *testing.T) {
@@ -235,12 +236,10 @@ func (api *commonServiceItemTestDouble) Delete(context.Context, string) error {
 // --provider-class の値がリクエストの Provider に反映されることを検証します。
 func TestCommonServiceItemCommandsUseSDKRequests(t *testing.T) {
 	api := &commonServiceItemTestDouble{}
-	runtime := CommonServiceItemRuntime{
-		DecodeRequest:                 func(input string, destination any) error { return json.Unmarshal([]byte(input), destination) },
-		SetCreateRequestProviderInput: SetCreateRequestProviderInput,
-		SetUpdateRequestProviderInput: SetUpdateRequestProviderInput,
-		ValidateOutput:                func(*kong.Context) error { return nil },
-		WriteOutput:                   func(*kong.Context, any) error { return nil },
+	runtime := core.Runtime{
+		DecodeRequest:  func(input string, destination any) error { return json.Unmarshal([]byte(input), destination) },
+		ValidateOutput: func(*kong.Context) error { return nil },
+		WriteOutput:    func(*kong.Context, any) error { return nil },
 	}
 	factory := func(ProviderClass string) (CommonServiceItemAPI, error) { return api, nil }
 	ctx := &kong.Context{}

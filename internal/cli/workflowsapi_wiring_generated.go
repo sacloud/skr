@@ -14,33 +14,16 @@ import (
 )
 
 func (c *cli) initWorkflowsAPI() {
-	c.WorkflowsAPI.Execution = workflowsapi.NewWorkflowExecutionCommands(workflowsapi.WorkflowExecutionRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (workflowsapi.WorkflowExecutionAPI, error) {
+	c.WorkflowsAPI.Execution = workflowsapi.NewWorkflowExecutionCommands(apiRuntime(), func() (workflowsapi.WorkflowExecutionAPI, error) {
 		return workflowsapi.NewExecutionAPI(c.Trace)
 	})
-	c.WorkflowsAPI.Revision = workflowsapi.NewWorkflowRevisionCommands(workflowsapi.WorkflowRevisionRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (workflowsapi.WorkflowRevisionAPI, error) {
+	c.WorkflowsAPI.Revision = workflowsapi.NewWorkflowRevisionCommands(apiRuntime(), func() (workflowsapi.WorkflowRevisionAPI, error) {
 		return workflowsapi.NewRevisionAPI(c.Trace)
 	})
-	c.WorkflowsAPI.Subscription = workflowsapi.NewWorkflowSubscriptionCommands(workflowsapi.WorkflowSubscriptionRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (workflowsapi.WorkflowSubscriptionAPI, error) {
+	c.WorkflowsAPI.Subscription = workflowsapi.NewWorkflowSubscriptionCommands(apiRuntime(), func() (workflowsapi.WorkflowSubscriptionAPI, error) {
 		return workflowsapi.NewSubscriptionAPI(c.Trace)
 	})
-	c.WorkflowsAPI.Workflow = workflowsapi.NewWorkflowCommands(workflowsapi.WorkflowRuntime{
-		DecodeRequest:        decodeRequest,
-		ValidateOutput:       validateOutput,
-		WriteOutput:          writeOutput,
-		SetPatchWorkflowTags: workflowsapi.SetPatchWorkflowTags,
-	}, func() (workflowsapi.WorkflowAPI, error) {
+	c.WorkflowsAPI.Workflow = workflowsapi.NewWorkflowCommands(apiRuntime(), func() (workflowsapi.WorkflowAPI, error) {
 		return workflowsapi.NewWorkflowAPI(c.Trace)
 	})
 }

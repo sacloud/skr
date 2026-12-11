@@ -26,7 +26,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 
 SDK のシークレット操作は Vault スコープのクライアント (`NewSecretOp(client, vaultId)`) で提供されます。CLI では Vault ID を位置引数で受け付けるため、`secretOp` アダプタがメソッド引数の Vault ID から SDK の Vault スコープクライアントを生成して委譲します。
 
-手書き操作でも API interface、factory、Runtime、`Commands` 型のフィールドは生成コードと共有します。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
+手書き操作でも API interface、factory、`Commands` 型のフィールドは生成コードと共有し、Runtime は共有の型 `core.Runtime` を使います。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
 
 生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/secretmanagerapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
 

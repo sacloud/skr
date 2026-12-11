@@ -6,9 +6,9 @@ package ipaddressapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
+	"github.com/sacloud/skr/internal/core"
 	zones "github.com/sacloud/skr/internal/iaas/zones"
 )
 
@@ -26,13 +26,7 @@ type API interface {
 
 type APIFactory func() (API, error)
 
-type Runtime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -47,7 +41,7 @@ type ListCommand struct {
 	Request *string "help:\"必須: Zone (ゾーン名)。--zone または ListRequest JSON を直接／@path.json で指定します。--request と個別フラグは併用できません。\""
 	Zone    *string "name:\"zone\" help:\"必須: 一覧を取得するゾーン名です。例: --zone is1b\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ListCommand) Run(ctx *kong.Context) error {
@@ -58,10 +52,7 @@ func (c *ListCommand) Run(ctx *kong.Context) error {
 	}
 	request := &ListRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -78,10 +69,7 @@ func (c *ListCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -95,10 +83,7 @@ func (c *ListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ReadCommand struct {
@@ -106,7 +91,7 @@ type ReadCommand struct {
 	Zone      *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
 	IPAddress *string "name:\"ip-address\" help:\"必須: 参照するグローバル IP アドレスです。\""
 	factory   APIFactory
-	runtime   Runtime
+	runtime   core.Runtime
 }
 
 func (c *ReadCommand) Run(ctx *kong.Context) error {
@@ -118,10 +103,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	}
 	request := &ReadRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -144,10 +126,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -161,10 +140,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type UpdateHostNameCommand struct {
@@ -173,7 +149,7 @@ type UpdateHostNameCommand struct {
 	IPAddress *string "name:\"ip-address\" help:\"必須: 逆引きホスト名を変更するグローバル IP アドレスです。\""
 	HostName  *string "name:\"host-name\" help:\"任意: 変更後の逆引きホスト名です。省略時は空にします。\""
 	factory   APIFactory
-	runtime   Runtime
+	runtime   core.Runtime
 }
 
 func (c *UpdateHostNameCommand) Run(ctx *kong.Context) error {
@@ -186,10 +162,7 @@ func (c *UpdateHostNameCommand) Run(ctx *kong.Context) error {
 	}
 	request := &UpdateHostNameRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {

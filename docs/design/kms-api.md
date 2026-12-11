@@ -23,7 +23,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 - `encrypt-data-with-key`: 平文を引数に含めないため。平文は `--plain-file` (パスまたは `-`) から読み込みます。
 - `decrypt-data-with-key`: 暗号文を引数に含めず、復号結果をバイト列のまま標準出力へ出力するため。
 
-手書き操作でも API interface、factory、Runtime、`Commands` 型のフィールドは生成コードと共有します。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
+手書き操作でも API interface、factory、`Commands` 型のフィールドは生成コードと共有し、Runtime は共有の型 `core.Runtime` を使います。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
 
 生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/kmsapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
 

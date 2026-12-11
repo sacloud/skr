@@ -23,95 +23,43 @@ import (
 )
 
 func (c *cli) initMonitoringSuiteAPI() {
-	c.MonitoringSuiteAPI.AlertProject = monitoringsuiteapi.NewAlertProjectCommands(monitoringsuiteapi.AlertProjectRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.AlertProjectAPI, error) {
+	c.MonitoringSuiteAPI.AlertProject = monitoringsuiteapi.NewAlertProjectCommands(apiRuntime(), func() (monitoringsuiteapi.AlertProjectAPI, error) {
 		return monitoringsuiteapi.NewAlertProjectAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.AlertRule = monitoringsuiteapi.NewAlertRuleCommands(monitoringsuiteapi.AlertRuleRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.AlertRuleAPI, error) {
+	c.MonitoringSuiteAPI.AlertRule = monitoringsuiteapi.NewAlertRuleCommands(apiRuntime(), func() (monitoringsuiteapi.AlertRuleAPI, error) {
 		return monitoringsuiteapi.NewAlertRuleAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.DashboardProject = monitoringsuiteapi.NewDashboardProjectCommands(monitoringsuiteapi.DashboardProjectRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.DashboardProjectAPI, error) {
+	c.MonitoringSuiteAPI.DashboardProject = monitoringsuiteapi.NewDashboardProjectCommands(apiRuntime(), func() (monitoringsuiteapi.DashboardProjectAPI, error) {
 		return monitoringsuiteapi.NewDashboardProjectAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.LogMeasureRule = monitoringsuiteapi.NewLogMeasureRuleCommands(monitoringsuiteapi.LogMeasureRuleRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.LogMeasureRuleAPI, error) {
+	c.MonitoringSuiteAPI.LogMeasureRule = monitoringsuiteapi.NewLogMeasureRuleCommands(apiRuntime(), func() (monitoringsuiteapi.LogMeasureRuleAPI, error) {
 		return monitoringsuiteapi.NewLogMeasureRuleAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.LogRouting = monitoringsuiteapi.NewLogRoutingCommands(monitoringsuiteapi.LogRoutingRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.LogRoutingAPI, error) {
+	c.MonitoringSuiteAPI.LogRouting = monitoringsuiteapi.NewLogRoutingCommands(apiRuntime(), func() (monitoringsuiteapi.LogRoutingAPI, error) {
 		return monitoringsuiteapi.NewLogRoutingAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.LogStorage = monitoringsuiteapi.NewLogStorageCommands(monitoringsuiteapi.LogStorageRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.LogStorageAPI, error) {
+	c.MonitoringSuiteAPI.LogStorage = monitoringsuiteapi.NewLogStorageCommands(apiRuntime(), func() (monitoringsuiteapi.LogStorageAPI, error) {
 		return monitoringsuiteapi.NewLogStorageAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.Management = monitoringsuiteapi.NewManagementCommands(monitoringsuiteapi.ManagementRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.ManagementAPI, error) {
+	c.MonitoringSuiteAPI.Management = monitoringsuiteapi.NewManagementCommands(apiRuntime(), func() (monitoringsuiteapi.ManagementAPI, error) {
 		return monitoringsuiteapi.NewManagementAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.MetricsRouting = monitoringsuiteapi.NewMetricsRoutingCommands(monitoringsuiteapi.MetricsRoutingRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.MetricsRoutingAPI, error) {
+	c.MonitoringSuiteAPI.MetricsRouting = monitoringsuiteapi.NewMetricsRoutingCommands(apiRuntime(), func() (monitoringsuiteapi.MetricsRoutingAPI, error) {
 		return monitoringsuiteapi.NewMetricsRoutingAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.MetricsStorage = monitoringsuiteapi.NewMetricsStorageCommands(monitoringsuiteapi.MetricsStorageRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.MetricsStorageAPI, error) {
+	c.MonitoringSuiteAPI.MetricsStorage = monitoringsuiteapi.NewMetricsStorageCommands(apiRuntime(), func() (monitoringsuiteapi.MetricsStorageAPI, error) {
 		return monitoringsuiteapi.NewMetricsStorageAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.NotificationRouting = monitoringsuiteapi.NewNotificationRoutingCommands(monitoringsuiteapi.NotificationRoutingRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.NotificationRoutingAPI, error) {
+	c.MonitoringSuiteAPI.NotificationRouting = monitoringsuiteapi.NewNotificationRoutingCommands(apiRuntime(), func() (monitoringsuiteapi.NotificationRoutingAPI, error) {
 		return monitoringsuiteapi.NewNotificationRoutingAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.NotificationTarget = monitoringsuiteapi.NewNotificationTargetCommands(monitoringsuiteapi.NotificationTargetRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.NotificationTargetAPI, error) {
+	c.MonitoringSuiteAPI.NotificationTarget = monitoringsuiteapi.NewNotificationTargetCommands(apiRuntime(), func() (monitoringsuiteapi.NotificationTargetAPI, error) {
 		return monitoringsuiteapi.NewNotificationTargetAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.Publisher = monitoringsuiteapi.NewPublisherCommands(monitoringsuiteapi.PublisherRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.PublisherAPI, error) {
+	c.MonitoringSuiteAPI.Publisher = monitoringsuiteapi.NewPublisherCommands(apiRuntime(), func() (monitoringsuiteapi.PublisherAPI, error) {
 		return monitoringsuiteapi.NewPublisherAPI(c.Trace)
 	})
-	c.MonitoringSuiteAPI.TracesStorage = monitoringsuiteapi.NewTracesStorageCommands(monitoringsuiteapi.TracesStorageRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (monitoringsuiteapi.TracesStorageAPI, error) {
+	c.MonitoringSuiteAPI.TracesStorage = monitoringsuiteapi.NewTracesStorageCommands(apiRuntime(), func() (monitoringsuiteapi.TracesStorageAPI, error) {
 		return monitoringsuiteapi.NewTracesStorageAPI(c.Trace)
 	})
 }

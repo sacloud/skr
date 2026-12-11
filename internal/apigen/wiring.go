@@ -138,17 +138,10 @@ type wiringCommandSpec struct {
 	Target       string
 	Pkg          string
 	CommandsType string
-	RuntimeType  string
 	APIType      string
-	Decoder      string
-	Factory      string
-	Transforms   []wiringTransformSpec
-}
-
-// wiringTransformSpec は request_transform callback の接続を表します。
-type wiringTransformSpec struct {
-	Field string
-	Expr  string
+	// Runtime は共有の Runtime を返す式です。ドメイン固有の decoder を使う設定では decoder を差し替えます。
+	Runtime string
+	Factory string
 }
 
 type templateWiringConfig struct {
@@ -176,21 +169,14 @@ import (
 
 func (c *cli) {{ .InitFunc }}() {
 {{- range .Commands }}
-	c.{{ .Target }} = {{ .Pkg }}.New{{ .CommandsType }}({{ .Pkg }}.{{ .RuntimeType }}{
-		DecodeRequest:  {{ .Decoder }},
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-{{- range .Transforms }}
-		{{ .Field }}: {{ .Expr }},
-{{- end }}
-	}, {{ .Factory }})
+	c.{{ .Target }} = {{ .Pkg }}.New{{ .CommandsType }}({{ .Runtime }}, {{ .Factory }})
 {{- end }}
 }
 `
 
 // GenerateWiring は複数の設定から internal/cli 配下の配線コードを 1 ファイルに生成します (ADR 0068)。
 // wiring に handwritten を指定した設定は読み飛ばします。標準パターンのみを生成し、
-// 共有の Runtime callbacks、遅延評価のクライアント factory、request_transform callback を接続します。
+// 共有の Runtime と遅延評価のクライアント factory を接続します。
 func GenerateWiring(configPaths []string, mode Mode) ([]byte, error) {
 	if _, ok := modeKnownImports[mode]; !ok {
 		return nil, fmt.Errorf("unknown generator mode: %d", int(mode))
@@ -279,17 +265,16 @@ func buildWiringCommand(config Config, mode Mode, imports map[string]importSpec)
 	if err := addWiringImport(imports, pkg, commandPackagePath(pkg, mode)); err != nil {
 		return wiringCommandSpec{}, err
 	}
-	commandsType, apiType, _, runtimeType := config.typeNames(mode)
+	commandsType, apiType, _ := config.typeNames(mode)
 	spec := wiringCommandSpec{
 		Target:       config.WiringTarget,
 		Pkg:          pkg,
 		CommandsType: commandsType,
-		RuntimeType:  runtimeType,
 		APIType:      apiType,
-		Decoder:      "decodeRequest",
+		Runtime:      "apiRuntime()",
 	}
 	if config.Decoder != "" {
-		spec.Decoder = config.Decoder
+		spec.Runtime = "apiRuntime().WithDecodeRequest(" + config.Decoder + ")"
 	}
 	switch {
 	case len(config.FactoryArguments) > 0:
@@ -317,20 +302,6 @@ func buildWiringCommand(config Config, mode Mode, imports map[string]importSpec)
 	if config.Decoder != "" {
 		if err := addWiringExpressionImport(imports, config.Decoder, config, mode); err != nil {
 			return wiringCommandSpec{}, err
-		}
-	}
-	for _, operation := range config.Operations {
-		if operation.RequestTransform != "" {
-			spec.Transforms = append(spec.Transforms, wiringTransformSpec{
-				Field: operation.RequestTransform,
-				Expr:  pkg + "." + operation.RequestTransform,
-			})
-		}
-		if operation.RequestInputTransform != "" {
-			spec.Transforms = append(spec.Transforms, wiringTransformSpec{
-				Field: operation.RequestInputTransform,
-				Expr:  pkg + "." + operation.RequestInputTransform,
-			})
 		}
 	}
 	return spec, nil

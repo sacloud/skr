@@ -25,6 +25,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -69,12 +70,11 @@ func (m commonServiceItemAPIMock) ListSource(ctx context.Context) (*v1.ListNotif
 	return m.listSource(ctx)
 }
 
-func newTestRuntime(decode func(string, any) error) CommonServiceItemRuntime {
-	return CommonServiceItemRuntime{
-		DecodeRequest:                 decode,
-		ValidateOutput:                func(*kong.Context) error { return nil },
-		WriteOutput:                   func(*kong.Context, any) error { return nil },
-		SetCreateRequestProviderInput: SetCreateRequestProviderInput,
+func newTestRuntime(decode func(string, any) error) core.Runtime {
+	return core.Runtime{
+		DecodeRequest:  decode,
+		ValidateOutput: func(*kong.Context) error { return nil },
+		WriteOutput:    func(*kong.Context, any) error { return nil },
 	}
 }
 
@@ -169,7 +169,7 @@ func TestSendMessageFlagAndJSONInputs(t *testing.T) {
 				ID:      "group-123",
 				Request: test.request,
 				Message: test.flag,
-				runtime: CommonServiceItemRuntime{
+				runtime: core.Runtime{
 					DecodeRequest: func(input string, destination any) error {
 						return json.Unmarshal([]byte(input), destination)
 					},
@@ -253,7 +253,7 @@ func TestResourceSpecificCommandsRejectOpsWithoutSupport(t *testing.T) {
 				requestJSON := `{"Orders":[{"PriorityRank":2,"RoutingID":"123456789013"}]}`
 				command := CommonServiceItemReorderCommand{
 					Request: &requestJSON,
-					runtime: CommonServiceItemRuntime{
+					runtime: core.Runtime{
 						DecodeRequest:  func(input string, destination any) error { return json.Unmarshal([]byte(input), destination) },
 						ValidateOutput: func(*kong.Context) error { return nil },
 						WriteOutput:    func(*kong.Context, any) error { return nil },
@@ -305,7 +305,7 @@ func TestResourceSpecificCommandsCallOps(t *testing.T) {
 			},
 		}, nil
 	}
-	decodeRuntime := CommonServiceItemRuntime{
+	decodeRuntime := core.Runtime{
 		DecodeRequest:  func(input string, destination any) error { return json.Unmarshal([]byte(input), destination) },
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput:    func(*kong.Context, any) error { return nil },
@@ -331,13 +331,10 @@ func TestCreateCommandPropagatesDecodeAndAPIErrors(t *testing.T) {
 	command := CommonServiceItemCreateCommand{
 		ProviderClass: "saknoticedestination",
 		Request:       &requestInput,
-		runtime: CommonServiceItemRuntime{
+		runtime: core.Runtime{
 			DecodeRequest:  func(string, any) error { return errors.New("decode failed") },
 			ValidateOutput: func(*kong.Context) error { return nil },
 			WriteOutput:    func(*kong.Context, any) error { return nil },
-			SetCreateRequestProviderInput: func(*CommonServiceItemCreateCommand, string) (string, error) {
-				return requestJSON, nil
-			},
 		},
 	}
 	err := command.Run(&kong.Context{})

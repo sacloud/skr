@@ -11,13 +11,7 @@ import (
 )
 
 func (c *cli) initEventbusAPI() {
-	c.EventbusAPI.CommonServiceItem = eventbusapi.NewCommonServiceItemCommands(eventbusapi.CommonServiceItemRuntime{
-		DecodeRequest:                 decodeRequest,
-		ValidateOutput:                validateOutput,
-		WriteOutput:                   writeOutput,
-		SetCreateRequestProviderInput: eventbusapi.SetCreateRequestProviderInput,
-		SetUpdateRequestProviderInput: eventbusapi.SetUpdateRequestProviderInput,
-	}, func(ProviderClass string) (eventbusapi.CommonServiceItemAPI, error) {
+	c.EventbusAPI.CommonServiceItem = eventbusapi.NewCommonServiceItemCommands(apiRuntime(), func(ProviderClass string) (eventbusapi.CommonServiceItemAPI, error) {
 		return eventbusapi.NewCommonServiceItemAPI(c.Trace, ProviderClass)
 	})
 }

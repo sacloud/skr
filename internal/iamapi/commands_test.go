@@ -28,6 +28,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/project"
 	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/projectapikey"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -198,7 +199,7 @@ func TestServicePrincipalIssueTokenCommandSuccess(t *testing.T) {
 		factory: func() (ServicePrincipalAPI, error) {
 			return api, nil
 		},
-		runtime: ServicePrincipalRuntime{
+		runtime: core.Runtime{
 			ValidateOutput: func(*kong.Context) error { return nil },
 			WriteOutput: func(_ *kong.Context, value any) error {
 				var err error
@@ -253,7 +254,7 @@ func TestOrganizationReadServicePolicyFlagsPreserveOptionalValues(t *testing.T) 
 		factory: func() (OrganizationAPI, error) {
 			return api, nil
 		},
-		runtime: OrganizationRuntime{
+		runtime: core.Runtime{
 			ValidateOutput: func(*kong.Context) error { return nil },
 			WriteOutput:    func(*kong.Context, any) error { return nil },
 		},
@@ -282,7 +283,7 @@ func TestOrganizationReadServicePolicyFlagsPreserveOptionalValues(t *testing.T) 
 		factory: func() (OrganizationAPI, error) {
 			return api, nil
 		},
-		runtime: OrganizationRuntime{
+		runtime: core.Runtime{
 			ValidateOutput: func(*kong.Context) error { return nil },
 			WriteOutput:    func(*kong.Context, any) error { return nil },
 		},

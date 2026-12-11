@@ -21,11 +21,7 @@ import (
 )
 
 func (c *cli) initGSLBAPI() {
-	c.GSLBAPI = gslbapi.NewCommands(gslbapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (gslbapi.API, error) {
+	c.GSLBAPI = gslbapi.NewCommands(apiRuntime(), func() (gslbapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err

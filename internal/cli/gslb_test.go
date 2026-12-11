@@ -78,11 +78,7 @@ func (api *gslbAPITestDouble) DeleteWithContext(_ context.Context, request *gslb
 }
 
 func setGSLBAPIFactory(commandLine *cli, factory gslbapi.APIFactory) {
-	commandLine.GSLBAPI = gslbapi.NewCommands(gslbapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, factory)
+	commandLine.GSLBAPI = gslbapi.NewCommands(apiRuntime(), factory)
 }
 
 func TestRunGSLBAPIHelp(t *testing.T) {

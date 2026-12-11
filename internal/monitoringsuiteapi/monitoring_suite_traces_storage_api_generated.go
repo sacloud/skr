@@ -6,12 +6,12 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"time"
-
 	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
+	"time"
 )
 
 type TracesStorageCommands struct {
@@ -48,13 +48,7 @@ type TracesStorageAPI interface {
 
 type TracesStorageAPIFactory func() (TracesStorageAPI, error)
 
-type TracesStorageRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewTracesStorageCommands(runtime TracesStorageRuntime, factory TracesStorageAPIFactory) TracesStorageCommands {
+func NewTracesStorageCommands(runtime core.Runtime, factory TracesStorageAPIFactory) TracesStorageCommands {
 	var commands TracesStorageCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -92,7 +86,7 @@ type TracesStorageListCommand struct {
 	From                 *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	ResourceID           *string "name:\"resource-id\" help:\"任意: リソース ID で絞り込みます。\""
 	factory              TracesStorageAPIFactory
-	runtime              TracesStorageRuntime
+	runtime              core.Runtime
 }
 
 func (c *TracesStorageListCommand) Run(ctx *kong.Context) error {
@@ -113,10 +107,7 @@ func (c *TracesStorageListCommand) Run(ctx *kong.Context) error {
 	if c.ResourceID != nil {
 		request.ResourceID = c.ResourceID
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -130,10 +121,7 @@ func (c *TracesStorageListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageCreateCommand struct {
@@ -144,7 +132,7 @@ type TracesStorageCreateCommand struct {
 	KmsKeyID           *int64  "name:\"kms-key-id\" help:\"任意: データ暗号化に使う KMS キーの ID。null で解除します。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略すると設定しません。\""
 	factory            TracesStorageAPIFactory
-	runtime            TracesStorageRuntime
+	runtime            core.Runtime
 }
 
 func (c *TracesStorageCreateCommand) Run(ctx *kong.Context) error {
@@ -159,10 +147,7 @@ func (c *TracesStorageCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.TracesStorageCreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -191,10 +176,7 @@ func (c *TracesStorageCreateCommand) Run(ctx *kong.Context) error {
 			request.ServicePrincipalID = value
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -208,23 +190,17 @@ func (c *TracesStorageCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"読み取るトレースストレージのリソース ID。list-trace-storages の出力にある ID。\""
 	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *TracesStorageReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -238,10 +214,7 @@ func (c *TracesStorageReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageUpdateCommand struct {
@@ -251,7 +224,7 @@ type TracesStorageUpdateCommand struct {
 	Description        *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略するとリクエストに含まれません。null での解除は --request JSON で {\\\"ServicePrincipalID\\\":null} を指定します。\""
 	factory            TracesStorageAPIFactory
-	runtime            TracesStorageRuntime
+	runtime            core.Runtime
 }
 
 func (c *TracesStorageUpdateCommand) Run(ctx *kong.Context) error {
@@ -264,10 +237,7 @@ func (c *TracesStorageUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.TracesStorageUpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -285,10 +255,7 @@ func (c *TracesStorageUpdateCommand) Run(ctx *kong.Context) error {
 			request.ServicePrincipalID = value
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -302,16 +269,13 @@ func (c *TracesStorageUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除するトレースストレージのリソース ID。\""
 	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *TracesStorageDeleteCommand) Run(ctx *kong.Context) error {
@@ -329,14 +293,11 @@ type TracesStorageSetExpireCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"保存期間を設定するトレースストレージのリソース ID。\""
 	Days    int    "name:\"days\" help:\"必須: 保存期間 (日数)。\" required:\"\""
 	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *TracesStorageSetExpireCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -350,10 +311,7 @@ func (c *TracesStorageSetExpireCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageReadDailyStatsCommand struct {
@@ -361,14 +319,11 @@ type TracesStorageReadDailyStatsCommand struct {
 	StartDate *time.Time "name:\"start-date\" help:\"任意: 取得範囲の開始日。RFC3339 形式で指定します。\""
 	EndDate   *time.Time "name:\"end-date\" help:\"任意: 取得範囲の終了日。RFC3339 形式で指定します。\""
 	factory   TracesStorageAPIFactory
-	runtime   TracesStorageRuntime
+	runtime   core.Runtime
 }
 
 func (c *TracesStorageReadDailyStatsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -382,24 +337,18 @@ func (c *TracesStorageReadDailyStatsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageReadMonthlyStatsCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"利用量を取得するトレースストレージのリソース ID。\""
 	Year    int    "name:\"year\" help:\"必須: 取得する年。\""
 	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *TracesStorageReadMonthlyStatsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -413,10 +362,7 @@ func (c *TracesStorageReadMonthlyStatsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageListKeysCommand struct {
@@ -424,14 +370,11 @@ type TracesStorageListKeysCommand struct {
 	Count   *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From    *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *TracesStorageListKeysCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -445,24 +388,18 @@ func (c *TracesStorageListKeysCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageCreateKeyCommand struct {
 	ID          string  "arg:\"\" name:\"id\" help:\"アクセスキーを発行するトレースストレージのリソース ID。\""
 	Description *string "name:\"description\" help:\"任意: アクセスキーの説明。\""
 	factory     TracesStorageAPIFactory
-	runtime     TracesStorageRuntime
+	runtime     core.Runtime
 }
 
 func (c *TracesStorageCreateKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -476,24 +413,18 @@ func (c *TracesStorageCreateKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageReadKeyCommand struct {
 	ID      string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
 	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-trace-storage-keys の出力にある UID。\""
 	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *TracesStorageReadKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -507,10 +438,7 @@ func (c *TracesStorageReadKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageUpdateKeyCommand struct {
@@ -518,14 +446,11 @@ type TracesStorageUpdateKeyCommand struct {
 	KeyID       uuid.UUID "arg:\"\" name:\"key-id\" help:\"更新するアクセスキーの UID。\""
 	Description *string   "name:\"description\" help:\"任意: アクセスキーの説明。省略するとリクエストに含まれません。\""
 	factory     TracesStorageAPIFactory
-	runtime     TracesStorageRuntime
+	runtime     core.Runtime
 }
 
 func (c *TracesStorageUpdateKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -539,17 +464,14 @@ func (c *TracesStorageUpdateKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type TracesStorageDeleteKeyCommand struct {
 	ID      string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
 	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
 	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *TracesStorageDeleteKeyCommand) Run(ctx *kong.Context) error {

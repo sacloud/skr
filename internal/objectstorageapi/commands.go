@@ -22,6 +22,7 @@ import (
 	"github.com/alecthomas/kong"
 	objectstorage "github.com/sacloud/sacloud-sdk-go/api/object-storage"
 	v2 "github.com/sacloud/sacloud-sdk-go/api/object-storage/apis/v2"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type API struct {
@@ -35,12 +36,6 @@ type API struct {
 
 type APIFactory func(siteID string) (API, error)
 
-type Runtime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
 // Commands はオブジェクトストレージ管理 API の手書きコマンド集合です。
 // operationId 派生名への移行 (ADR 0074) に合わせ、site / account / bucket / permission の
 // グループ階層を Kong の embed で展開して 1 階層のフラット構造にしています。
@@ -52,7 +47,7 @@ type Commands struct {
 	Permission PermissionCommands `embed:""`
 }
 
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	return Commands{
 		Site:       newSiteCommands(runtime, factory),
 		Account:    newAccountCommands(runtime, factory),
@@ -70,7 +65,7 @@ type SiteCommands struct {
 	GetBucketMetering SiteGetBucketMeteringCommand `cmd:"" name:"list-bucket-metering" help:"期間を指定してバケットの利用量を取得します。"`
 }
 
-func newSiteCommands(runtime Runtime, factory APIFactory) SiteCommands {
+func newSiteCommands(runtime core.Runtime, factory APIFactory) SiteCommands {
 	commands := SiteCommands{
 		GetClusters:       SiteGetClustersCommand{factory: factory, runtime: runtime},
 		GetCluster:        SiteGetClusterCommand{factory: factory, runtime: runtime},
@@ -84,11 +79,11 @@ func newSiteCommands(runtime Runtime, factory APIFactory) SiteCommands {
 
 type SiteGetClustersCommand struct {
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *SiteGetClustersCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open("")
@@ -99,17 +94,17 @@ func (c *SiteGetClustersCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SiteGetClusterCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"情報を取得するサイト ID。サイト ID は list-clusters の結果から確認します。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *SiteGetClusterCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -120,17 +115,17 @@ func (c *SiteGetClusterCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SiteGetPlansCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"プランを確認するサイト ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *SiteGetPlansCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -141,17 +136,17 @@ func (c *SiteGetPlansCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SiteGetStatusCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"状態を取得するサイト ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *SiteGetStatusCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -162,17 +157,17 @@ func (c *SiteGetStatusCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SiteGetQuotaCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"クォータを取得するサイト ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *SiteGetQuotaCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -183,7 +178,7 @@ func (c *SiteGetQuotaCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SiteGetBucketMeteringCommand struct {
@@ -192,11 +187,11 @@ type SiteGetBucketMeteringCommand struct {
 	From       string `name:"from" required:"" help:"必須: RFC3339 形式の開始時刻。"`
 	To         string `name:"to" required:"" help:"必須: RFC3339 形式の終了時刻。"`
 	factory    APIFactory
-	runtime    Runtime
+	runtime    core.Runtime
 }
 
 func (c *SiteGetBucketMeteringCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	from, err := time.Parse(time.RFC3339, c.From)
@@ -215,7 +210,7 @@ func (c *SiteGetBucketMeteringCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AccountCommands struct {
@@ -228,7 +223,7 @@ type AccountCommands struct {
 	DeleteAccountKey AccountAccessKeyDeleteCommand `cmd:"" name:"delete-account-key" help:"アクセスキーを削除します。"`
 }
 
-func newAccountCommands(runtime Runtime, factory APIFactory) AccountCommands {
+func newAccountCommands(runtime core.Runtime, factory APIFactory) AccountCommands {
 	return AccountCommands{
 		CreateAccount:    AccountCreateCommand{factory: factory, runtime: runtime},
 		GetAccount:       AccountReadCommand{factory: factory, runtime: runtime},
@@ -243,11 +238,11 @@ func newAccountCommands(runtime Runtime, factory APIFactory) AccountCommands {
 type AccountCreateCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"サイトアカウントを作成するサイト ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *AccountCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -258,17 +253,17 @@ func (c *AccountCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AccountReadCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"サイトアカウントを取得するサイト ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *AccountReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -279,17 +274,17 @@ func (c *AccountReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AccountDeleteCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"サイトアカウントを削除するサイト ID。サイト内のバケットなどを先に削除してください。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *AccountDeleteCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -302,11 +297,11 @@ func (c *AccountDeleteCommand) Run(ctx *kong.Context) error {
 type AccountAccessKeyListCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"アクセスキーを一覧表示するサイト ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *AccountAccessKeyListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -317,17 +312,17 @@ func (c *AccountAccessKeyListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AccountAccessKeyCreateCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"アクセスキーを発行するサイト ID。シークレットは作成時に一度だけ返されます。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *AccountAccessKeyCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -338,18 +333,18 @@ func (c *AccountAccessKeyCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AccountAccessKeyReadCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"アクセスキーが属するサイト ID。"`
 	KeyID   string `arg:"" name:"key-id" help:"情報を取得するアクセスキー ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *AccountAccessKeyReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -360,18 +355,18 @@ func (c *AccountAccessKeyReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AccountAccessKeyDeleteCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"アクセスキーが属するサイト ID。"`
 	KeyID   string `arg:"" name:"key-id" help:"削除するアクセスキー ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *AccountAccessKeyDeleteCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -396,7 +391,7 @@ type BucketCommands struct {
 	GetBucketQuota          BucketQuotaCommand              `cmd:"" name:"read-bucket-quota" help:"バケットのクォータを取得します。"`
 }
 
-func newBucketCommands(runtime Runtime, factory APIFactory) BucketCommands {
+func newBucketCommands(runtime core.Runtime, factory APIFactory) BucketCommands {
 	commands := BucketCommands{
 		ListBuckets:             BucketListCommand{factory: factory, runtime: runtime},
 		CreateBucket:            BucketCreateCommand{factory: factory, runtime: runtime},
@@ -417,11 +412,11 @@ func newBucketCommands(runtime Runtime, factory APIFactory) BucketCommands {
 type BucketListCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"一覧を取得するサイト ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -432,7 +427,7 @@ func (c *BucketListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type BucketCreateCommand struct {
@@ -440,11 +435,11 @@ type BucketCreateCommand struct {
 	Bucket  string  `arg:"" name:"bucket-name" help:"作成する一意のバケット名。半角小文字英字・数字・ハイフンを使用できます。"`
 	Plan    *string `name:"plan" help:"アーカイブプラン用サイト arc02 で必須です。list-plans の service_class_path の末尾にあるプラン値を指定します。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	switch c.SiteID {
@@ -475,18 +470,18 @@ func (c *BucketCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type BucketDeleteCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"バケットが属するサイト ID。"`
 	Bucket  string `arg:"" name:"bucket-name" help:"削除するバケット名。バケット内のオブジェクトを先に削除してください。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketDeleteCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -503,11 +498,11 @@ type BucketEncryptionReadCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"バケットが属するサイト ID。"`
 	Bucket  string `arg:"" name:"bucket-name" help:"設定を取得するバケット名。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketEncryptionReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -518,7 +513,7 @@ func (c *BucketEncryptionReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type BucketEncryptionEnableCommand struct {
@@ -526,11 +521,11 @@ type BucketEncryptionEnableCommand struct {
 	Bucket   string `arg:"" name:"bucket-name" help:"暗号化するバケット名。"`
 	KMSKeyID string `name:"kms-key-id" required:"" help:"必須: 暗号化に使用する KMS キー ID。"`
 	factory  APIFactory
-	runtime  Runtime
+	runtime  core.Runtime
 }
 
 func (c *BucketEncryptionEnableCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -544,11 +539,11 @@ type BucketEncryptionDisableCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"バケットが属するサイト ID。"`
 	Bucket  string `arg:"" name:"bucket-name" help:"暗号化を無効にするバケット名。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketEncryptionDisableCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -562,11 +557,11 @@ type BucketReplicationReadCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"バケットが属するサイト ID。"`
 	Bucket  string `arg:"" name:"bucket-name" help:"設定を取得するバケット名。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketReplicationReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -580,7 +575,7 @@ func (c *BucketReplicationReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type BucketReplicationEnableCommand struct {
@@ -588,11 +583,11 @@ type BucketReplicationEnableCommand struct {
 	Bucket       string `arg:"" name:"bucket-name" help:"レプリケーション元バケット名。"`
 	TargetBucket string `name:"target-bucket" required:"" help:"必須: レプリケーション先バケット名。"`
 	factory      APIFactory
-	runtime      Runtime
+	runtime      core.Runtime
 }
 
 func (c *BucketReplicationEnableCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -606,18 +601,18 @@ func (c *BucketReplicationEnableCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type BucketReplicationDisableCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"バケットが属するサイト ID。"`
 	Bucket  string `arg:"" name:"bucket-name" help:"レプリケーションを無効にするバケット名。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketReplicationDisableCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -634,11 +629,11 @@ type BucketPenaltyCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"バケットが属するサイト ID。"`
 	Bucket  string `arg:"" name:"bucket-name" help:"ペナルティ情報を取得するバケット名。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketPenaltyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -649,18 +644,18 @@ func (c *BucketPenaltyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type BucketUsageCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"バケットが属するサイト ID。"`
 	Bucket  string `arg:"" name:"bucket-name" help:"利用量を取得するバケット名。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketUsageCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -671,18 +666,18 @@ func (c *BucketUsageCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type BucketQuotaCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"バケットが属するサイト ID。"`
 	Bucket  string `arg:"" name:"bucket-name" help:"クォータを取得するバケット名。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *BucketQuotaCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -693,7 +688,7 @@ func (c *BucketQuotaCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PermissionCommands struct {
@@ -708,7 +703,7 @@ type PermissionCommands struct {
 	DeletePermissionKey PermissionAccessKeyDeleteCommand `cmd:"" name:"delete-permission-key" help:"パーミッションのアクセスキーを削除します。"`
 }
 
-func newPermissionCommands(runtime Runtime, factory APIFactory) PermissionCommands {
+func newPermissionCommands(runtime core.Runtime, factory APIFactory) PermissionCommands {
 	return PermissionCommands{
 		GetPermissions:      PermissionListCommand{factory: factory, runtime: runtime},
 		CreatePermission:    PermissionCreateCommand{factory: factory, runtime: runtime},
@@ -725,11 +720,11 @@ func newPermissionCommands(runtime Runtime, factory APIFactory) PermissionComman
 type PermissionListCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"一覧を取得するサイト ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *PermissionListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -740,22 +735,22 @@ func (c *PermissionListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PermissionCreateCommand struct {
 	SiteID  string `arg:"" name:"site-id" help:"パーミッションを作成するサイト ID。"`
 	Request string `name:"request" required:"" help:"必須: PermissionBucketControlsBody JSON を直接または @path.json で指定します。display_name と bucket_controls を指定してください。例: --request @permission.json"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *PermissionCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	var request v2.PermissionBucketControlsBody
-	if err := c.runtime.decodeRequest(c.Request, &request); err != nil {
+	if err := c.runtime.Decode(c.Request, &request); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -766,18 +761,18 @@ func (c *PermissionCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PermissionReadCommand struct {
 	SiteID       string `arg:"" name:"site-id" help:"パーミッションが属するサイト ID。"`
 	PermissionID string `arg:"" name:"permission-id" help:"参照するパーミッション ID。"`
 	factory      APIFactory
-	runtime      Runtime
+	runtime      core.Runtime
 }
 
 func (c *PermissionReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -788,7 +783,7 @@ func (c *PermissionReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PermissionUpdateCommand struct {
@@ -796,15 +791,15 @@ type PermissionUpdateCommand struct {
 	PermissionID string `arg:"" name:"permission-id" help:"更新するパーミッション ID。"`
 	Request      string `name:"request" required:"" help:"必須: PermissionBucketControlsBody JSON を直接または @path.json で指定します。display_name と bucket_controls を指定してください。省略したバケット制御を維持するかは指定した全項目で確認してください。例: --request @permission-update.json"`
 	factory      APIFactory
-	runtime      Runtime
+	runtime      core.Runtime
 }
 
 func (c *PermissionUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	var request v2.PermissionBucketControlsBody
-	if err := c.runtime.decodeRequest(c.Request, &request); err != nil {
+	if err := c.runtime.Decode(c.Request, &request); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -815,18 +810,18 @@ func (c *PermissionUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PermissionDeleteCommand struct {
 	SiteID       string `arg:"" name:"site-id" help:"パーミッションが属するサイト ID。"`
 	PermissionID string `arg:"" name:"permission-id" help:"削除するパーミッション ID。"`
 	factory      APIFactory
-	runtime      Runtime
+	runtime      core.Runtime
 }
 
 func (c *PermissionDeleteCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -840,11 +835,11 @@ type PermissionAccessKeyListCommand struct {
 	SiteID       string `arg:"" name:"site-id" help:"パーミッションが属するサイト ID。"`
 	PermissionID string `arg:"" name:"permission-id" help:"アクセスキーを一覧表示するパーミッション ID。"`
 	factory      APIFactory
-	runtime      Runtime
+	runtime      core.Runtime
 }
 
 func (c *PermissionAccessKeyListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -855,18 +850,18 @@ func (c *PermissionAccessKeyListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PermissionAccessKeyCreateCommand struct {
 	SiteID       string `arg:"" name:"site-id" help:"パーミッションが属するサイト ID。"`
 	PermissionID string `arg:"" name:"permission-id" help:"アクセスキーを発行するパーミッション ID。"`
 	factory      APIFactory
-	runtime      Runtime
+	runtime      core.Runtime
 }
 
 func (c *PermissionAccessKeyCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -877,7 +872,7 @@ func (c *PermissionAccessKeyCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PermissionAccessKeyReadCommand struct {
@@ -885,11 +880,11 @@ type PermissionAccessKeyReadCommand struct {
 	PermissionID string `arg:"" name:"permission-id" help:"アクセスキーが属するパーミッション ID。"`
 	KeyID        string `arg:"" name:"key-id" help:"情報を取得するアクセスキー ID。"`
 	factory      APIFactory
-	runtime      Runtime
+	runtime      core.Runtime
 }
 
 func (c *PermissionAccessKeyReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -900,7 +895,7 @@ func (c *PermissionAccessKeyReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PermissionAccessKeyDeleteCommand struct {
@@ -908,11 +903,11 @@ type PermissionAccessKeyDeleteCommand struct {
 	PermissionID string `arg:"" name:"permission-id" help:"アクセスキーが属するパーミッション ID。"`
 	KeyID        string `arg:"" name:"key-id" help:"削除するアクセスキー ID。"`
 	factory      APIFactory
-	runtime      Runtime
+	runtime      core.Runtime
 }
 
 func (c *PermissionAccessKeyDeleteCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	api, err := c.open(c.SiteID)
@@ -1019,22 +1014,4 @@ func requireBucketInSite(ctx context.Context, api API, siteID, name string) erro
 		return fmt.Errorf("サイト %q でバケット %q を一意に確認できないため、操作を拒否しました", siteID, name)
 	}
 	return nil
-}
-
-func (r Runtime) decodeRequest(input string, destination any) error {
-	if r.DecodeRequest == nil {
-		return fmt.Errorf("API リクエスト入力が設定されていません")
-	}
-	return r.DecodeRequest(input, destination)
-}
-
-func (r Runtime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil || r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r Runtime) writeOutput(ctx *kong.Context, value any) error {
-	return r.WriteOutput(ctx, value)
 }

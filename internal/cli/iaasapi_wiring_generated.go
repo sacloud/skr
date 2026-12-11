@@ -48,212 +48,133 @@ import (
 )
 
 func (c *cli) initIaaSAPI() {
-	c.IaaSAPI.Archive = archiveapi.NewCommands(archiveapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (archiveapi.API, error) {
+	c.IaaSAPI.Archive = archiveapi.NewCommands(apiRuntime(), func() (archiveapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return archiveapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.Database = databaseapi.NewCommands(databaseapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (databaseapi.API, error) {
+	c.IaaSAPI.Database = databaseapi.NewCommands(apiRuntime(), func() (databaseapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return databaseapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.Disk = diskapi.NewCommands(diskapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (diskapi.API, error) {
+	c.IaaSAPI.Disk = diskapi.NewCommands(apiRuntime(), func() (diskapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return diskapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.Icon = iconapi.NewCommands(iconapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (iconapi.API, error) {
+	c.IaaSAPI.Icon = iconapi.NewCommands(apiRuntime(), func() (iconapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return iconapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.Internet = internetapi.NewCommands(internetapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (internetapi.API, error) {
+	c.IaaSAPI.Internet = internetapi.NewCommands(apiRuntime(), func() (internetapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return internetapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.IPAddress = ipaddressapi.NewCommands(ipaddressapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (ipaddressapi.API, error) {
+	c.IaaSAPI.IPAddress = ipaddressapi.NewCommands(apiRuntime(), func() (ipaddressapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return ipaddressapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.IPv6Addr = ipv6addrapi.NewCommands(ipv6addrapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (ipv6addrapi.API, error) {
+	c.IaaSAPI.IPv6Addr = ipv6addrapi.NewCommands(apiRuntime(), func() (ipv6addrapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return ipv6addrapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.IPv6Net = ipv6netapi.NewCommands(ipv6netapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (ipv6netapi.API, error) {
+	c.IaaSAPI.IPv6Net = ipv6netapi.NewCommands(apiRuntime(), func() (ipv6netapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return ipv6netapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.PacketFilter = packetfilterapi.NewCommands(packetfilterapi.Runtime{
-		DecodeRequest:          decodeRequest,
-		ValidateOutput:         validateOutput,
-		WriteOutput:            writeOutput,
-		TransformCreateRequest: packetfilterapi.TransformCreateRequest,
-		TransformUpdateRequest: packetfilterapi.TransformUpdateRequest,
-	}, func() (packetfilterapi.API, error) {
+	c.IaaSAPI.PacketFilter = packetfilterapi.NewCommands(apiRuntime(), func() (packetfilterapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return packetfilterapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.Product.Disk = diskplanapi.NewCommands(diskplanapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (diskplanapi.API, error) {
+	c.IaaSAPI.Product.Disk = diskplanapi.NewCommands(apiRuntime(), func() (diskplanapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return diskplanapi.NewSDKAPI(client), nil
 	})
-	c.IaaSAPI.Product.Internet = internetplanapi.NewCommands(internetplanapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (internetplanapi.API, error) {
+	c.IaaSAPI.Product.Internet = internetplanapi.NewCommands(apiRuntime(), func() (internetplanapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return internetplanapi.NewSDKAPI(client), nil
 	})
-	c.IaaSAPI.Product.License = licenseinfoapi.NewCommands(licenseinfoapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (licenseinfoapi.API, error) {
+	c.IaaSAPI.Product.License = licenseinfoapi.NewCommands(apiRuntime(), func() (licenseinfoapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return licenseinfoapi.NewSDKAPI(client), nil
 	})
-	c.IaaSAPI.Product.PrivateHost = privatehostplanapi.NewCommands(privatehostplanapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (privatehostplanapi.API, error) {
+	c.IaaSAPI.Product.PrivateHost = privatehostplanapi.NewCommands(apiRuntime(), func() (privatehostplanapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return privatehostplanapi.NewSDKAPI(client), nil
 	})
-	c.IaaSAPI.Product.Server = serverplanapi.NewCommands(serverplanapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (serverplanapi.API, error) {
+	c.IaaSAPI.Product.Server = serverplanapi.NewCommands(apiRuntime(), func() (serverplanapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return serverplanapi.NewSDKAPI(client), nil
 	})
-	c.IaaSAPI.Region = regionapi.NewCommands(regionapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (regionapi.API, error) {
+	c.IaaSAPI.Region = regionapi.NewCommands(apiRuntime(), func() (regionapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return regionapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.Server = serverapi.NewCommands(serverapi.Runtime{
-		DecodeRequest:          decodeRequest,
-		ValidateOutput:         validateOutput,
-		WriteOutput:            writeOutput,
-		TransformCreateRequest: serverapi.TransformCreateRequest,
-	}, func() (serverapi.API, error) {
+	c.IaaSAPI.Server = serverapi.NewCommands(apiRuntime(), func() (serverapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return serverapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.ServiceClass = serviceclassapi.NewCommands(serviceclassapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (serviceclassapi.API, error) {
+	c.IaaSAPI.ServiceClass = serviceclassapi.NewCommands(apiRuntime(), func() (serviceclassapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return serviceclassapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.Switch = switchapi.NewCommands(switchapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (switchapi.API, error) {
+	c.IaaSAPI.Switch = switchapi.NewCommands(apiRuntime(), func() (switchapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err
 		}
 		return switchapi.NewAPI(client), nil
 	})
-	c.IaaSAPI.Zone = zoneapi.NewCommands(zoneapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (zoneapi.API, error) {
+	c.IaaSAPI.Zone = zoneapi.NewCommands(apiRuntime(), func() (zoneapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err

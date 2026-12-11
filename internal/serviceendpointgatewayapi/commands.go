@@ -24,6 +24,7 @@ import (
 	"github.com/alecthomas/kong"
 	seg "github.com/sacloud/sacloud-sdk-go/api/service-endpoint-gateway"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/service-endpoint-gateway/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -43,7 +44,7 @@ type ApplianceCreateCommand struct {
 	NetworkMaskLen *int     `name:"network-mask-len" help:"必須: サービスエンドポイントゲートウェイに割り当てるサブネットマスク長。例: 24"`
 	ServerIPs      []string `name:"server-ip" help:"任意: サービスエンドポイントゲートウェイに割り当てる IPv4 アドレス (ゲートウェイアドレス)。ネットマスク長とともにゲートウェイのサブネットを構成します。例: --server-ip 192.168.2.110"`
 	factory        ApplianceAPIFactory
-	runtime        ApplianceRuntime
+	runtime        core.Runtime
 }
 
 func (c *ApplianceCreateCommand) Run(ctx *kong.Context) error {
@@ -95,7 +96,7 @@ func (c *ApplianceCreateCommand) Run(ctx *kong.Context) error {
 			},
 		}
 	}
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -109,7 +110,7 @@ func (c *ApplianceCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 // createRequestBody は --request JSON のデコード先です。API リクエストの Class と
@@ -132,18 +133,4 @@ func NewApplianceAPI(trace bool) (ApplianceAPI, error) {
 		return nil, err
 	}
 	return seg.NewServiceEndpointGatewayOp(segClient), nil
-}
-
-func (r ApplianceRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r ApplianceRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
 }
