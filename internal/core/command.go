@@ -1,0 +1,75 @@
+// Copyright 2022-2026 The sacloud/skr Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+package core
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/alecthomas/kong"
+)
+
+// Operation は、API を呼び出す 1 つのコマンドの入力です。
+// kong のタグを付けたフラグと引数だけを持つ構造体が実装します。
+// 実装は kong にも出力処理にも依存せず、テストから直接呼び出せます。
+//
+// A は API のインターフェース、Req は API へ渡すリクエストの型です。
+type Operation[A, Req any] interface {
+	// Request は、入力を検証して API リクエストを組み立てます。
+	// API を呼び出す前に実行されるため、入力の誤りは認証や通信より先に報告されます。
+	Request() (Req, error)
+	// Call は API を呼び出し、出力する値を返します。出力しない操作は nil を返します。
+	Call(ctx context.Context, api A, request Req) (any, error)
+}
+
+// Command は、Operation を kong のコマンドとして実行する共通の実装です。
+// コマンドごとに Run を書かず、入力の型 Op を指定して使います。
+type Command[A, Req any, Op Operation[A, Req]] struct {
+	Input Op `embed:""`
+
+	runtime Runtime
+	factory func() (A, error)
+}
+
+// Bind は、コマンドに CLI の共通処理と API クライアントの構築関数を設定します。
+func Bind[A, Req any, Op Operation[A, Req]](command *Command[A, Req, Op], runtime Runtime, factory func() (A, error)) {
+	command.runtime = runtime
+	command.factory = factory
+}
+
+// Run は、入力からリクエストを組み立て、API を呼び出し、結果を出力します。
+func (c *Command[A, Req, Op]) Run(ctx *kong.Context) error {
+	request, err := c.Input.Request()
+	if err != nil {
+		return err
+	}
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
+		return err
+	}
+	if c.factory == nil {
+		return fmt.Errorf("API クライアントが設定されていません")
+	}
+	api, err := c.factory()
+	if err != nil {
+		return err
+	}
+	result, err := c.Input.Call(context.Background(), api, request)
+	if err != nil {
+		return err
+	}
+	if result == nil {
+		return nil
+	}
+	return c.runtime.Output(ctx, result)
+}

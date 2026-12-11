@@ -14,41 +14,9 @@
 
 package cli
 
-import (
-	"encoding/json"
-	"fmt"
-	"io"
-	"os"
-	"strings"
-)
+import "github.com/sacloud/skr/internal/core"
 
+// decodeRequest は --request の値を読み込んでデコードします。処理は core.DecodeRequest に集約しています。
 func decodeRequest(input string, destination any) error {
-	data, err := requestData(input)
-	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(data, destination); err != nil {
-		return fmt.Errorf("decode request JSON: %w", err)
-	}
-	return nil
-}
-
-func requestData(input string) ([]byte, error) {
-	// - (標準入力) はヘルプで案内している入力形式。秘密情報を含むリクエストは
-	// 保護したファイルまたは標準入力から読み込めるようにする。
-	if input == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("read request from standard input: %w", err)
-		}
-		return data, nil
-	}
-	if strings.HasPrefix(input, "@") {
-		data, err := os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return nil, fmt.Errorf("read request file: %w", err)
-		}
-		return data, nil
-	}
-	return []byte(input), nil
+	return core.DecodeRequest(input, destination)
 }
