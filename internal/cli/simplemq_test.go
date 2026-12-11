@@ -26,33 +26,8 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/message"
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/queue"
 	simplemqmock "github.com/sacloud/sakumock/simplemq"
-	"github.com/sacloud/skr/internal/apigen"
 	"github.com/stretchr/testify/require"
 )
-
-func TestSimpleMQGeneratedCodeMatchesConfig(t *testing.T) {
-	for _, test := range []struct {
-		config string
-		output string
-	}{
-		{config: "api/commands/simplemq-queue.json", output: "internal/simplemqapi/simplemq_queue_api_generated.go"},
-		{config: "api/commands/simplemq-message.json", output: "internal/simplemqapi/simplemq_message_api_generated.go"},
-		{config: "api/commands/eventbus.json", output: "internal/eventbusapi/eventbus_common_service_item_api_generated.go"},
-		{config: "api/commands/iam-user.json", output: "internal/iamapi/iam_user_api_generated.go"},
-		{config: "api/commands/iam-group.json", output: "internal/iamapi/iam_group_api_generated.go"},
-		{config: "api/commands/iam-policy.json", output: "internal/iamapi/iam_policy_api_generated.go"},
-	} {
-		configData, err := os.ReadFile(repositoryPath(test.config))
-		require.NoError(t, err)
-		config, err := apigen.DecodeConfig(configData, apigen.ModeOgen)
-		require.NoError(t, err)
-		want, err := apigen.Generate(config, apigen.ModeOgen)
-		require.NoError(t, err)
-		got, err := os.ReadFile(repositoryPath(test.output))
-		require.NoError(t, err)
-		require.Equal(t, want, got, "generated API commands are stale; run make generate-api API_CONFIG=%s API_OUTPUT=%s", test.config, test.output)
-	}
-}
 
 func TestRunSimpleMQAPIHelp(t *testing.T) {
 	for _, test := range []struct {

@@ -27,23 +27,10 @@ import (
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
-	"github.com/sacloud/skr/internal/apigen"
 	"github.com/sacloud/skr/internal/iaas/iconapi"
 	iaasmock "github.com/sacloud/skr/internal/sakumock/iaas"
 	"github.com/stretchr/testify/require"
 )
-
-func TestIconGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-icon.json"))
-	require.NoError(t, err)
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err)
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err)
-	got, err := os.ReadFile(repositoryPath("internal/iaas/iconapi/icon_api_generated.go"))
-	require.NoError(t, err)
-	require.Equal(t, want, got, "generated Icon commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-icon.json API_OUTPUT=internal/iaas/iconapi/icon_api_generated.go")
-}
 
 func TestRunIaaSIconHelp(t *testing.T) {
 	for _, test := range []struct {

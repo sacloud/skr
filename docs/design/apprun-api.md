@@ -18,11 +18,11 @@
 | Traffic | List / Update |
 | User | Read / Create |
 
-Version の作成は Application の更新で新しいバージョンが作られるため、独立した Create コマンドはありません。コマンド名、引数、フラグ、ヘルプは `api/commands/apprun-*.json` で定義し、`cmd/apigen-api` から生成します。
+Version の作成は Application の更新で新しいバージョンが作られるため、独立した Create コマンドはありません。コマンド名、引数、フラグ、ヘルプは `api/commands/apprun-*.json` で定義し、`cmd/apigen` から生成します。
 
 Application / Version の一覧で指定する `sort-order` は、SDK の enum 検証を SDK 呼び出し前に実行します。受け付ける値は `asc` と `desc` です。
 
-生成された各リソースの `Commands`、API interface、factory、Runtime に加え、パッケージはリソースごとの constructor (`NewApplicationAPI` など) を公開します。`internal/cli/` の配線は `make generate-wiring` から生成し、各リソースの factory が SDK クライアントを共通の認証設定から作成し、ドメイン固有の request decoder と共通出力処理を Runtime に接続します。
+生成された各リソースの `Commands`、API interface、factory、Runtime に加え、パッケージはリソースごとの constructor (`NewApplicationAPI` など) を公開します。`internal/cli/` の配線は `make generate` から生成し、各リソースの factory が SDK クライアントを共通の認証設定から作成し、ドメイン固有の request decoder と共通出力処理を Runtime に接続します。
 
 ## リクエスト入力と秘密情報
 

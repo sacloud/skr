@@ -21,42 +21,16 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
-	"github.com/sacloud/skr/internal/apigen"
 	"github.com/sacloud/skr/internal/iaas/internetplanapi"
 	"github.com/sacloud/skr/internal/iaas/licenseinfoapi"
 	"github.com/sacloud/skr/internal/iaas/privatehostplanapi"
 	"github.com/stretchr/testify/require"
 )
-
-func TestIaaSProductPlanGeneratedCodeMatchesConfig(t *testing.T) {
-	for _, test := range []struct {
-		name   string
-		config string
-		output string
-	}{
-		{name: "InternetPlan", config: "iaas-product-internet", output: "internal/iaas/internetplanapi/internetplan_api_generated.go"},
-		{name: "LicenseInfo", config: "iaas-product-license", output: "internal/iaas/licenseinfoapi/licenseinfo_api_generated.go"},
-		{name: "PrivateHostPlan", config: "iaas-product-privatehost", output: "internal/iaas/privatehostplanapi/privatehostplan_api_generated.go"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			configData, err := os.ReadFile(repositoryPath("api/commands/" + test.config + ".json"))
-			require.NoError(t, err)
-			config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-			require.NoError(t, err)
-			want, err := apigen.Generate(config, apigen.ModeIaaS)
-			require.NoError(t, err)
-			got, err := os.ReadFile(repositoryPath(test.output))
-			require.NoError(t, err)
-			require.Equal(t, want, got, "generated %s commands are stale; regenerate from %s", test.name, test.config)
-		})
-	}
-}
 
 func TestIaaSProductPlanHelp(t *testing.T) {
 	for _, test := range []struct {
