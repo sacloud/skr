@@ -12,12 +12,7 @@ import (
 )
 
 func (c *cli) initNFSAPI() {
-	c.NFSAPI = nfsapi.NewCommands(nfsapi.Runtime{
-		DecodeRequest:          decodeRequest,
-		ValidateOutput:         validateOutput,
-		WriteOutput:            writeOutput,
-		TransformCreateRequest: nfsapi.TransformCreateRequest,
-	}, func() (nfsapi.API, error) {
+	c.NFSAPI = nfsapi.NewCommands(apiRuntime(), func() (nfsapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err

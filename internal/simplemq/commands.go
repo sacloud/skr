@@ -25,30 +25,11 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 )
-
-// Runtime は CLI 側から注入する出力処理の集合です。
-type Runtime struct {
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
 
 // MessageAPIFactory はキュー名と API キーのファイルから MessageAPI を構築します。
 type MessageAPIFactory func(queueName, apiKeyFile string) (MessageAPI, error)
-
-func (r Runtime) validateOutput(kongCtx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(kongCtx)
-}
-
-func (r Runtime) writeOutput(kongCtx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(kongCtx, value)
-}
 
 // commandContext はコマンド専用の実行境界を作ります。割り込みシグナルで
 // context がキャンセルされるため、受信の繰り返しを中断できます。
@@ -63,7 +44,7 @@ type Commands struct {
 }
 
 // NewCommands は runtime と factory を各コマンドへ一括注入します。
-func NewCommands(runtime Runtime, factory MessageAPIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory MessageAPIFactory) Commands {
 	return Commands{
 		Send:    SendCommand{factory: factory, runtime: runtime, stdin: os.Stdin},
 		Receive: ReceiveCommand{factory: factory, runtime: runtime},
@@ -92,7 +73,7 @@ type SendCommand struct {
 	Content     string `arg:"" name:"content" optional:"" help:"メッセージ本文。--content-file とは併用できません。"`
 
 	factory MessageAPIFactory
-	runtime Runtime
+	runtime core.Runtime
 	stdin   io.Reader
 }
 
@@ -134,7 +115,7 @@ func (c *SendCommand) input() (r io.Reader, mode SplitMode, closeInput func(), e
 }
 
 func (c *SendCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	input, mode, closeInput, err := c.input()
@@ -150,7 +131,7 @@ func (c *SendCommand) Run(kongCtx *kong.Context) error {
 	// キャンセルで中断できないため、シグナルの既定の動作でプロセスを終了させます。
 	// 1 件を送信するたびに結果を出力するため、中断までに送信した分は出力済みです。
 	return Send(context.Background(), api, Contents(input, mode), func(sent SentMessage) error {
-		return c.runtime.writeOutput(kongCtx, sent)
+		return c.runtime.Output(kongCtx, sent)
 	})
 }
 
@@ -164,7 +145,7 @@ type ReceiveCommand struct {
 	Delete      bool          `flag:"" name:"delete" help:"受信したメッセージをキューから削除します。省略時は削除せず、可視性タイムアウトの経過後に再び配信されます。"`
 
 	factory MessageAPIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ReceiveCommand) options() (ReceiveOptions, error) {
@@ -190,7 +171,7 @@ func (c *ReceiveCommand) options() (ReceiveOptions, error) {
 }
 
 func (c *ReceiveCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
+	if err := c.runtime.PrepareOutput(kongCtx); err != nil {
 		return err
 	}
 	opts, err := c.options()
@@ -206,7 +187,7 @@ func (c *ReceiveCommand) Run(kongCtx *kong.Context) error {
 	received, receiveErr := Receive(ctx, api, opts)
 	// 途中で失敗した場合も、受信済みのメッセージを出力してからエラーを返します。
 	if receiveErr == nil || len(received) > 0 {
-		if err := c.runtime.writeOutput(kongCtx, received); err != nil && receiveErr == nil {
+		if err := c.runtime.Output(kongCtx, received); err != nil && receiveErr == nil {
 			return err
 		}
 	}

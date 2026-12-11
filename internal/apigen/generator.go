@@ -33,7 +33,7 @@ import (
 type Mode int
 
 const (
-	// ModeIaaS は IaaS API 生成器のモードです。固定名 Commands / API / APIFactory / Runtime と、
+	// ModeIaaS は IaaS API 生成器のモードです。固定名 Commands / API / APIFactory と、
 	// 操作ごとの <操作名>Command を導出します。command_prefix は設定できません。
 	ModeIaaS Mode = iota
 	// ModeOgen は Ogen 系 API 生成器のモードです。設定の command_prefix から
@@ -145,17 +145,16 @@ type resolvedConfig struct {
 	CommandsType string
 	APIType      string
 	FactoryType  string
-	RuntimeType  string
 	Operations   []resolvedOperation
 }
 
 // typeNames は mode に応じてトップレベルの生成型名を導出します。
 // IaaS は固定名、Ogen 系は設定の command_prefix から導出します。
-func (c Config) typeNames(mode Mode) (commands, api, factory, runtime string) {
+func (c Config) typeNames(mode Mode) (commands, api, factory string) {
 	if mode == ModeIaaS {
-		return "Commands", "API", "APIFactory", "Runtime"
+		return "Commands", "API", "APIFactory"
 	}
-	return c.CommandPrefix + "Commands", c.CommandPrefix + "API", c.CommandPrefix + "APIFactory", c.CommandPrefix + "Runtime"
+	return c.CommandPrefix + "Commands", c.CommandPrefix + "API", c.CommandPrefix + "APIFactory"
 }
 
 // commandTypeName は mode に応じて操作ごとのコマンド型名を導出します。
@@ -169,7 +168,7 @@ func (c Config) commandTypeName(mode Mode, operationName string) string {
 
 // resolve は mode に応じて生成型名を導出します。呼び出し前に Validate を行うこと。
 func (c Config) resolve(mode Mode) resolvedConfig {
-	commandsType, apiType, factoryType, runtimeType := c.typeNames(mode)
+	commandsType, apiType, factoryType := c.typeNames(mode)
 	operations := make([]resolvedOperation, 0, len(c.Operations))
 	for _, operation := range c.Operations {
 		operations = append(operations, resolvedOperation{
@@ -182,7 +181,6 @@ func (c Config) resolve(mode Mode) resolvedConfig {
 		CommandsType: commandsType,
 		APIType:      apiType,
 		FactoryType:  factoryType,
-		RuntimeType:  runtimeType,
 		Operations:   operations,
 	}
 }
@@ -209,7 +207,10 @@ import (
 	"time"
 {{- end }}
 
+{{- if .HasGeneratedOperations }}
 	"github.com/alecthomas/kong"
+{{- end }}
+	"github.com/sacloud/skr/internal/core"
 {{- range .Imports }}
 	{{.Alias}} {{printf "%q" .Path}}
 {{- end }}
@@ -231,21 +232,7 @@ type {{.APIType}} interface {
 
 type {{.FactoryType}} func({{.FactoryParams}}) ({{.APIType}}, error)
 
-type {{.RuntimeType}} struct {
-	DecodeRequest func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput func(*kong.Context, any) error
-{{- range .Operations }}
-{{- if .RequestTransform }}
-	{{.RequestTransform}} func(*{{.CommandType}}, *{{.RequestType}}) error
-{{- end }}
-{{- if .RequestInputTransform }}
-	{{.RequestInputTransform}} func(*{{.CommandType}}, string) (string, error)
-{{- end }}
-{{- end }}
-}
-
-func New{{.CommandsType}}(runtime {{.RuntimeType}}, factory {{.FactoryType}}) {{.CommandsType}} {
+func New{{.CommandsType}}(runtime core.Runtime, factory {{.FactoryType}}) {{.CommandsType}} {
 	var commands {{.CommandsType}}
 {{- range .Operations }}
 	commands.{{.Name}}.runtime = runtime
@@ -279,7 +266,7 @@ type {{.CommandType}} struct {
 {{- end }}
 {{- end }}
 	factory {{$.FactoryType}}
-	runtime {{$.RuntimeType}}
+	runtime core.Runtime
 }
 
 func (c *{{.CommandType}}) Run(ctx *kong.Context) error {
@@ -309,10 +296,7 @@ func (c *{{.CommandType}}) Run(ctx *kong.Context) error {
 	}
 {{- end }}
 {{- if .RequestTransform }}
-	if c.runtime.{{.RequestTransform}} == nil {
-		return fmt.Errorf("API リクエスト入力変換が設定されていません")
-	}
-	if err := c.runtime.{{.RequestTransform}}(c, request); err != nil {
+	if err := {{.RequestTransform}}(c, request); err != nil {
 		return err
 	}
 {{- end }}
@@ -344,22 +328,16 @@ func (c *{{.CommandType}}) Run(ctx *kong.Context) error {
 			return fmt.Errorf("--request には @path.json または -（標準入力）を指定してください")
 		}
 {{- end }}
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
 {{- if .RequestInputTransform }}
-		if c.runtime.{{.RequestInputTransform}} == nil {
-			return fmt.Errorf("API リクエスト入力調整が設定されていません")
-		}
-		adjusted, err := c.runtime.{{.RequestInputTransform}}(c, *c.Request)
+		adjusted, err := {{.RequestInputTransform}}(c, *c.Request)
 		if err != nil {
 			return err
 		}
-		if err := c.runtime.DecodeRequest(adjusted, request); err != nil {
+		if err := c.runtime.Decode(adjusted, request); err != nil {
 			return err
 		}
 {{- else }}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 {{- end }}
@@ -403,10 +381,7 @@ func (c *{{.CommandType}}) Run(ctx *kong.Context) error {
 		}
 {{- end }}
 {{- if .RequestTransform }}
-		if c.runtime.{{.RequestTransform}} == nil {
-			return fmt.Errorf("API リクエスト入力変換が設定されていません")
-		}
-		if err := c.runtime.{{.RequestTransform}}(c, request); err != nil {
+		if err := {{.RequestTransform}}(c, request); err != nil {
 			return err
 		}
 {{- end }}
@@ -423,10 +398,7 @@ func (c *{{.CommandType}}) Run(ctx *kong.Context) error {
 {{- end }}
 {{- end }}
 {{- if .ResponseType }}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 	return err
 	}
 {{- end }}
@@ -446,10 +418,7 @@ func (c *{{.CommandType}}) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 {{- else }}
 {{- if .RequestType }}
 	return op.{{.Method}}(context.Background(){{range .Arguments}}, c.{{.Field}}{{end}}, {{if .RequestByValue}}*request{{else}}request{{end}})
@@ -511,7 +480,7 @@ func (c Config) Validate(mode Mode) error {
 		return fmt.Errorf("at least one operation is required")
 	}
 
-	aliases := map[string]bool{"context": true, "fmt": true, "kong": true}
+	aliases := map[string]bool{"context": true, "core": true, "fmt": true, "kong": true}
 	for _, operation := range c.Operations {
 		if operation.ValidateZone {
 			aliases["zones"] = true
@@ -556,14 +525,15 @@ func (c Config) Validate(mode Mode) error {
 	methods := make(map[string]bool, len(c.Operations))
 	commandNames := make(map[string]bool, len(c.Operations))
 	commandNamesSet := 0
-	commandsType, apiType, factoryType, runtimeType := c.typeNames(mode)
+	commandsType, apiType, factoryType := c.typeNames(mode)
 	commandTypes := make(map[string]bool)
-	for _, name := range []string{commandsType, apiType, factoryType, runtimeType} {
+	for _, name := range []string{commandsType, apiType, factoryType} {
 		if err := registerGeneratedTypeName(commandTypes, name); err != nil {
 			return err
 		}
 	}
-	runtimeFields := map[string]bool{"DecodeRequest": true, "ValidateOutput": true, "WriteOutput": true}
+	// request_transform と request_input_transform は、生成コードが直接呼び出す package 内の関数名です
+	transforms := make(map[string]bool)
 	requestValidatorReservedNames := map[string]bool{
 		"c": true, "ctx": true, "flagsSet": true, "request": true,
 	}
@@ -670,10 +640,10 @@ func (c Config) Validate(mode Mode) error {
 			if operation.RequestType == "" || operation.Handwritten {
 				return fmt.Errorf("operation %q request_transform requires a generated request operation", operation.Name)
 			}
-			if runtimeFields[operation.RequestTransform] {
-				return fmt.Errorf("duplicate runtime field name %q", operation.RequestTransform)
+			if transforms[operation.RequestTransform] {
+				return fmt.Errorf("duplicate request transform name %q", operation.RequestTransform)
 			}
-			runtimeFields[operation.RequestTransform] = true
+			transforms[operation.RequestTransform] = true
 		}
 		// request_input_transform はデコード前に --request の生 JSON を調整する手書き関数です。
 		// 手書き操作はリクエスト処理を自身で実装するため対象外です。
@@ -684,10 +654,10 @@ func (c Config) Validate(mode Mode) error {
 			if operation.RequestType == "" || operation.Handwritten {
 				return fmt.Errorf("operation %q request_input_transform requires a generated request operation", operation.Name)
 			}
-			if runtimeFields[operation.RequestInputTransform] {
-				return fmt.Errorf("duplicate runtime field name %q", operation.RequestInputTransform)
+			if transforms[operation.RequestInputTransform] {
+				return fmt.Errorf("duplicate request transform name %q", operation.RequestInputTransform)
 			}
-			runtimeFields[operation.RequestInputTransform] = true
+			transforms[operation.RequestInputTransform] = true
 		}
 		if len(operation.RepeatedFlags) > 0 && operation.RequestTransform == "" {
 			return fmt.Errorf("operation %q repeated_flags requires request_transform", operation.Name)
@@ -803,8 +773,13 @@ func (c Config) Validate(mode Mode) error {
 		if commandTypes[name] {
 			return fmt.Errorf("request_validator %q conflicts with a generated type name", name)
 		}
-		if runtimeFields[name] {
-			return fmt.Errorf("request_validator %q conflicts with a generated Runtime field", name)
+		if transforms[name] {
+			return fmt.Errorf("request_validator %q conflicts with a request transform", name)
+		}
+	}
+	for name := range transforms {
+		if commandTypes[name] {
+			return fmt.Errorf("request transform %q conflicts with a generated type name", name)
 		}
 	}
 	constructorName := "New" + commandsType
@@ -814,6 +789,9 @@ func (c Config) Validate(mode Mode) error {
 	if requestValidators[constructorName] != "" {
 		return fmt.Errorf("generated constructor %q conflicts with a request_validator", constructorName)
 	}
+	if transforms[constructorName] {
+		return fmt.Errorf("generated constructor %q conflicts with a request transform", constructorName)
+	}
 	if aliases[constructorName] {
 		return fmt.Errorf("generated constructor %q conflicts with an import alias", constructorName)
 	}
@@ -821,7 +799,7 @@ func (c Config) Validate(mode Mode) error {
 }
 
 // registerGeneratedTypeName は生成型名を一つの名前集合へ順に登録し、重複を拒否します。
-// Commands / API / Factory / Runtime のトップレベル型と操作ごとの型を同じ集合で検査して、
+// Commands / API / Factory のトップレベル型と操作ごとの型を同じ集合で検査して、
 // 型の重複宣言でコンパイルできない生成コードを出力する前にエラーにします。
 func registerGeneratedTypeName(names map[string]bool, name string) error {
 	if names[name] {

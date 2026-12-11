@@ -6,10 +6,10 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ManagementCommands struct {
@@ -26,13 +26,7 @@ type ManagementAPI interface {
 
 type ManagementAPIFactory func() (ManagementAPI, error)
 
-type ManagementRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewManagementCommands(runtime ManagementRuntime, factory ManagementAPIFactory) ManagementCommands {
+func NewManagementCommands(runtime core.Runtime, factory ManagementAPIFactory) ManagementCommands {
 	var commands ManagementCommands
 	commands.ReadResourceLimits.runtime = runtime
 	commands.ReadResourceLimits.factory = factory
@@ -45,14 +39,11 @@ func NewManagementCommands(runtime ManagementRuntime, factory ManagementAPIFacto
 
 type ManagementReadResourceLimitsCommand struct {
 	factory ManagementAPIFactory
-	runtime ManagementRuntime
+	runtime core.Runtime
 }
 
 func (c *ManagementReadResourceLimitsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -66,22 +57,16 @@ func (c *ManagementReadResourceLimitsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ManagementReadProvisioningCommand struct {
 	factory ManagementAPIFactory
-	runtime ManagementRuntime
+	runtime core.Runtime
 }
 
 func (c *ManagementReadProvisioningCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -95,16 +80,13 @@ func (c *ManagementReadProvisioningCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ManagementCreateProvisioningCommand struct {
 	Request *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
 	factory ManagementAPIFactory
-	runtime ManagementRuntime
+	runtime core.Runtime
 }
 
 func (c *ManagementCreateProvisioningCommand) Run(ctx *kong.Context) error {
@@ -114,19 +96,13 @@ func (c *ManagementCreateProvisioningCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.ProvisioningCreateParam{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -140,8 +116,5 @@ func (c *ManagementCreateProvisioningCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

@@ -25,6 +25,7 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq"
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/queue"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -40,11 +41,11 @@ type QueueCreateCommand struct {
 	Name        *string `help:"必須: キュー名 (5〜64文字の英数字またはハイフン)。例: sample-queue"`
 	Description *string `help:"任意: キューの説明。"`
 	factory     QueueAPIFactory
-	runtime     QueueRuntime
+	runtime     core.Runtime
 }
 
 func (c *QueueCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	flags := c.Name != nil || c.Description != nil
@@ -79,7 +80,7 @@ func (c *QueueCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, item)
+	return c.runtime.Output(ctx, item)
 }
 
 func decodeCreateRequest(input string, destination *queue.CreateQueueRequest) error {
@@ -127,11 +128,11 @@ type QueueConfigCommand struct {
 	VisibilityTimeoutSeconds *int    `name:"visibility-timeout-seconds" help:"必須: 可視性タイムアウト秒数 (5〜900)。API の CommonServiceItem.Settings.VisibilityTimeoutSeconds に対応します。--expire-seconds と併せて指定します。"`
 	ExpireSeconds            *int    `name:"expire-seconds" help:"必須: メッセージ保存期間秒数 (60〜1209600)。API の CommonServiceItem.Settings.ExpireSeconds に対応します。--visibility-timeout-seconds と併せて指定します。"`
 	factory                  QueueAPIFactory
-	runtime                  QueueRuntime
+	runtime                  core.Runtime
 }
 
 func (c *QueueConfigCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	request, err := configRequest(c.Request, c.VisibilityTimeoutSeconds, c.ExpireSeconds, c.runtime.DecodeRequest)
@@ -149,7 +150,7 @@ func (c *QueueConfigCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, item)
+	return c.runtime.Output(ctx, item)
 }
 
 func configRequest(input *string, visibilityTimeoutSeconds, expireSeconds *int, decode func(string, any) error) (queue.ConfigQueueRequest, error) {
@@ -191,11 +192,11 @@ func configRequest(input *string, visibilityTimeoutSeconds, expireSeconds *int, 
 type QueueCountMessagesCommand struct {
 	ID      string `arg:"" help:"メッセージ数を取得するキュー ID。"`
 	factory QueueAPIFactory
-	runtime QueueRuntime
+	runtime core.Runtime
 }
 
 func (c *QueueCountMessagesCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -209,17 +210,17 @@ func (c *QueueCountMessagesCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, map[string]int{"Count": count})
+	return c.runtime.Output(ctx, map[string]int{"Count": count})
 }
 
 type QueueRotateAPIKeyCommand struct {
 	ID      string `arg:"" help:"キーを発行するキュー ID。"`
 	factory QueueAPIFactory
-	runtime QueueRuntime
+	runtime core.Runtime
 }
 
 func (c *QueueRotateAPIKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -233,21 +234,7 @@ func (c *QueueRotateAPIKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, map[string]string{"APIKey": apiKey})
-}
-
-func (r QueueRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r QueueRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
+	return c.runtime.Output(ctx, map[string]string{"APIKey": apiKey})
 }
 
 func requestData(input string) ([]byte, error) {

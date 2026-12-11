@@ -95,7 +95,7 @@ API コマンドの結果は JSON のみで出力し、SDK が返すデータ形
 
 API コマンドではグローバル `--query` に jq 式を指定できます。クエリは API の結果全体に適用し、複数の結果値は JSON として順に出力します。評価には Go 実装の gojq を使い、外部 jq バイナリには依存しません。`skr http` の生レスポンスには適用しません。グローバル `--query-raw` ([ADR 0087](../adr/0087-query-raw-flag.md)) は `--query` と同じ式を評価し、文字列の結果だけ引用符なしの生文字列で出力します (jq の `-r` に準拠)。文字列以外は `--query` と同じ JSON 出力です。`--query` と `--query-raw` は同時に指定できません。
 
-Runtime は `ValidateOutput(ctx)` と `WriteOutput(ctx, value)` を受け取ります。結果を返す操作ではクエリの構文とコンパイルを API 呼び出し前に検証します。評価に失敗した場合は途中の結果を書き込みません。表示用の E2E 一覧では `map({ID,Name})` などで必要な項目を投影し、空一覧は `[]` として確認します。後始末と安全性検証には必要な識別情報を残します。
+コマンドは共有の型 `core.Runtime` で `ValidateOutput(ctx)` と `WriteOutput(ctx, value)` を受け取り、`PrepareOutput(ctx)` と `Output(ctx, value)` を通じて呼び出します。結果を返す操作ではクエリの構文とコンパイルを API 呼び出し前に検証します。評価に失敗した場合は途中の結果を書き込みません。表示用の E2E 一覧では `map({ID,Name})` などで必要な項目を投影し、空一覧は `[]` として確認します。後始末と安全性検証には必要な識別情報を残します。
 
 `sakumock v0.9.1` に IaaS mock がないため、Switch の CLI テストでは `internal/sakumock/iaas` のインメモリ実装を使用します。この実装は SDK の `api/iaas.APICaller` を満たし、Switch の API 操作をテストします。将来 sakumock に IaaS 対応が追加された場合は、テストで使う API caller を置き換え、CLI と SDK の操作テストを維持します。
 

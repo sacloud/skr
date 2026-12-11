@@ -11,11 +11,7 @@ import (
 )
 
 func (c *cli) initSimpleMQAPI() {
-	c.SimpleMQAPI.Queue = simplemqapi.NewQueueCommands(simplemqapi.QueueRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (simplemqapi.QueueAPI, error) {
+	c.SimpleMQAPI.Queue = simplemqapi.NewQueueCommands(apiRuntime(), func() (simplemqapi.QueueAPI, error) {
 		return simplemqapi.NewQueueAPI(c.Trace)
 	})
 }

@@ -6,9 +6,9 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type AuthCommands struct {
@@ -29,13 +29,7 @@ type AuthAPI interface {
 
 type AuthAPIFactory func() (AuthAPI, error)
 
-type AuthRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewAuthCommands(runtime AuthRuntime, factory AuthAPIFactory) AuthCommands {
+func NewAuthCommands(runtime core.Runtime, factory AuthAPIFactory) AuthCommands {
 	var commands AuthCommands
 	commands.ReadPasswordPolicy.runtime = runtime
 	commands.ReadPasswordPolicy.factory = factory
@@ -52,14 +46,11 @@ func NewAuthCommands(runtime AuthRuntime, factory AuthAPIFactory) AuthCommands {
 
 type AuthReadPasswordPolicyCommand struct {
 	factory AuthAPIFactory
-	runtime AuthRuntime
+	runtime core.Runtime
 }
 
 func (c *AuthReadPasswordPolicyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -73,10 +64,7 @@ func (c *AuthReadPasswordPolicyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AuthUpdatePasswordPolicyCommand struct {
@@ -86,7 +74,7 @@ type AuthUpdatePasswordPolicyCommand struct {
 	RequireLowercase *bool   "name:\"require-lowercase\" help:\"必須: 小文字を必須にします。\""
 	RequireSymbols   *bool   "name:\"require-symbols\" help:\"必須: 記号を必須にします。\""
 	factory          AuthAPIFactory
-	runtime          AuthRuntime
+	runtime          core.Runtime
 }
 
 func (c *AuthUpdatePasswordPolicyCommand) Run(ctx *kong.Context) error {
@@ -100,10 +88,7 @@ func (c *AuthUpdatePasswordPolicyCommand) Run(ctx *kong.Context) error {
 	}
 	request := &v1.PasswordPolicy{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -135,10 +120,7 @@ func (c *AuthUpdatePasswordPolicyCommand) Run(ctx *kong.Context) error {
 			request.RequireSymbols = *c.RequireSymbols
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -152,22 +134,16 @@ func (c *AuthUpdatePasswordPolicyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AuthReadAuthConditionsCommand struct {
 	factory AuthAPIFactory
-	runtime AuthRuntime
+	runtime core.Runtime
 }
 
 func (c *AuthReadAuthConditionsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -181,16 +157,13 @@ func (c *AuthReadAuthConditionsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AuthUpdateAuthConditionsCommand struct {
 	Request *string "help:\"認証条件全体の JSON。直接指定するか @path.json で読み込みます。組織全体のログイン条件を変更するため、更新前に read-organization-auth-conditions で確認してください。\""
 	factory AuthAPIFactory
-	runtime AuthRuntime
+	runtime core.Runtime
 }
 
 func (c *AuthUpdateAuthConditionsCommand) Run(ctx *kong.Context) error {
@@ -200,19 +173,13 @@ func (c *AuthUpdateAuthConditionsCommand) Run(ctx *kong.Context) error {
 	}
 	request := &v1.AuthConditions{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -226,22 +193,16 @@ func (c *AuthUpdateAuthConditionsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AuthReadAuthContextCommand struct {
 	factory AuthAPIFactory
-	runtime AuthRuntime
+	runtime core.Runtime
 }
 
 func (c *AuthReadAuthContextCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -255,8 +216,5 @@ func (c *AuthReadAuthContextCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

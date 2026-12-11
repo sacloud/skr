@@ -24,6 +24,7 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -37,12 +38,12 @@ func newCommandHarness() *commandHarness {
 	return &commandHarness{}
 }
 
-func (h *commandHarness) runtime() Runtime {
+func (h *commandHarness) runtime() core.Runtime {
 	validateOutput := h.validateOutput
 	if validateOutput == nil {
 		validateOutput = func(*kong.Context) error { return nil }
 	}
-	return Runtime{
+	return core.Runtime{
 		ValidateOutput: validateOutput,
 		WriteOutput:    func(_ *kong.Context, value any) error { h.outputs = append(h.outputs, value); return nil },
 	}

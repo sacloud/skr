@@ -42,7 +42,7 @@
 }
 ```
 
-生成型名は設定で宣言せず、生成器がモードと操作名から導出します (ADR 0067)。IaaS は固定名 `Commands` / `API` / `APIFactory` / `Runtime` と、操作ごとの `<操作名>Command` を導出します。Ogen 系 API は `command_prefix` (例: `"command_prefix": "Eventbus"`) から `<接頭辞>Commands` などのトップレベル型名と、操作ごとの `<接頭辞><操作名>Command` を導出します。接頭辞はドメイン package 内のエクスポート済み識別子として必須で、IaaS 設定では指定できません。利用者向け CLI 名は `command_name` で明示し、型名の表記ゆれには影響されません。
+生成型名は設定で宣言せず、生成器がモードと操作名から導出します (ADR 0067)。IaaS は固定名 `Commands` / `API` / `APIFactory` と、操作ごとの `<操作名>Command` を導出します。Ogen 系 API は `command_prefix` (例: `"command_prefix": "Eventbus"`) から `<接頭辞>Commands` などのトップレベル型名と、操作ごとの `<接頭辞><操作名>Command` を導出します。接頭辞はドメイン package 内のエクスポート済み識別子として必須で、IaaS 設定では指定できません。利用者向け CLI 名は `command_name` で明示し、型名の表記ゆれには影響されません。
 
 SDK のメソッドは `context.Context` と、指定した場合は `*request_type` を受け取ります。結果を返す操作には `response_type` を指定し、戻り値と `error` を出力します。`response_type` を省略した操作は `error` のみを返し、成功時に出力しません。`request_type` を省略した操作は入力なしで呼び出します。インポートの別名を含む型名は、`imports` に定義します。
 
@@ -114,7 +114,7 @@ $ make generate
 
 [ADR 0068](../adr/0068-generate-cli-wiring.md) に従い、`cmd/apigen` は同じ設定 JSON から `internal/cli` 配下の配線コードを生成します。配線対象の設定には、代入先を表す `wiring_target` (例: `"IaaSAPI.Archive"`) と、API クライアント生成式を表す `sdk_factory` (例: `"archive.New"`) を記述します。IaaS の設定では、共有クライアント生成式を `client_factory` (例: `"iaasclient.New"`) にも記述し、2 段階のクロージャで `client, err := client_factory(c.Trace)` から `sdk_factory(client)` を組み立てます。IaaS 以外の設定では `sdk_factory` を `c.Trace` で直接呼び出します。
 
-ドメイン固有の decoder を使う操作には `decoder` (例: `"eventbusapi.DecodeRequest"`) を記述します。省略時は共有の入力処理 `decodeRequest` を接続します。`request_transform` を指定した操作は、transform 関数をドメイン package に置き、配線は `packetfilterapi.TransformCreateRequest` の形で接続します。`factory_arguments` を持つ設定は、`factory_arguments` を引数に取る factory クロージャを生成します。`sdk_factory` は `c.Trace` に続けて `factory_arguments` を受け取る必要があります (例: `iamapi.NewUser2FAAPI(c.Trace, UserID)`)。IaaS API は `client_factory` で共有 `api/iaas.Client` を構築し、`sdk_factory` にはコマンド package の `NewAPI` を指定して API 層操作を注入します。IaaS API 用の配線とコマンド package は `sacloud-sdk-go/service/iaas` を import しません (ADR 0071)。`factory_arguments` と `client_factory` の併用は設定検証で拒否します。標準パターンに合わない設定には `"wiring": "handwritten"` を指定して配線対象から外し、手書き init に残します (例: 認証機構が別の simplemq-message)。
+ドメイン固有の decoder を使う操作には `decoder` (例: `"eventbusapi.DecodeRequest"`) を記述します。配線は `apiRuntime().WithDecodeRequest(...)` で decoder だけを差し替えます。省略時は `apiRuntime()` をそのまま渡し、共有の入力処理 `decodeRequest` を使います。`request_transform` を指定した操作は、transform 関数をドメイン package に置きます。生成コードが直接呼び出すため、配線での接続はありません。`factory_arguments` を持つ設定は、`factory_arguments` を引数に取る factory クロージャを生成します。`sdk_factory` は `c.Trace` に続けて `factory_arguments` を受け取る必要があります (例: `iamapi.NewUser2FAAPI(c.Trace, UserID)`)。IaaS API は `client_factory` で共有 `api/iaas.Client` を構築し、`sdk_factory` にはコマンド package の `NewAPI` を指定して API 層操作を注入します。IaaS API 用の配線とコマンド package は `sacloud-sdk-go/service/iaas` を import しません (ADR 0071)。`factory_arguments` と `client_factory` の併用は設定検証で拒否します。標準パターンに合わない設定には `"wiring": "handwritten"` を指定して配線対象から外し、手書き init に残します (例: 認証機構が別の simplemq-message)。
 
 配線コードはドメインごとに 1 ファイルへまとめます。`initIaaSAPI` のように、`wiring_target` の最初の要素を関数名の一部にします。同一ファイルに含まれる設定の `wiring_target` は同じ最初の要素を持つ必要があり、異なる最初の要素の混在は検証で拒否します。ルート構造体、フラグ定義、`newCLI()` からの init 呼び出しは手書きのままにします。
 
@@ -128,7 +128,7 @@ $ make generate
 
 `--request` を受け付けるすべての末端コマンドは、渡したリクエスト JSON の解釈を検証する単体テストを持ちます。対象の網羅は `TestRequestCommandCoverageBaseline` (`internal/cli/request_command_coverage_test.go`) が固定します。このテストは kong のコマンドモデルを走査し、`internal/cli/testdata/request-command-baseline.txt` との照合で一致を確認します。生成コマンドと手書きコマンドの両方が対象です。コマンドを新設・改名して `--request` を追加・削除したときは baseline の更新と対応する単体テストの追加を同じ変更に含めます。テストでは `--request` 経路で個別フラグ経路と区別できる値を渡し、テストダブルやモックが受けたリクエスト内容を照合します。JSON 専用フィールド (個別フラグに存在しないフィールド) は `--request` 経路でのみ指定できるため、その解釈も同じテストで検証します。
 
-生成ファイルは編集せず、設定を直して再生成します。`package` はリソース単位で指定し、コマンド、API interface、factory、runtime の型名はモードと操作名から導出します (ADR 0067)。生成コマンド package は `internal/` 配下に配置して CLI 本体から分離し、`Runtime` callbacks で JSON decoder、出力の事前検証、出力処理を受け取ります。リクエスト検証関数はコマンドと同じ package に置き、生成コードから直接呼び出します。設定した関数が存在しない場合や引数型が一致しない場合はビルド時に検出されます。[ADR 0044](../adr/0044-typed-request-validator-callbacks.md) に従い、文字列キー、`any` による振り分け、CLI の検証 callback 接続は使いません。生成されたコマンド群の `Runtime` と SDK API factory は `New...Commands(runtime, factory)` でまとめて注入し、setter による段階的な初期化を避けます。[ADR 0045](../adr/0045-initialize-api-commands-with-constructors.md) を参照してください。
+生成ファイルは編集せず、設定を直して再生成します。`package` はリソース単位で指定し、コマンド、API interface、factory の型名はモードと操作名から導出します (ADR 0067)。生成コマンド package は `internal/` 配下に配置して CLI 本体から分離し、共有の型 `core.Runtime` (`internal/core`) で JSON decoder、出力の事前検証、出力処理を受け取ります。`Runtime` は生成せず、すべてのコマンド package が同じ型を使います ([ADR 0106](../adr/0106-shared-runtime-type.md))。値は `internal/cli` の `apiRuntime()` が 1 か所で組み立てます。リクエスト検証関数はコマンドと同じ package に置き、生成コードから直接呼び出します。設定した関数が存在しない場合や引数型が一致しない場合はビルド時に検出されます。[ADR 0044](../adr/0044-typed-request-validator-callbacks.md) に従い、文字列キー、`any` による振り分け、CLI の検証 callback 接続は使いません。生成されたコマンド群の `Runtime` と SDK API factory は `New...Commands(runtime, factory)` でまとめて注入し、setter による段階的な初期化を避けます。[ADR 0045](../adr/0045-initialize-api-commands-with-constructors.md) を参照してください。
 
 [ADR 0030](../adr/0030-remove-table-output.md) に従い、出力形式は JSON のみです。`ValidateOutput func(*kong.Context) error` は結果を返す操作の API 呼び出し前にクエリを検証し、`WriteOutput func(*kong.Context, any) error` は結果全体またはクエリ結果を JSON で書き込みます。出力形式と表示用 Zone ラベルは callback に渡しません。手書きハンドラーも同じ契約に揃えます。
 
@@ -136,7 +136,7 @@ $ make generate
 
 ### 反復可能な入力と型付き変換
 
-[ADR 0042](../adr/0042-generated-request-transform.md) に従い、標準処理を生成したまま、フラグ経路の入力変換だけを手書き callback に委ねられます。操作の設定例は次のとおりです。
+[ADR 0042](../adr/0042-generated-request-transform.md) に従い、標準処理を生成したまま、フラグ経路の入力変換だけを手書きの関数に委ねられます。操作の設定例は次のとおりです。
 
 ```json
 {
@@ -153,9 +153,9 @@ $ make generate
 
 これは Server Create の設定の抜粋です。実際のヘルプでは対応キー、必須条件、値の形式を説明します。`repeated_flags` は `name`、`field`、`help` を持ち、コマンドに `[]string` の入力フィールドを生成します。各指定の文字列を分割・補正せず、空文字列も含めて指定順に保持します。API リクエストの同名フィールドへ直接代入する設定ではありません。反復入力の指定も `--request` と相互排他です。
 
-`request_transform` は生成する Runtime callback の公開フィールド名です。Server Create では `TransformCreateRequest func(*CreateCommand, *server.CreateRequest) error` を生成し、`internal/cli` が `serverapi.TransformCreateRequest` を接続します。生成器は callback の型を明示し、関数の実装を探索しません。Runtime の既存フィールドや他の callback と同じ名前は拒否します。反復入力には変換を必須とし、`handwritten: true` またはリクエストのない操作では使えません。
+`request_transform` は、生成コマンドと同じ package に置く変換関数の名前です。Server Create では、生成コードが `TransformCreateRequest(c *CreateCommand, request *server.CreateRequest) error` を直接呼び出します ([ADR 0106](../adr/0106-shared-runtime-type.md))。生成器は関数の実装を探索せず、関数がない場合や型が合わない場合はビルド時に検出されます。他の変換関数、`request_validator`、生成型名と同じ名前は拒否します。反復入力には変換を必須とし、`handwritten: true` またはリクエストのない操作では使えません。
 
-`request_input_transform` は `--request` の生 JSON を、生成コードによるデコードの前に調整する callback の公開フィールド名です。`func(*CommandType, string) (string, error)` を生成し、手書きの実装をドメイン package に置きます。SDK がデコード時に必須項目を検証する場合など、デコード後の `request_transform` では間に合わない入力補完に使います。eventbus-api では `--provider-class` の値で `--request` の `CommonServiceItem.Provider.Class` を設定するために使用します (詳細は [api-command-operation-id-naming.md](api-command-operation-id-naming.md) を参照)。
+`request_input_transform` は `--request` の生 JSON を、生成コードによるデコードの前に調整する関数の名前です。シグネチャーは `func(*CommandType, string) (string, error)` で、手書きの実装をドメイン package に置き、生成コードが直接呼び出します。SDK がデコード時に必須項目を検証する場合など、デコード後の `request_transform` では間に合わない入力補完に使います。eventbus-api では `--provider-class` の値で `--request` の `CommonServiceItem.Provider.Class` を設定するために使用します (詳細は [api-command-operation-id-naming.md](api-command-operation-id-naming.md) を参照)。
 
 フラグ経路では必須入力の確認とスカラー値の代入後に変換し、その後で `request_validator` と API 呼び出しへ進みます。反復入力のない指定でも変換は実行します。変換エラーは API 呼び出し前に返します。JSON 経路は変換を通らず、デコード後に同じ検証関数を直接呼び出します。
 

@@ -28,6 +28,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 // Commands は Workflows のコマンド集合です。リソース別のグループ階層を Kong の embed で
@@ -40,48 +41,6 @@ type Commands struct {
 }
 
 // --- Runtime の出力処理ラッパー ---
-
-func (r WorkflowRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r WorkflowRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
-}
-
-func (r WorkflowRevisionRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r WorkflowRevisionRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
-}
-
-func (r WorkflowExecutionRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r WorkflowExecutionRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
-}
 
 // --- workflow: create-workflow ---
 
@@ -96,11 +55,11 @@ type WorkflowCreateCommand struct {
 	RevisionAlias   *string  `name:"revision-alias" help:"任意: 作成時の Runbook リビジョンに付けるエイリアス。"`
 	ConcurrencyMode *string  `name:"concurrency-mode" help:"任意: 同時実行の制御方法。parallel、lock、queue のいずれか。"`
 	factory         WorkflowAPIFactory
-	runtime         WorkflowRuntime
+	runtime         core.Runtime
 }
 
 func (c *WorkflowCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	flags := c.Name != nil || c.RunbookFile != nil || c.Description != nil ||
@@ -167,7 +126,7 @@ func (c *WorkflowCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, workflow)
+	return c.runtime.Output(ctx, workflow)
 }
 
 // validateConcurrencyModeValue は create-workflow の --concurrency-mode の値を検証します。
@@ -208,11 +167,11 @@ type WorkflowRevisionCreateCommand struct {
 	RunbookFile   *string `name:"runbook-file" help:"必須: Runbook (YAML) のファイル。- の場合は標準入力から読み込みます。"`
 	RevisionAlias *string `name:"revision-alias" help:"任意: 登録するリビジョンに付けるエイリアス。"`
 	factory       WorkflowRevisionAPIFactory
-	runtime       WorkflowRevisionRuntime
+	runtime       core.Runtime
 }
 
 func (c *WorkflowRevisionCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	flags := c.RunbookFile != nil || c.RevisionAlias != nil
@@ -253,7 +212,7 @@ func (c *WorkflowRevisionCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, revision)
+	return c.runtime.Output(ctx, revision)
 }
 
 // --- revision: list-revisions ---
@@ -266,11 +225,11 @@ type WorkflowRevisionListCommand struct {
 	Order      *string `name:"order" help:"任意: ソートの順序。asc または desc。"`
 	Published  *bool   `name:"published" help:"任意: 公開状態で絞り込みます。"`
 	factory    WorkflowRevisionAPIFactory
-	runtime    WorkflowRevisionRuntime
+	runtime    core.Runtime
 }
 
 func (c *WorkflowRevisionListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	request := v1.ListRevisionsParams{ID: c.WorkflowID}
@@ -304,7 +263,7 @@ func (c *WorkflowRevisionListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 // validateRevisionListRequest は list-revisions の列挙値フラグを検証します。
@@ -336,11 +295,11 @@ type WorkflowExecutionCreateCommand struct {
 	Args          *string `name:"args" help:"任意: 実行時に Runbook へ渡す JSON。JSON 文字列を直接指定するか、@path.json、- (標準入力) で読み込みます。秘密情報を含む値は @path または - (標準入力) で指定してください。"`
 	Name          *string `name:"name" help:"任意: 実行の名前。"`
 	factory       WorkflowExecutionAPIFactory
-	runtime       WorkflowExecutionRuntime
+	runtime       core.Runtime
 }
 
 func (c *WorkflowExecutionCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	flags := c.RevisionID != nil || c.RevisionAlias != nil || c.Args != nil || c.Name != nil
@@ -389,7 +348,7 @@ func (c *WorkflowExecutionCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, execution)
+	return c.runtime.Output(ctx, execution)
 }
 
 // readArgsValue は --args の値を受け取ります。@path と - (標準入力) でファイルから読み込み、
@@ -431,11 +390,11 @@ type WorkflowExecutionListCommand struct {
 	PageLimit  *int    `name:"page-limit" help:"任意: 1 ページあたりの取得件数。"`
 	Order      *string `name:"order" help:"任意: ソートの順序。asc または desc。"`
 	factory    WorkflowExecutionAPIFactory
-	runtime    WorkflowExecutionRuntime
+	runtime    core.Runtime
 }
 
 func (c *WorkflowExecutionListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	request := v1.ListExecutionsParams{ID: c.WorkflowID}
@@ -467,7 +426,7 @@ func (c *WorkflowExecutionListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 // --- execution: list-execution-histories ---
@@ -479,11 +438,11 @@ type WorkflowExecutionListHistoryCommand struct {
 	PageLimit   *int    `name:"page-limit" help:"任意: 1 ページあたりの取得件数。"`
 	SortOrder   *string `name:"sort-order" help:"任意: ソートの順序。asc または desc。"`
 	factory     WorkflowExecutionAPIFactory
-	runtime     WorkflowExecutionRuntime
+	runtime     core.Runtime
 }
 
 func (c *WorkflowExecutionListHistoryCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	request := v1.ListExecutionHistoriesParams{ID: c.WorkflowID, ExecutionId: c.ExecutionID}
@@ -515,5 +474,5 @@ func (c *WorkflowExecutionListHistoryCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

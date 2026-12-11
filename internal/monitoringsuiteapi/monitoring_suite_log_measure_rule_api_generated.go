@@ -6,12 +6,12 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"time"
-
 	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
+	"time"
 )
 
 type LogMeasureRuleCommands struct {
@@ -36,13 +36,7 @@ type LogMeasureRuleAPI interface {
 
 type LogMeasureRuleAPIFactory func() (LogMeasureRuleAPI, error)
 
-type LogMeasureRuleRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewLogMeasureRuleCommands(runtime LogMeasureRuleRuntime, factory LogMeasureRuleAPIFactory) LogMeasureRuleCommands {
+func NewLogMeasureRuleCommands(runtime core.Runtime, factory LogMeasureRuleAPIFactory) LogMeasureRuleCommands {
 	var commands LogMeasureRuleCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -68,7 +62,7 @@ type LogMeasureRuleListCommand struct {
 	LogStorageID     *string "name:\"log-storage-id\" help:\"任意: 対象のログストレージのリソース ID で絞り込みます。\""
 	MetricsStorageID *string "name:\"metrics-storage-id\" help:\"任意: 対象のメトリクスストレージのリソース ID で絞り込みます。\""
 	factory          LogMeasureRuleAPIFactory
-	runtime          LogMeasureRuleRuntime
+	runtime          core.Runtime
 }
 
 func (c *LogMeasureRuleListCommand) Run(ctx *kong.Context) error {
@@ -85,10 +79,7 @@ func (c *LogMeasureRuleListCommand) Run(ctx *kong.Context) error {
 	if c.MetricsStorageID != nil {
 		request.MetricsStorageID = c.MetricsStorageID
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -102,17 +93,14 @@ func (c *LogMeasureRuleListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogMeasureRuleCreateCommand struct {
 	ProjectID string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	Request   *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
 	factory   LogMeasureRuleAPIFactory
-	runtime   LogMeasureRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *LogMeasureRuleCreateCommand) Run(ctx *kong.Context) error {
@@ -122,19 +110,13 @@ func (c *LogMeasureRuleCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.LogMeasureRuleCreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -148,24 +130,18 @@ func (c *LogMeasureRuleCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogMeasureRuleReadCommand struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"読み取るログ計測ルールの UID。list-alert-project-log-measure-rules の出力にある UID。\""
 	factory   LogMeasureRuleAPIFactory
-	runtime   LogMeasureRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *LogMeasureRuleReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -179,10 +155,7 @@ func (c *LogMeasureRuleReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogMeasureRuleUpdateCommand struct {
@@ -190,7 +163,7 @@ type LogMeasureRuleUpdateCommand struct {
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"更新するログ計測ルールの UID。\""
 	Request   *string   "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
 	factory   LogMeasureRuleAPIFactory
-	runtime   LogMeasureRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *LogMeasureRuleUpdateCommand) Run(ctx *kong.Context) error {
@@ -200,19 +173,13 @@ func (c *LogMeasureRuleUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.LogMeasureRuleUpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -226,17 +193,14 @@ func (c *LogMeasureRuleUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogMeasureRuleDeleteCommand struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"削除するログ計測ルールの UID。\""
 	factory   LogMeasureRuleAPIFactory
-	runtime   LogMeasureRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *LogMeasureRuleDeleteCommand) Run(ctx *kong.Context) error {
@@ -258,7 +222,7 @@ type LogMeasureRuleListHistoriesCommand struct {
 	Severity  *string    "name:\"severity\" help:\"任意: 重要度で絞り込みます。critical、warning のいずれか。\""
 	StartsAt  *time.Time "name:\"starts-at\" help:\"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。\""
 	factory   LogMeasureRuleAPIFactory
-	runtime   LogMeasureRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *LogMeasureRuleListHistoriesCommand) Run(ctx *kong.Context) error {
@@ -279,10 +243,7 @@ func (c *LogMeasureRuleListHistoriesCommand) Run(ctx *kong.Context) error {
 	if c.StartsAt != nil {
 		request.StartsAt = c.StartsAt
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -296,24 +257,18 @@ func (c *LogMeasureRuleListHistoriesCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type LogMeasureRuleReadHistoryCommand struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	HistoryID uuid.UUID "arg:\"\" name:\"history-id\" help:\"読み取る履歴の UID。\""
 	factory   LogMeasureRuleAPIFactory
-	runtime   LogMeasureRuleRuntime
+	runtime   core.Runtime
 }
 
 func (c *LogMeasureRuleReadHistoryCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -327,8 +282,5 @@ func (c *LogMeasureRuleReadHistoryCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

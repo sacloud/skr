@@ -6,10 +6,10 @@ package secretmanagerapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/secretmanager/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type VaultCommands struct {
@@ -30,13 +30,7 @@ type VaultAPI interface {
 
 type VaultAPIFactory func() (VaultAPI, error)
 
-type VaultRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewVaultCommands(runtime VaultRuntime, factory VaultAPIFactory) VaultCommands {
+func NewVaultCommands(runtime core.Runtime, factory VaultAPIFactory) VaultCommands {
 	var commands VaultCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -55,14 +49,11 @@ type VaultListCommand struct {
 	Count   *int "name:\"count\" help:\"任意: 1 ページの取得件数。\""
 	From    *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	factory VaultAPIFactory
-	runtime VaultRuntime
+	runtime core.Runtime
 }
 
 func (c *VaultListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -76,23 +67,17 @@ func (c *VaultListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type VaultReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"list-vaults の出力にある Vault のリソース ID。\""
 	factory VaultAPIFactory
-	runtime VaultRuntime
+	runtime core.Runtime
 }
 
 func (c *VaultReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -106,10 +91,7 @@ func (c *VaultReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type VaultCreateCommand struct {
@@ -118,7 +100,7 @@ type VaultCreateCommand struct {
 	Description *string "name:\"description\" help:\"任意: Vault の説明。省略するとリクエスト本文に含まれません。\""
 	KmsKeyID    *string "name:\"kms-key-id\" help:\"必須: シークレットの暗号化に使う KMS キー ID (1〜255 文字)。kms-api list-keys で確認できます。\""
 	factory     VaultAPIFactory
-	runtime     VaultRuntime
+	runtime     core.Runtime
 }
 
 func (c *VaultCreateCommand) Run(ctx *kong.Context) error {
@@ -131,10 +113,7 @@ func (c *VaultCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &secretmanager.CreateVaultParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -157,10 +136,7 @@ func (c *VaultCreateCommand) Run(ctx *kong.Context) error {
 			request.KmsKeyID = *c.KmsKeyID
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -174,10 +150,7 @@ func (c *VaultCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type VaultUpdateCommand struct {
@@ -186,7 +159,7 @@ type VaultUpdateCommand struct {
 	Name        *string "name:\"name\" help:\"必須: 更新後の Vault 名 (1〜255 文字)。例: app1-vault\""
 	Description *string "name:\"description\" help:\"任意: 更新後の Vault の説明。省略するとリクエスト本文に含まれません。\""
 	factory     VaultAPIFactory
-	runtime     VaultRuntime
+	runtime     core.Runtime
 }
 
 func (c *VaultUpdateCommand) Run(ctx *kong.Context) error {
@@ -198,10 +171,7 @@ func (c *VaultUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &secretmanager.UpdateVaultParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -218,10 +188,7 @@ func (c *VaultUpdateCommand) Run(ctx *kong.Context) error {
 			request.Description = c.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -235,16 +202,13 @@ func (c *VaultUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type VaultDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除する Vault のリソース ID。\""
 	factory VaultAPIFactory
-	runtime VaultRuntime
+	runtime core.Runtime
 }
 
 func (c *VaultDeleteCommand) Run(ctx *kong.Context) error {

@@ -6,9 +6,9 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type PublisherCommands struct {
@@ -23,13 +23,7 @@ type PublisherAPI interface {
 
 type PublisherAPIFactory func() (PublisherAPI, error)
 
-type PublisherRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewPublisherCommands(runtime PublisherRuntime, factory PublisherAPIFactory) PublisherCommands {
+func NewPublisherCommands(runtime core.Runtime, factory PublisherAPIFactory) PublisherCommands {
 	var commands PublisherCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -42,14 +36,11 @@ type PublisherListCommand struct {
 	Count   *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From    *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	factory PublisherAPIFactory
-	runtime PublisherRuntime
+	runtime core.Runtime
 }
 
 func (c *PublisherListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -63,23 +54,17 @@ func (c *PublisherListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PublisherReadCommand struct {
 	Code    string "arg:\"\" name:\"code\" help:\"読み取る Publisher のコード。list-publishers の出力にある Code。\""
 	factory PublisherAPIFactory
-	runtime PublisherRuntime
+	runtime core.Runtime
 }
 
 func (c *PublisherReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -93,8 +78,5 @@ func (c *PublisherReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

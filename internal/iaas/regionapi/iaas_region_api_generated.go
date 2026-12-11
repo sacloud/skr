@@ -6,10 +6,10 @@ package regionapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	types "github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type Commands struct {
@@ -24,13 +24,7 @@ type API interface {
 
 type APIFactory func() (API, error)
 
-type Runtime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
 	commands.Find.runtime = runtime
 	commands.Find.factory = factory
@@ -43,7 +37,7 @@ type ReadCommand struct {
 	Request *string "help:\"必須: ID (数値)。--id または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
 	ID      *int64  "name:\"id\" help:\"必須: 参照するリージョン ID です。\""
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ReadCommand) Run(ctx *kong.Context) error {
@@ -54,10 +48,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	}
 	request := &ReadRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -72,10 +63,7 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 			request.ID = value
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -89,8 +77,5 @@ func (c *ReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

@@ -6,10 +6,10 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	servicepolicy "github.com/sacloud/sacloud-sdk-go/api/iam/apis/servicepolicy"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ServicePolicyCommands struct {
@@ -28,13 +28,7 @@ type ServicePolicyAPI interface {
 
 type ServicePolicyAPIFactory func() (ServicePolicyAPI, error)
 
-type ServicePolicyRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewServicePolicyCommands(runtime ServicePolicyRuntime, factory ServicePolicyAPIFactory) ServicePolicyCommands {
+func NewServicePolicyCommands(runtime core.Runtime, factory ServicePolicyAPIFactory) ServicePolicyCommands {
 	var commands ServicePolicyCommands
 	commands.Enable.runtime = runtime
 	commands.Enable.factory = factory
@@ -49,7 +43,7 @@ func NewServicePolicyCommands(runtime ServicePolicyRuntime, factory ServicePolic
 
 type ServicePolicyEnableCommand struct {
 	factory ServicePolicyAPIFactory
-	runtime ServicePolicyRuntime
+	runtime core.Runtime
 }
 
 func (c *ServicePolicyEnableCommand) Run(ctx *kong.Context) error {
@@ -65,7 +59,7 @@ func (c *ServicePolicyEnableCommand) Run(ctx *kong.Context) error {
 
 type ServicePolicyDisableCommand struct {
 	factory ServicePolicyAPIFactory
-	runtime ServicePolicyRuntime
+	runtime core.Runtime
 }
 
 func (c *ServicePolicyDisableCommand) Run(ctx *kong.Context) error {
@@ -81,14 +75,11 @@ func (c *ServicePolicyDisableCommand) Run(ctx *kong.Context) error {
 
 type ServicePolicyIsEnabledCommand struct {
 	factory ServicePolicyAPIFactory
-	runtime ServicePolicyRuntime
+	runtime core.Runtime
 }
 
 func (c *ServicePolicyIsEnabledCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -102,10 +93,7 @@ func (c *ServicePolicyIsEnabledCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ServicePolicyListRuleTemplatesCommand struct {
@@ -115,7 +103,7 @@ type ServicePolicyListRuleTemplatesCommand struct {
 	Code    *string "name:\"code\" help:\"任意: コードで絞り込みます。\""
 	Type    *string "name:\"type\" help:\"任意: 種別で絞り込みます。\""
 	factory ServicePolicyAPIFactory
-	runtime ServicePolicyRuntime
+	runtime core.Runtime
 }
 
 func (c *ServicePolicyListRuleTemplatesCommand) Run(ctx *kong.Context) error {
@@ -136,10 +124,7 @@ func (c *ServicePolicyListRuleTemplatesCommand) Run(ctx *kong.Context) error {
 		value := v1.ListServicePolicyRuleTemplatesType(*c.Type)
 		request.Type = &value
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -153,8 +138,5 @@ func (c *ServicePolicyListRuleTemplatesCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

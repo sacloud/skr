@@ -21,6 +21,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 
 	"github.com/sacloud/skr/internal/apigen"
@@ -74,18 +75,14 @@ func TestIaaSCommonZoneValidation(t *testing.T) {
 							factoryCalled = true
 							return errors.New("unexpected API setup")
 						}
-						commandLine.IaaSAPI.Archive = archiveapi.NewCommands(archiveapi.Runtime{DecodeRequest: decodeRequest}, func() (archiveapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Disk = diskapi.NewCommands(diskapi.Runtime{DecodeRequest: decodeRequest}, func() (diskapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Product.Disk = diskplanapi.NewCommands(diskplanapi.Runtime{DecodeRequest: decodeRequest}, func() (diskplanapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Product.Internet = internetplanapi.NewCommands(internetplanapi.Runtime{DecodeRequest: decodeRequest}, func() (internetplanapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.PacketFilter = packetfilterapi.NewCommands(packetfilterapi.Runtime{
-							DecodeRequest: decodeRequest, TransformCreateRequest: packetfilterapi.TransformCreateRequest, TransformUpdateRequest: packetfilterapi.TransformUpdateRequest,
-						}, func() (packetfilterapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Product.PrivateHost = privatehostplanapi.NewCommands(privatehostplanapi.Runtime{DecodeRequest: decodeRequest}, func() (privatehostplanapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Server = serverapi.NewCommands(serverapi.Runtime{
-							DecodeRequest: decodeRequest, TransformCreateRequest: serverapi.TransformCreateRequest,
-						}, func() (serverapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Switch = switchapi.NewCommands(switchapi.Runtime{DecodeRequest: decodeRequest}, func() (switchapi.API, error) { return nil, factoryError() })
+						commandLine.IaaSAPI.Archive = archiveapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (archiveapi.API, error) { return nil, factoryError() })
+						commandLine.IaaSAPI.Disk = diskapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (diskapi.API, error) { return nil, factoryError() })
+						commandLine.IaaSAPI.Product.Disk = diskplanapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (diskplanapi.API, error) { return nil, factoryError() })
+						commandLine.IaaSAPI.Product.Internet = internetplanapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (internetplanapi.API, error) { return nil, factoryError() })
+						commandLine.IaaSAPI.PacketFilter = packetfilterapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (packetfilterapi.API, error) { return nil, factoryError() })
+						commandLine.IaaSAPI.Product.PrivateHost = privatehostplanapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (privatehostplanapi.API, error) { return nil, factoryError() })
+						commandLine.IaaSAPI.Server = serverapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (serverapi.API, error) { return nil, factoryError() })
+						commandLine.IaaSAPI.Switch = switchapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (switchapi.API, error) { return nil, factoryError() })
 						args := append([]string{"iaas-api"}, strings.Fields(resource.command)...)
 						args = append(args, strings.ToLower(operation.Name))
 						switch input {
@@ -128,7 +125,7 @@ func TestServerBootCommonZoneValidation(t *testing.T) {
 		t.Run(zone, func(t *testing.T) {
 			commandLine := newCLI()
 			factoryCalled := false
-			commandLine.IaaSAPI.Server = serverapi.NewCommands(serverapi.Runtime{}, func() (serverapi.API, error) {
+			commandLine.IaaSAPI.Server = serverapi.NewCommands(core.Runtime{}, func() (serverapi.API, error) {
 				factoryCalled = true
 				return nil, errors.New("unexpected API setup")
 			})

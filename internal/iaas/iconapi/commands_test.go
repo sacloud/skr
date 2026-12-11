@@ -26,6 +26,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type createAPITestDouble struct {
@@ -70,7 +71,7 @@ func TestCreateCommandReadsJSONRequest(t *testing.T) {
 	command := CreateCommand{
 		Request: stringPointer(request),
 		factory: func() (API, error) { return api, nil },
-		runtime: Runtime{
+		runtime: core.Runtime{
 			DecodeRequest: func(input string, destination any) error {
 				return json.Unmarshal([]byte(input), destination)
 			},
@@ -202,7 +203,7 @@ func TestUpdateCommandPreservesIDInSDKResponse(t *testing.T) {
 		factory: func() (API, error) {
 			return api, nil
 		},
-		runtime: Runtime{
+		runtime: core.Runtime{
 			ValidateOutput: func(*kong.Context) error { return nil },
 			WriteOutput: func(_ *kong.Context, value any) error {
 				output = value
@@ -241,8 +242,8 @@ func (api *updateAPITestDouble) UpdateWithContext(_ context.Context, request *Up
 	return api.result, nil
 }
 
-func testRuntime() Runtime {
-	return Runtime{
+func testRuntime() core.Runtime {
+	return core.Runtime{
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput:    func(*kong.Context, any) error { return nil },
 	}

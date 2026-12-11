@@ -6,10 +6,10 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type DashboardProjectCommands struct {
@@ -30,13 +30,7 @@ type DashboardProjectAPI interface {
 
 type DashboardProjectAPIFactory func() (DashboardProjectAPI, error)
 
-type DashboardProjectRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewDashboardProjectCommands(runtime DashboardProjectRuntime, factory DashboardProjectAPIFactory) DashboardProjectCommands {
+func NewDashboardProjectCommands(runtime core.Runtime, factory DashboardProjectAPIFactory) DashboardProjectCommands {
 	var commands DashboardProjectCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -55,14 +49,11 @@ type DashboardProjectListCommand struct {
 	Count   *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From    *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	factory DashboardProjectAPIFactory
-	runtime DashboardProjectRuntime
+	runtime core.Runtime
 }
 
 func (c *DashboardProjectListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -76,10 +67,7 @@ func (c *DashboardProjectListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type DashboardProjectCreateCommand struct {
@@ -87,7 +75,7 @@ type DashboardProjectCreateCommand struct {
 	Name        *string "name:\"name\" help:\"必須: ダッシュボードプロジェクト名。\""
 	Description *string "name:\"description\" help:\"必須: 説明。\""
 	factory     DashboardProjectAPIFactory
-	runtime     DashboardProjectRuntime
+	runtime     core.Runtime
 }
 
 func (c *DashboardProjectCreateCommand) Run(ctx *kong.Context) error {
@@ -99,10 +87,7 @@ func (c *DashboardProjectCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.DashboardProjectCreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -122,10 +107,7 @@ func (c *DashboardProjectCreateCommand) Run(ctx *kong.Context) error {
 			request.Description = c.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -139,23 +121,17 @@ func (c *DashboardProjectCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type DashboardProjectReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"読み取るダッシュボードプロジェクトのリソース ID。list-dashboard-projects の出力にある ID。\""
 	factory DashboardProjectAPIFactory
-	runtime DashboardProjectRuntime
+	runtime core.Runtime
 }
 
 func (c *DashboardProjectReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -169,10 +145,7 @@ func (c *DashboardProjectReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type DashboardProjectUpdateCommand struct {
@@ -181,7 +154,7 @@ type DashboardProjectUpdateCommand struct {
 	Name        *string "name:\"name\" help:\"任意: 更新後のダッシュボードプロジェクト名。省略するとリクエストに含まれません。\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 	factory     DashboardProjectAPIFactory
-	runtime     DashboardProjectRuntime
+	runtime     core.Runtime
 }
 
 func (c *DashboardProjectUpdateCommand) Run(ctx *kong.Context) error {
@@ -193,10 +166,7 @@ func (c *DashboardProjectUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.DashboardProjectUpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -210,10 +180,7 @@ func (c *DashboardProjectUpdateCommand) Run(ctx *kong.Context) error {
 			request.Description = c.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -227,16 +194,13 @@ func (c *DashboardProjectUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type DashboardProjectDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除するダッシュボードプロジェクトのリソース ID。\""
 	factory DashboardProjectAPIFactory
-	runtime DashboardProjectRuntime
+	runtime core.Runtime
 }
 
 func (c *DashboardProjectDeleteCommand) Run(ctx *kong.Context) error {

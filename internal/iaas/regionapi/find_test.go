@@ -22,6 +22,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -88,7 +89,7 @@ func intPointer(value int) *int {
 func newFindCommand(api *findAPITestDouble) *FindCommand {
 	return &FindCommand{
 		factory: func() (API, error) { return api, nil },
-		runtime: Runtime{
+		runtime: core.Runtime{
 			DecodeRequest: func(input string, request any) error {
 				return json.Unmarshal([]byte(input), request)
 			},

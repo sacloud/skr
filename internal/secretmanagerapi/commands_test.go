@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
@@ -70,8 +71,8 @@ func (f *fakeSecretAPI) Unveil(_ context.Context, vaultID string, name string, v
 }
 
 // testRuntime は出力処理をスタブに差し替えた SecretRuntime です。
-func testRuntime(stdout *bytes.Buffer) SecretRuntime {
-	return SecretRuntime{
+func testRuntime(stdout *bytes.Buffer) core.Runtime {
+	return core.Runtime{
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput: func(ctx *kong.Context, value any) error {
 			encoder := json.NewEncoder(ctx.Stdout)

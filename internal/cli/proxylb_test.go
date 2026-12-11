@@ -131,12 +131,7 @@ func (api *proxylbAPITestDouble) MonitorConnectionWithContext(_ context.Context,
 }
 
 func setProxyLBAPIFactory(commandLine *cli, factory proxylbapi.APIFactory) {
-	commandLine.ProxyLBAPI = proxylbapi.NewCommands(proxylbapi.Runtime{
-		DecodeRequest:          decodeRequest,
-		DecodeProtectedRequest: decodeProtectedRequest,
-		ValidateOutput:         validateOutput,
-		WriteOutput:            writeOutput,
-	}, factory)
+	commandLine.ProxyLBAPI = proxylbapi.NewCommands(apiRuntime(), factory)
 }
 
 func TestRunProxyLBAPIHelp(t *testing.T) {

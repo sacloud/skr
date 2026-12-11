@@ -6,9 +6,9 @@ package serviceendpointgatewayapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/service-endpoint-gateway/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ApplianceCommands struct {
@@ -41,13 +41,7 @@ type ApplianceAPI interface {
 
 type ApplianceAPIFactory func() (ApplianceAPI, error)
 
-type ApplianceRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewApplianceCommands(runtime ApplianceRuntime, factory ApplianceAPIFactory) ApplianceCommands {
+func NewApplianceCommands(runtime core.Runtime, factory ApplianceAPIFactory) ApplianceCommands {
 	var commands ApplianceCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -76,14 +70,11 @@ func NewApplianceCommands(runtime ApplianceRuntime, factory ApplianceAPIFactory)
 
 type ApplianceListCommand struct {
 	factory ApplianceAPIFactory
-	runtime ApplianceRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplianceListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -97,23 +88,17 @@ func (c *ApplianceListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ApplianceReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"list-service-endpoint-gateways の出力にあるサービスエンドポイントゲートウェイのリソース ID。\""
 	factory ApplianceAPIFactory
-	runtime ApplianceRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplianceReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -127,17 +112,14 @@ func (c *ApplianceReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ApplianceUpdateCommand struct {
 	ID      string  "arg:\"\" name:\"id\" help:\"更新するサービスエンドポイントゲートウェイのリソース ID。\""
 	Request *string "help:\"Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api update-service-endpoint-gateway ID --request '{\\\"Appliance\\\":{\\\"Settings\\\":{\\\"ServiceEndpointGateway\\\":{\\\"EnabledServices\\\":[{\\\"Type\\\":\\\"ObjectStorage\\\",\\\"Config\\\":{\\\"Endpoints\\\":[\\\"s3.isk01.sakurastorage.jp\\\"]}]}}}}}'\""
 	factory ApplianceAPIFactory
-	runtime ApplianceRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplianceUpdateCommand) Run(ctx *kong.Context) error {
@@ -147,19 +129,13 @@ func (c *ApplianceUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &v1.ModelsApplianceUpdateServiceEndpointGatewayRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -173,16 +149,13 @@ func (c *ApplianceUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ApplianceApplyCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"設定を反映するサービスエンドポイントゲートウェイのリソース ID。\""
 	factory ApplianceAPIFactory
-	runtime ApplianceRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplianceApplyCommand) Run(ctx *kong.Context) error {
@@ -199,7 +172,7 @@ func (c *ApplianceApplyCommand) Run(ctx *kong.Context) error {
 type ApplianceDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除するサービスエンドポイントゲートウェイのリソース ID。\""
 	factory ApplianceAPIFactory
-	runtime ApplianceRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplianceDeleteCommand) Run(ctx *kong.Context) error {
@@ -217,14 +190,11 @@ type ApplianceReadInterfaceCommand struct {
 	ApplianceID string "arg:\"\" name:\"appliance-id\" help:\"サービスエンドポイントゲートウェイのリソース ID。\""
 	InterfaceID string "arg:\"\" name:\"interface-id\" help:\"参照するインターフェースのスイッチ ID。read-service-endpoint-gateway の Interfaces にある Switch で確認できます。\""
 	factory     ApplianceAPIFactory
-	runtime     ApplianceRuntime
+	runtime     core.Runtime
 }
 
 func (c *ApplianceReadInterfaceCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -238,23 +208,17 @@ func (c *ApplianceReadInterfaceCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ApplianceReadPowerStatusCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"サービスエンドポイントゲートウェイのリソース ID。\""
 	factory ApplianceAPIFactory
-	runtime ApplianceRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplianceReadPowerStatusCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -268,23 +232,17 @@ func (c *ApplianceReadPowerStatusCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AppliancePowerOnCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"電源を投入するサービスエンドポイントゲートウェイのリソース ID。\""
 	factory ApplianceAPIFactory
-	runtime ApplianceRuntime
+	runtime core.Runtime
 }
 
 func (c *AppliancePowerOnCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -298,16 +256,13 @@ func (c *AppliancePowerOnCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ApplianceShutdownCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"電源を停止するサービスエンドポイントゲートウェイのリソース ID。\""
 	factory ApplianceAPIFactory
-	runtime ApplianceRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplianceShutdownCommand) Run(ctx *kong.Context) error {
@@ -324,7 +279,7 @@ func (c *ApplianceShutdownCommand) Run(ctx *kong.Context) error {
 type ApplianceResetCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"再起動するサービスエンドポイントゲートウェイのリソース ID。\""
 	factory ApplianceAPIFactory
-	runtime ApplianceRuntime
+	runtime core.Runtime
 }
 
 func (c *ApplianceResetCommand) Run(ctx *kong.Context) error {

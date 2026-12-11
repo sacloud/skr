@@ -6,10 +6,10 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	sso "github.com/sacloud/sacloud-sdk-go/api/iam/apis/sso"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type SSOCommands struct {
@@ -34,13 +34,7 @@ type SSOAPI interface {
 
 type SSOAPIFactory func() (SSOAPI, error)
 
-type SSORuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewSSOCommands(runtime SSORuntime, factory SSOAPIFactory) SSOCommands {
+func NewSSOCommands(runtime core.Runtime, factory SSOAPIFactory) SSOCommands {
 	var commands SSOCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -63,14 +57,11 @@ type SSOListCommand struct {
 	Page    *int "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	factory SSOAPIFactory
-	runtime SSORuntime
+	runtime core.Runtime
 }
 
 func (c *SSOListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -84,16 +75,13 @@ func (c *SSOListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SSOCreateCommand struct {
 	Request *string "help:\"SSO プロファイル作成 JSON（name、description、IdP の entity ID、login/logout URL、X.509 certificate）。直接指定するか @path.json で読み込みます。\""
 	factory SSOAPIFactory
-	runtime SSORuntime
+	runtime core.Runtime
 }
 
 func (c *SSOCreateCommand) Run(ctx *kong.Context) error {
@@ -103,19 +91,13 @@ func (c *SSOCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &sso.CreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -129,23 +111,17 @@ func (c *SSOCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SSOReadCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"読み取る SSO プロファイル ID。\""
 	factory SSOAPIFactory
-	runtime SSORuntime
+	runtime core.Runtime
 }
 
 func (c *SSOReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -159,17 +135,14 @@ func (c *SSOReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SSOUpdateCommand struct {
 	ID      int     "arg:\"\" name:\"id\" help:\"更新する SSO プロファイル ID。\""
 	Request *string "help:\"SSO プロファイルの更新 JSON。直接指定するか @path.json で読み込みます。\""
 	factory SSOAPIFactory
-	runtime SSORuntime
+	runtime core.Runtime
 }
 
 func (c *SSOUpdateCommand) Run(ctx *kong.Context) error {
@@ -179,19 +152,13 @@ func (c *SSOUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &sso.UpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -205,16 +172,13 @@ func (c *SSOUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SSODeleteCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"削除する SSO プロファイル ID。\""
 	factory SSOAPIFactory
-	runtime SSORuntime
+	runtime core.Runtime
 }
 
 func (c *SSODeleteCommand) Run(ctx *kong.Context) error {
@@ -231,14 +195,11 @@ func (c *SSODeleteCommand) Run(ctx *kong.Context) error {
 type SSOLinkCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"リンクする SSO プロファイル ID。\""
 	factory SSOAPIFactory
-	runtime SSORuntime
+	runtime core.Runtime
 }
 
 func (c *SSOLinkCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -252,23 +213,17 @@ func (c *SSOLinkCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type SSOUnlinkCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"リンクを解除する SSO プロファイル ID。\""
 	factory SSOAPIFactory
-	runtime SSORuntime
+	runtime core.Runtime
 }
 
 func (c *SSOUnlinkCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -282,8 +237,5 @@ func (c *SSOUnlinkCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

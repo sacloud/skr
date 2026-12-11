@@ -26,6 +26,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/message"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -40,7 +41,7 @@ type factoryCall struct {
 func runCommands(t *testing.T, api MessageAPI, call *factoryCall, stdin string, args ...string) (string, error) {
 	t.Helper()
 	var stdout bytes.Buffer
-	runtime := Runtime{
+	runtime := core.Runtime{
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput: func(_ *kong.Context, value any) error {
 			return json.NewEncoder(&stdout).Encode(value)
@@ -277,7 +278,7 @@ func TestReceiveCommandOutputsMessagesOnFailure(t *testing.T) {
 
 func TestCommandsPropagateFactoryErrors(t *testing.T) {
 	factoryErr := errors.New("factory failure")
-	runtime := Runtime{
+	runtime := core.Runtime{
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput:    func(*kong.Context, any) error { return nil },
 	}
@@ -292,7 +293,7 @@ func TestCommandsPropagateFactoryErrors(t *testing.T) {
 	commands.Send.Content = "hello"
 	require.ErrorContains(t, commands.Send.Run(nil), "API クライアントが設定されていません")
 
-	commands = NewCommands(Runtime{}, nil)
+	commands = NewCommands(core.Runtime{}, nil)
 	require.ErrorContains(t, commands.Send.Run(nil), "API 出力処理が設定されていません")
 	require.ErrorContains(t, commands.Receive.Run(nil), "API 出力処理が設定されていません")
 }

@@ -6,9 +6,9 @@ package simplemqapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	message "github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/message"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type MessageCommands struct {
@@ -27,13 +27,7 @@ type MessageAPI interface {
 
 type MessageAPIFactory func(QueueName string, APIKeyFile string) (MessageAPI, error)
 
-type MessageRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewMessageCommands(runtime MessageRuntime, factory MessageAPIFactory) MessageCommands {
+func NewMessageCommands(runtime core.Runtime, factory MessageAPIFactory) MessageCommands {
 	var commands MessageCommands
 	commands.Send.runtime = runtime
 	commands.Send.factory = factory
@@ -51,14 +45,11 @@ type MessageSendCommand struct {
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	Content    string "name:\"content\" help:\"メッセージ本文。API 定義では英数字と + / = の文字で最大256000文字です。\" required:\"\""
 	factory    MessageAPIFactory
-	runtime    MessageRuntime
+	runtime    core.Runtime
 }
 
 func (c *MessageSendCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -72,24 +63,18 @@ func (c *MessageSendCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MessageReceiveCommand struct {
 	QueueName  string "name:\"queue-name\" help:\"対象キュー名 (5〜64文字の英数字またはハイフン)。\" required:\"\""
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	factory    MessageAPIFactory
-	runtime    MessageRuntime
+	runtime    core.Runtime
 }
 
 func (c *MessageReceiveCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -103,10 +88,7 @@ func (c *MessageReceiveCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MessageExtendTimeoutCommand struct {
@@ -114,14 +96,11 @@ type MessageExtendTimeoutCommand struct {
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	MessageID  string "arg:\"\" name:\"message-id\" help:\"receive-message の出力にあるメッセージ ID。\""
 	factory    MessageAPIFactory
-	runtime    MessageRuntime
+	runtime    core.Runtime
 }
 
 func (c *MessageExtendTimeoutCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -135,10 +114,7 @@ func (c *MessageExtendTimeoutCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MessageDeleteCommand struct {
@@ -146,7 +122,7 @@ type MessageDeleteCommand struct {
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	MessageID  string "arg:\"\" name:\"message-id\" help:\"削除するメッセージ ID。\""
 	factory    MessageAPIFactory
-	runtime    MessageRuntime
+	runtime    core.Runtime
 }
 
 func (c *MessageDeleteCommand) Run(ctx *kong.Context) error {

@@ -29,6 +29,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/helper/wait"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/search"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/sacloud/skr/internal/iaas/zones"
 )
 
@@ -290,7 +291,7 @@ type CreateCommand struct {
 	DiskEncryptionKMSKey    *int64  `name:"disk-encryption-kms-key" help:"任意: 暗号化に使う KMS 鍵の ID (数値)。--disk-encryption-algorithm とともに指定します。"`
 
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 // Run は作成リクエストを組み立てて実行します。起動の完了は待ちません。
@@ -576,7 +577,7 @@ type UpdateCommand struct {
 	ID   int64  `name:"id" help:"必須: 更新するデータベースアプライアンスの ID (数値)。作成結果や find の出力にある ID です。"`
 
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *UpdateCommand) Run(ctx *kong.Context) error {

@@ -19,12 +19,13 @@ import (
 	"fmt"
 
 	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type FindCommand struct {
 	Request *string `help:"任意: FindRequest JSON を直接または @path.json で指定します。Names、Sort、Count、From で検索条件を指定できます。省略時はゾーン一覧を取得します。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *FindCommand) Run(ctx *kong.Context) error {

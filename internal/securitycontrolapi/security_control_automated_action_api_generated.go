@@ -6,9 +6,9 @@ package securitycontrolapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type AutomatedActionCommands struct {
@@ -29,13 +29,7 @@ type AutomatedActionAPI interface {
 
 type AutomatedActionAPIFactory func() (AutomatedActionAPI, error)
 
-type AutomatedActionRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewAutomatedActionCommands(runtime AutomatedActionRuntime, factory AutomatedActionAPIFactory) AutomatedActionCommands {
+func NewAutomatedActionCommands(runtime core.Runtime, factory AutomatedActionAPIFactory) AutomatedActionCommands {
 	var commands AutomatedActionCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -55,7 +49,7 @@ type AutomatedActionListCommand struct {
 	Next     *string "name:\"next\" help:\"任意: 前回の list 出力の nextPageToken。次ページを取得します。\""
 	Prev     *string "name:\"prev\" help:\"任意: 前回の list 出力の prevPageToken。前ページを取得します。\""
 	factory  AutomatedActionAPIFactory
-	runtime  AutomatedActionRuntime
+	runtime  core.Runtime
 }
 
 func (c *AutomatedActionListCommand) Run(ctx *kong.Context) error {
@@ -72,10 +66,7 @@ func (c *AutomatedActionListCommand) Run(ctx *kong.Context) error {
 		value := v1.NewOptString(*c.Prev)
 		request.Prev = value
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -89,23 +80,17 @@ func (c *AutomatedActionListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AutomatedActionReadCommand struct {
 	ID      string "arg:\"\" name:\"action-id\" help:\"参照する自動アクション ID。list-automated-actions の出力にある automatedActionId。\""
 	factory AutomatedActionAPIFactory
-	runtime AutomatedActionRuntime
+	runtime core.Runtime
 }
 
 func (c *AutomatedActionReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -119,16 +104,13 @@ func (c *AutomatedActionReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type AutomatedActionDeleteCommand struct {
 	ID      string "arg:\"\" name:\"action-id\" help:\"削除する自動アクション ID。list-automated-actions の出力にある automatedActionId。\""
 	factory AutomatedActionAPIFactory
-	runtime AutomatedActionRuntime
+	runtime core.Runtime
 }
 
 func (c *AutomatedActionDeleteCommand) Run(ctx *kong.Context) error {

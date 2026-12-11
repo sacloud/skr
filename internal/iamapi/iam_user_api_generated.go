@@ -6,10 +6,10 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	user "github.com/sacloud/sacloud-sdk-go/api/iam/apis/user"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type UserCommands struct {
@@ -34,13 +34,7 @@ type UserAPI interface {
 
 type UserAPIFactory func() (UserAPI, error)
 
-type UserRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewUserCommands(runtime UserRuntime, factory UserAPIFactory) UserCommands {
+func NewUserCommands(runtime core.Runtime, factory UserAPIFactory) UserCommands {
 	var commands UserCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -62,14 +56,11 @@ func NewUserCommands(runtime UserRuntime, factory UserAPIFactory) UserCommands {
 type UserReadCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"list の出力にあるユーザー ID。\""
 	factory UserAPIFactory
-	runtime UserRuntime
+	runtime core.Runtime
 }
 
 func (c *UserReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -83,16 +74,13 @@ func (c *UserReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type UserDeleteCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"削除するユーザー ID。\""
 	factory UserAPIFactory
-	runtime UserRuntime
+	runtime core.Runtime
 }
 
 func (c *UserDeleteCommand) Run(ctx *kong.Context) error {
@@ -110,7 +98,7 @@ type UserRegisterEmailCommand struct {
 	UserID  int    "arg:\"\" name:\"user-id\" help:\"メールアドレスを登録するユーザー ID。\""
 	Email   string "name:\"email\" help:\"必須: 登録するメールアドレス。例: user@example.com\" required:\"\""
 	factory UserAPIFactory
-	runtime UserRuntime
+	runtime core.Runtime
 }
 
 func (c *UserRegisterEmailCommand) Run(ctx *kong.Context) error {
@@ -127,7 +115,7 @@ func (c *UserRegisterEmailCommand) Run(ctx *kong.Context) error {
 type UserUnregisterEmailCommand struct {
 	UserID  int "arg:\"\" name:\"user-id\" help:\"メールアドレスの登録を解除するユーザー ID。\""
 	factory UserAPIFactory
-	runtime UserRuntime
+	runtime core.Runtime
 }
 
 func (c *UserUnregisterEmailCommand) Run(ctx *kong.Context) error {

@@ -11,11 +11,7 @@ import (
 )
 
 func (c *cli) initServiceEndpointGatewayAPI() {
-	c.ServiceEndpointGatewayAPI.Appliance = serviceendpointgatewayapi.NewApplianceCommands(serviceendpointgatewayapi.ApplianceRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (serviceendpointgatewayapi.ApplianceAPI, error) {
+	c.ServiceEndpointGatewayAPI.Appliance = serviceendpointgatewayapi.NewApplianceCommands(apiRuntime(), func() (serviceendpointgatewayapi.ApplianceAPI, error) {
 		return serviceendpointgatewayapi.NewApplianceAPI(c.Trace)
 	})
 }

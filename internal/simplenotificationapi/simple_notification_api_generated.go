@@ -6,9 +6,9 @@ package simplenotificationapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type CommonServiceItemCommands struct {
@@ -33,14 +33,7 @@ type CommonServiceItemAPI interface {
 
 type CommonServiceItemAPIFactory func(ProviderClass string) (CommonServiceItemAPI, error)
 
-type CommonServiceItemRuntime struct {
-	DecodeRequest                 func(string, any) error
-	ValidateOutput                func(*kong.Context) error
-	WriteOutput                   func(*kong.Context, any) error
-	SetCreateRequestProviderInput func(*CommonServiceItemCreateCommand, string) (string, error)
-}
-
-func NewCommonServiceItemCommands(runtime CommonServiceItemRuntime, factory CommonServiceItemAPIFactory) CommonServiceItemCommands {
+func NewCommonServiceItemCommands(runtime core.Runtime, factory CommonServiceItemAPIFactory) CommonServiceItemCommands {
 	var commands CommonServiceItemCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -66,14 +59,11 @@ func NewCommonServiceItemCommands(runtime CommonServiceItemRuntime, factory Comm
 type CommonServiceItemListCommand struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	factory       CommonServiceItemAPIFactory
-	runtime       CommonServiceItemRuntime
+	runtime       core.Runtime
 }
 
 func (c *CommonServiceItemListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -87,24 +77,18 @@ func (c *CommonServiceItemListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type CommonServiceItemReadCommand struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	ID            string "arg:\"\" name:\"id\" help:\"list-common-service-items の出力で確認したリソース ID。\""
 	factory       CommonServiceItemAPIFactory
-	runtime       CommonServiceItemRuntime
+	runtime       core.Runtime
 }
 
 func (c *CommonServiceItemReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -118,17 +102,14 @@ func (c *CommonServiceItemReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type CommonServiceItemCreateCommand struct {
 	ProviderClass string  "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	Request       *string "help:\"CommonServiceItem の作成に使う JSON を直接または @path.json で指定します。Settings は種別ごとに異なります。通知先 (saknoticedestination) はメールアドレスや Webhook URL を保護するため @path.json で指定してください。Provider.Class と ServiceClass は自動設定します。\""
 	factory       CommonServiceItemAPIFactory
-	runtime       CommonServiceItemRuntime
+	runtime       core.Runtime
 }
 
 func (c *CommonServiceItemCreateCommand) Run(ctx *kong.Context) error {
@@ -138,26 +119,17 @@ func (c *CommonServiceItemCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &v1.PostCommonServiceItemRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if c.runtime.SetCreateRequestProviderInput == nil {
-			return fmt.Errorf("API リクエスト入力調整が設定されていません")
-		}
-		adjusted, err := c.runtime.SetCreateRequestProviderInput(c, *c.Request)
+		adjusted, err := SetCreateRequestProviderInput(c, *c.Request)
 		if err != nil {
 			return err
 		}
-		if err := c.runtime.DecodeRequest(adjusted, request); err != nil {
+		if err := c.runtime.Decode(adjusted, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -171,10 +143,7 @@ func (c *CommonServiceItemCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type CommonServiceItemUpdateCommand struct {
@@ -182,7 +151,7 @@ type CommonServiceItemUpdateCommand struct {
 	ID            string  "arg:\"\" name:\"id\" help:\"更新するリソース ID。\""
 	Request       *string "help:\"CommonServiceItem の更新に使う JSON を直接または @path.json で指定します。Name、Description、Tags、Icon は必須です。値を維持する項目は参照結果から再指定してください。Settings を指定する場合は種別の設定全体を指定し、通知先 (saknoticedestination) は Webhook URL 等を保護するため @path.json を使ってください。\""
 	factory       CommonServiceItemAPIFactory
-	runtime       CommonServiceItemRuntime
+	runtime       core.Runtime
 }
 
 func (c *CommonServiceItemUpdateCommand) Run(ctx *kong.Context) error {
@@ -192,19 +161,13 @@ func (c *CommonServiceItemUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &v1.PutCommonServiceItemRequest{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -218,17 +181,14 @@ func (c *CommonServiceItemUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type CommonServiceItemDeleteCommand struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	ID            string "arg:\"\" name:\"id\" help:\"削除するリソース ID。\""
 	factory       CommonServiceItemAPIFactory
-	runtime       CommonServiceItemRuntime
+	runtime       core.Runtime
 }
 
 func (c *CommonServiceItemDeleteCommand) Run(ctx *kong.Context) error {

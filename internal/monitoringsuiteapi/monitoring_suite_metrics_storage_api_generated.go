@@ -6,12 +6,12 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"time"
-
 	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
+	"time"
 )
 
 type MetricsStorageCommands struct {
@@ -46,13 +46,7 @@ type MetricsStorageAPI interface {
 
 type MetricsStorageAPIFactory func() (MetricsStorageAPI, error)
 
-type MetricsStorageRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewMetricsStorageCommands(runtime MetricsStorageRuntime, factory MetricsStorageAPIFactory) MetricsStorageCommands {
+func NewMetricsStorageCommands(runtime core.Runtime, factory MetricsStorageAPIFactory) MetricsStorageCommands {
 	var commands MetricsStorageCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -88,7 +82,7 @@ type MetricsStorageListCommand struct {
 	IsSystem   *bool   "name:\"is-system\" help:\"任意: システム用ストレージの表示有無で絞り込みます。\""
 	ResourceID *string "name:\"resource-id\" help:\"任意: リソース ID で絞り込みます。\""
 	factory    MetricsStorageAPIFactory
-	runtime    MetricsStorageRuntime
+	runtime    core.Runtime
 }
 
 func (c *MetricsStorageListCommand) Run(ctx *kong.Context) error {
@@ -108,10 +102,7 @@ func (c *MetricsStorageListCommand) Run(ctx *kong.Context) error {
 	if c.ResourceID != nil {
 		request.ResourceID = c.ResourceID
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -125,10 +116,7 @@ func (c *MetricsStorageListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageCreateCommand struct {
@@ -136,7 +124,7 @@ type MetricsStorageCreateCommand struct {
 	Name        *string "name:\"name\" help:\"必須: メトリクスストレージ名。\""
 	Description *string "name:\"description\" help:\"任意: 説明。\""
 	factory     MetricsStorageAPIFactory
-	runtime     MetricsStorageRuntime
+	runtime     core.Runtime
 }
 
 func (c *MetricsStorageCreateCommand) Run(ctx *kong.Context) error {
@@ -148,10 +136,7 @@ func (c *MetricsStorageCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.MetricsStorageCreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -168,10 +153,7 @@ func (c *MetricsStorageCreateCommand) Run(ctx *kong.Context) error {
 			request.Description = c.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -185,23 +167,17 @@ func (c *MetricsStorageCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"読み取るメトリクスストレージのリソース ID。list-metric-storages の出力にある ID。\""
 	factory MetricsStorageAPIFactory
-	runtime MetricsStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *MetricsStorageReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -215,10 +191,7 @@ func (c *MetricsStorageReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageUpdateCommand struct {
@@ -227,7 +200,7 @@ type MetricsStorageUpdateCommand struct {
 	Name        *string "name:\"name\" help:\"任意: 更新後のメトリクスストレージ名。省略するとリクエストに含まれません。\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 	factory     MetricsStorageAPIFactory
-	runtime     MetricsStorageRuntime
+	runtime     core.Runtime
 }
 
 func (c *MetricsStorageUpdateCommand) Run(ctx *kong.Context) error {
@@ -239,10 +212,7 @@ func (c *MetricsStorageUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &monitoringsuite.MetricsStorageUpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -256,10 +226,7 @@ func (c *MetricsStorageUpdateCommand) Run(ctx *kong.Context) error {
 			request.Description = c.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -273,16 +240,13 @@ func (c *MetricsStorageUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除するメトリクスストレージのリソース ID。\""
 	factory MetricsStorageAPIFactory
-	runtime MetricsStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *MetricsStorageDeleteCommand) Run(ctx *kong.Context) error {
@@ -301,14 +265,11 @@ type MetricsStorageReadDailyStatsCommand struct {
 	StartDate *time.Time "name:\"start-date\" help:\"任意: 取得範囲の開始日。RFC3339 形式で指定します。\""
 	EndDate   *time.Time "name:\"end-date\" help:\"任意: 取得範囲の終了日。RFC3339 形式で指定します。\""
 	factory   MetricsStorageAPIFactory
-	runtime   MetricsStorageRuntime
+	runtime   core.Runtime
 }
 
 func (c *MetricsStorageReadDailyStatsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -322,24 +283,18 @@ func (c *MetricsStorageReadDailyStatsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageReadMonthlyStatsCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"利用量を取得するメトリクスストレージのリソース ID。\""
 	Year    int    "name:\"year\" help:\"必須: 取得する年。\""
 	factory MetricsStorageAPIFactory
-	runtime MetricsStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *MetricsStorageReadMonthlyStatsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -353,10 +308,7 @@ func (c *MetricsStorageReadMonthlyStatsCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageListKeysCommand struct {
@@ -364,14 +316,11 @@ type MetricsStorageListKeysCommand struct {
 	Count   *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From    *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	factory MetricsStorageAPIFactory
-	runtime MetricsStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *MetricsStorageListKeysCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -385,24 +334,18 @@ func (c *MetricsStorageListKeysCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageCreateKeyCommand struct {
 	ID          string  "arg:\"\" name:\"id\" help:\"アクセスキーを発行するメトリクスストレージのリソース ID。\""
 	Description *string "name:\"description\" help:\"任意: アクセスキーの説明。\""
 	factory     MetricsStorageAPIFactory
-	runtime     MetricsStorageRuntime
+	runtime     core.Runtime
 }
 
 func (c *MetricsStorageCreateKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -416,24 +359,18 @@ func (c *MetricsStorageCreateKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageReadKeyCommand struct {
 	ID      string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
 	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-metric-storage-keys の出力にある UID。\""
 	factory MetricsStorageAPIFactory
-	runtime MetricsStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *MetricsStorageReadKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -447,10 +384,7 @@ func (c *MetricsStorageReadKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageUpdateKeyCommand struct {
@@ -458,14 +392,11 @@ type MetricsStorageUpdateKeyCommand struct {
 	KeyID       uuid.UUID "arg:\"\" name:\"key-id\" help:\"更新するアクセスキーの UID。\""
 	Description *string   "name:\"description\" help:\"任意: アクセスキーの説明。省略するとリクエストに含まれません。\""
 	factory     MetricsStorageAPIFactory
-	runtime     MetricsStorageRuntime
+	runtime     core.Runtime
 }
 
 func (c *MetricsStorageUpdateKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -479,17 +410,14 @@ func (c *MetricsStorageUpdateKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type MetricsStorageDeleteKeyCommand struct {
 	ID      string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
 	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
 	factory MetricsStorageAPIFactory
-	runtime MetricsStorageRuntime
+	runtime core.Runtime
 }
 
 func (c *MetricsStorageDeleteKeyCommand) Run(ctx *kong.Context) error {

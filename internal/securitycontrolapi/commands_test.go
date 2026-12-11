@@ -24,6 +24,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -36,15 +37,15 @@ func testPtr[T any](value T) *T {
 	return &value
 }
 
-func testEvaluationRuleRuntime() EvaluationRuleRuntime {
-	return EvaluationRuleRuntime{
+func testEvaluationRuleRuntime() core.Runtime {
+	return core.Runtime{
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput:    func(*kong.Context, any) error { return nil },
 	}
 }
 
-func testAutomatedActionRuntime() AutomatedActionRuntime {
-	return AutomatedActionRuntime{
+func testAutomatedActionRuntime() core.Runtime {
+	return core.Runtime{
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput:    func(*kong.Context, any) error { return nil },
 	}

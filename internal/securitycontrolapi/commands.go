@@ -24,6 +24,7 @@ import (
 	"github.com/alecthomas/kong"
 	securitycontrol "github.com/sacloud/sacloud-sdk-go/api/security-control"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -72,34 +73,6 @@ func newClient(trace bool) (*v1.Client, error) {
 	return securitycontrol.NewClient(client)
 }
 
-func (r EvaluationRuleRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r EvaluationRuleRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
-}
-
-func (r AutomatedActionRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r AutomatedActionRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
-}
-
 // parameterlessRules はパラメータを持たない評価ルール ID です。--service-principal-id は
 // API のパラメータに servicePrincipalId が存在しないため受け付けません。
 var parameterlessRules = map[v1.EvaluationRuleID]bool{
@@ -128,11 +101,11 @@ type EvaluationRuleUpdateCommand struct {
 	IsEnabled          *bool    `name:"is-enabled" help:"必須: true の場合、ルールを有効化します。false の場合は無効化します。"`
 	Targets            []string `name:"targets" help:"任意: 評価対象の指定。繰り返し指定できます (--targets is1b --targets tk1b)。ゾーン対象のルールではゾーン、objectstorage-bucket-encryption-enabled ではオブジェクトストレージのサイトを指定します。省略すると全ゾーン・全サイトが対象になります。パラメータに zones や sites を持たないルールでは指定できません。"`
 	factory            EvaluationRuleAPIFactory
-	runtime            EvaluationRuleRuntime
+	runtime            core.Runtime
 }
 
 func (c *EvaluationRuleUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	request, err := c.buildRequest()
@@ -151,7 +124,7 @@ func (c *EvaluationRuleUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, updated)
+	return c.runtime.Output(ctx, updated)
 }
 
 // buildRequest は --request と個別フラグのどちらの経路でも API リクエストを組み立てます。
@@ -281,11 +254,11 @@ type AutomatedActionCreateCommand struct {
 	automatedActionFlags
 	Request *string `help:"API リクエスト JSON を @path.json または - (標準入力) で指定します。個別フラグと併用できません。workflows アクションの実行引数に秘密情報を含められるため、JSON を直接指定することはできません。action.actionType に simpleNotification または workflows を指定します。"`
 	factory AutomatedActionAPIFactory
-	runtime AutomatedActionRuntime
+	runtime core.Runtime
 }
 
 func (c *AutomatedActionCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	request, err := automatedActionRequest(c.Request, &c.automatedActionFlags, c.runtime.DecodeRequest, os.Stdin)
@@ -304,7 +277,7 @@ func (c *AutomatedActionCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, created)
+	return c.runtime.Output(ctx, created)
 }
 
 // AutomatedActionUpdateCommand は自動アクションの更新コマンドです。アクション定義の
@@ -314,11 +287,11 @@ type AutomatedActionUpdateCommand struct {
 	automatedActionFlags
 	Request *string `help:"API リクエスト JSON を @path.json または - (標準入力) で指定します。個別フラグと併用できません。workflows アクションの実行引数に秘密情報を含められるため、JSON を直接指定することはできません。name、action、executionCondition、isEnabled は自動アクション全体を置き換えます。"`
 	factory AutomatedActionAPIFactory
-	runtime AutomatedActionRuntime
+	runtime core.Runtime
 }
 
 func (c *AutomatedActionUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	request, err := automatedActionRequest(c.Request, &c.automatedActionFlags, c.runtime.DecodeRequest, os.Stdin)
@@ -337,7 +310,7 @@ func (c *AutomatedActionUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, updated)
+	return c.runtime.Output(ctx, updated)
 }
 
 // automatedActionRequest は --request と個別フラグのどちらの経路でも

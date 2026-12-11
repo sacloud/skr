@@ -24,6 +24,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 
 	eventbusapi "github.com/sacloud/skr/service/eventbus-service-go"
@@ -42,12 +43,12 @@ func newCommandHarness() *commandHarness {
 	return &commandHarness{}
 }
 
-func (h *commandHarness) runtime() Runtime {
+func (h *commandHarness) runtime() core.Runtime {
 	validateOutput := h.validateOutput
 	if validateOutput == nil {
 		validateOutput = func(*kong.Context) error { return nil }
 	}
-	return Runtime{
+	return core.Runtime{
 		ValidateOutput: validateOutput,
 		WriteOutput:    func(_ *kong.Context, value any) error { h.outputs = append(h.outputs, value); return nil },
 	}
@@ -83,12 +84,12 @@ func TestCommandsWithoutFactory(t *testing.T) {
 }
 
 func TestRuntimeWithoutWriteOutput(t *testing.T) {
-	var runtime Runtime
-	err := runtime.writeOutput(nil, nil)
+	var runtime core.Runtime
+	err := runtime.Output(nil, nil)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "API 出力処理が設定されていません")
 
-	err = runtime.validateOutput(nil)
+	err = runtime.PrepareOutput(nil)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "API 出力処理が設定されていません")
 }
@@ -118,7 +119,7 @@ func TestParseStartsAtHelpers(t *testing.T) {
 }
 
 func TestWriteCreateUpdateOutput(t *testing.T) {
-	var runtime Runtime
+	var runtime core.Runtime
 
 	// item が nil の場合は ID を含めません。
 	err := writeCreateUpdateOutput[*eventbusapi.ProcessConfigurationOutput](runtime, nil, nil, nil, bytes.ErrTooLarge)

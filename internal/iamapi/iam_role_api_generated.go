@@ -6,9 +6,9 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type IAMRoleCommands struct {
@@ -23,13 +23,7 @@ type IAMRoleAPI interface {
 
 type IAMRoleAPIFactory func() (IAMRoleAPI, error)
 
-type IAMRoleRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewIAMRoleCommands(runtime IAMRoleRuntime, factory IAMRoleAPIFactory) IAMRoleCommands {
+func NewIAMRoleCommands(runtime core.Runtime, factory IAMRoleAPIFactory) IAMRoleCommands {
 	var commands IAMRoleCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -42,14 +36,11 @@ type IAMRoleListCommand struct {
 	Page    *int "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	factory IAMRoleAPIFactory
-	runtime IAMRoleRuntime
+	runtime core.Runtime
 }
 
 func (c *IAMRoleListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -63,23 +54,17 @@ func (c *IAMRoleListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type IAMRoleReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"読み取る IAM ロール ID。\""
 	factory IAMRoleAPIFactory
-	runtime IAMRoleRuntime
+	runtime core.Runtime
 }
 
 func (c *IAMRoleReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -93,8 +78,5 @@ func (c *IAMRoleReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

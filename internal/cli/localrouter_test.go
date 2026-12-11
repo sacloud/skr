@@ -120,12 +120,7 @@ func localRouterFixture() *iaas.LocalRouter {
 }
 
 func setLocalRouterAPIFactory(commandLine *cli, factory localrouterapi.APIFactory) {
-	commandLine.LocalRouterAPI = localrouterapi.NewCommands(localrouterapi.Runtime{
-		DecodeRequest:          decodeRequest,
-		DecodeProtectedRequest: decodeProtectedRequest,
-		ValidateOutput:         validateOutput,
-		WriteOutput:            writeOutput,
-	}, factory)
+	commandLine.LocalRouterAPI = localrouterapi.NewCommands(apiRuntime(), factory)
 }
 
 func TestRunLocalRouterAPIHelp(t *testing.T) {

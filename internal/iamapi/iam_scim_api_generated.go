@@ -6,10 +6,10 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	scim "github.com/sacloud/sacloud-sdk-go/api/iam/apis/scim"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ScimCommands struct {
@@ -32,13 +32,7 @@ type ScimAPI interface {
 
 type ScimAPIFactory func() (ScimAPI, error)
 
-type ScimRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewScimCommands(runtime ScimRuntime, factory ScimAPIFactory) ScimCommands {
+func NewScimCommands(runtime core.Runtime, factory ScimAPIFactory) ScimCommands {
 	var commands ScimCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -59,7 +53,7 @@ type ScimListCommand struct {
 	Page    *int "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	factory ScimAPIFactory
-	runtime ScimRuntime
+	runtime core.Runtime
 }
 
 func (c *ScimListCommand) Run(ctx *kong.Context) error {
@@ -70,10 +64,7 @@ func (c *ScimListCommand) Run(ctx *kong.Context) error {
 	if c.PerPage != nil {
 		request.PerPage = c.PerPage
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -87,17 +78,14 @@ func (c *ScimListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ScimCreateCommand struct {
 	Request *string "help:\"ユーザープロビジョニング設定の JSON。name を指定し、直接または @path.json で読み込みます。\""
 	Name    *string "name:\"name\" help:\"必須: 設定名。\""
 	factory ScimAPIFactory
-	runtime ScimRuntime
+	runtime core.Runtime
 }
 
 func (c *ScimCreateCommand) Run(ctx *kong.Context) error {
@@ -108,10 +96,7 @@ func (c *ScimCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &scim.CreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -125,10 +110,7 @@ func (c *ScimCreateCommand) Run(ctx *kong.Context) error {
 			request.Name = *c.Name
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -142,23 +124,17 @@ func (c *ScimCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ScimReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"読み取る設定 ID。\""
 	factory ScimAPIFactory
-	runtime ScimRuntime
+	runtime core.Runtime
 }
 
 func (c *ScimReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -172,10 +148,7 @@ func (c *ScimReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ScimUpdateCommand struct {
@@ -183,7 +156,7 @@ type ScimUpdateCommand struct {
 	Request *string "help:\"更新後の設定名を含む JSON。name は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
 	Name    *string "name:\"name\" help:\"必須: 更新後の設定名。\""
 	factory ScimAPIFactory
-	runtime ScimRuntime
+	runtime core.Runtime
 }
 
 func (c *ScimUpdateCommand) Run(ctx *kong.Context) error {
@@ -194,10 +167,7 @@ func (c *ScimUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &scim.UpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -211,10 +181,7 @@ func (c *ScimUpdateCommand) Run(ctx *kong.Context) error {
 			request.Name = *c.Name
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -228,16 +195,13 @@ func (c *ScimUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ScimDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除する設定 ID。\""
 	factory ScimAPIFactory
-	runtime ScimRuntime
+	runtime core.Runtime
 }
 
 func (c *ScimDeleteCommand) Run(ctx *kong.Context) error {
@@ -254,14 +218,11 @@ func (c *ScimDeleteCommand) Run(ctx *kong.Context) error {
 type ScimRegenerateTokenCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"トークンを再発行する設定 ID。\""
 	factory ScimAPIFactory
-	runtime ScimRuntime
+	runtime core.Runtime
 }
 
 func (c *ScimRegenerateTokenCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -275,8 +236,5 @@ func (c *ScimRegenerateTokenCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

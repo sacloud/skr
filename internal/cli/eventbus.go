@@ -25,10 +25,7 @@ import (
 // 出力処理は CLI 共通の実装を、API クライアントは factory 関数で注入します。
 func (c *cli) initEventbus() {
 	c.Eventbus = eventbus.NewCommands(
-		eventbus.Runtime{
-			ValidateOutput: validateOutput,
-			WriteOutput:    writeOutput,
-		},
+		apiRuntime(),
 		func() (*eventbusapi.Service, error) {
 			return newEventbusService(c.Trace)
 		},

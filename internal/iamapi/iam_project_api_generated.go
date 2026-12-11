@@ -6,10 +6,10 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	project "github.com/sacloud/sacloud-sdk-go/api/iam/apis/project"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ProjectCommands struct {
@@ -32,13 +32,7 @@ type ProjectAPI interface {
 
 type ProjectAPIFactory func() (ProjectAPI, error)
 
-type ProjectRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewProjectCommands(runtime ProjectRuntime, factory ProjectAPIFactory) ProjectCommands {
+func NewProjectCommands(runtime core.Runtime, factory ProjectAPIFactory) ProjectCommands {
 	var commands ProjectCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -62,7 +56,7 @@ type ProjectListCommand struct {
 	IamRole        *string "name:\"iam-role\" help:\"任意: IAM ロール ID で絞り込みます。\""
 	ParentFolderID *int    "name:\"parent-folder-id\" help:\"任意: 親フォルダ ID で絞り込みます。\""
 	factory        ProjectAPIFactory
-	runtime        ProjectRuntime
+	runtime        core.Runtime
 }
 
 func (c *ProjectListCommand) Run(ctx *kong.Context) error {
@@ -83,10 +77,7 @@ func (c *ProjectListCommand) Run(ctx *kong.Context) error {
 	if c.ParentFolderID != nil {
 		request.ParentFolderID = c.ParentFolderID
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -100,10 +91,7 @@ func (c *ProjectListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ProjectCreateCommand struct {
@@ -113,7 +101,7 @@ type ProjectCreateCommand struct {
 	Description    *string "name:\"description\" help:\"必須: プロジェクトの説明。\""
 	ParentFolderID *int    "name:\"parent-folder-id\" help:\"任意: 親フォルダ ID。\""
 	factory        ProjectAPIFactory
-	runtime        ProjectRuntime
+	runtime        core.Runtime
 }
 
 func (c *ProjectCreateCommand) Run(ctx *kong.Context) error {
@@ -127,10 +115,7 @@ func (c *ProjectCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &project.CreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -159,10 +144,7 @@ func (c *ProjectCreateCommand) Run(ctx *kong.Context) error {
 			request.ParentFolderID = c.ParentFolderID
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -176,23 +158,17 @@ func (c *ProjectCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ProjectReadCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"読み取るプロジェクト ID。\""
 	factory ProjectAPIFactory
-	runtime ProjectRuntime
+	runtime core.Runtime
 }
 
 func (c *ProjectReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -206,10 +182,7 @@ func (c *ProjectReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ProjectUpdateCommand struct {
@@ -217,14 +190,11 @@ type ProjectUpdateCommand struct {
 	Name        string "name:\"name\" help:\"更新後のプロジェクト名。\" required:\"\""
 	Description string "name:\"description\" help:\"更新後の説明。\" required:\"\""
 	factory     ProjectAPIFactory
-	runtime     ProjectRuntime
+	runtime     core.Runtime
 }
 
 func (c *ProjectUpdateCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -238,17 +208,14 @@ func (c *ProjectUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ProjectMoveCommand struct {
 	IDs            []int "name:\"ids\" help:\"移動するプロジェクト ID をカンマ区切りで指定します。\" required:\"\""
 	ParentFolderID *int  "name:\"parent-folder-id\" help:\"必須: 移動先フォルダ ID。\" required:\"\""
 	factory        ProjectAPIFactory
-	runtime        ProjectRuntime
+	runtime        core.Runtime
 }
 
 func (c *ProjectMoveCommand) Run(ctx *kong.Context) error {
@@ -265,7 +232,7 @@ func (c *ProjectMoveCommand) Run(ctx *kong.Context) error {
 type ProjectDeleteCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"削除するプロジェクト ID。\""
 	factory ProjectAPIFactory
-	runtime ProjectRuntime
+	runtime core.Runtime
 }
 
 func (c *ProjectDeleteCommand) Run(ctx *kong.Context) error {

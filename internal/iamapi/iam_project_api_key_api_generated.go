@@ -6,10 +6,10 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	projectapikey "github.com/sacloud/sacloud-sdk-go/api/iam/apis/projectapikey"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ProjectAPIKeyCommands struct {
@@ -30,13 +30,7 @@ type ProjectAPIKeyAPI interface {
 
 type ProjectAPIKeyAPIFactory func() (ProjectAPIKeyAPI, error)
 
-type ProjectAPIKeyRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewProjectAPIKeyCommands(runtime ProjectAPIKeyRuntime, factory ProjectAPIKeyAPIFactory) ProjectAPIKeyCommands {
+func NewProjectAPIKeyCommands(runtime core.Runtime, factory ProjectAPIKeyAPIFactory) ProjectAPIKeyCommands {
 	var commands ProjectAPIKeyCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -56,7 +50,7 @@ type ProjectAPIKeyListCommand struct {
 	PerPage  *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Ordering *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
 	factory  ProjectAPIKeyAPIFactory
-	runtime  ProjectAPIKeyRuntime
+	runtime  core.Runtime
 }
 
 func (c *ProjectAPIKeyListCommand) Run(ctx *kong.Context) error {
@@ -71,10 +65,7 @@ func (c *ProjectAPIKeyListCommand) Run(ctx *kong.Context) error {
 		value := v1.ListApiKeysOrdering(*c.Ordering)
 		request.Ordering = &value
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -88,16 +79,13 @@ func (c *ProjectAPIKeyListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ProjectAPIKeyCreateCommand struct {
 	Request *string "help:\"API キー作成リクエスト全体を JSON で指定します。必須の project_id、name、description、IAM ロール配列 iam_roles を含めてください。シングルサーバコントロールパネルで使うキーは server_resource_id と zone_id も指定します（https://manual.sakura.ad.jp/cloud/api/apikey.html）。直接指定するか @path.json で読み込みます。レスポンスには秘密情報（アクセストークンとシークレット）が含まれるため、出力を安全に保管してください。\""
 	factory ProjectAPIKeyAPIFactory
-	runtime ProjectAPIKeyRuntime
+	runtime core.Runtime
 }
 
 func (c *ProjectAPIKeyCreateCommand) Run(ctx *kong.Context) error {
@@ -107,19 +95,13 @@ func (c *ProjectAPIKeyCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &projectapikey.CreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -133,23 +115,17 @@ func (c *ProjectAPIKeyCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ProjectAPIKeyReadCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"読み取る API キー ID。\""
 	factory ProjectAPIKeyAPIFactory
-	runtime ProjectAPIKeyRuntime
+	runtime core.Runtime
 }
 
 func (c *ProjectAPIKeyReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -163,17 +139,14 @@ func (c *ProjectAPIKeyReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ProjectAPIKeyUpdateCommand struct {
 	ID      int     "arg:\"\" name:\"id\" help:\"更新する API キー ID。\""
 	Request *string "help:\"変更後の API キー設定全体を含む JSON。直接指定するか @path.json で読み込みます。\""
 	factory ProjectAPIKeyAPIFactory
-	runtime ProjectAPIKeyRuntime
+	runtime core.Runtime
 }
 
 func (c *ProjectAPIKeyUpdateCommand) Run(ctx *kong.Context) error {
@@ -183,19 +156,13 @@ func (c *ProjectAPIKeyUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &projectapikey.UpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -209,16 +176,13 @@ func (c *ProjectAPIKeyUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ProjectAPIKeyDeleteCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"削除する API キー ID。\""
 	factory ProjectAPIKeyAPIFactory
-	runtime ProjectAPIKeyRuntime
+	runtime core.Runtime
 }
 
 func (c *ProjectAPIKeyDeleteCommand) Run(ctx *kong.Context) error {

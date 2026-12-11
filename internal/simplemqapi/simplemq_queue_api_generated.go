@@ -6,9 +6,9 @@ package simplemqapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	queue "github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/queue"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type QueueCommands struct {
@@ -35,13 +35,7 @@ type QueueAPI interface {
 
 type QueueAPIFactory func() (QueueAPI, error)
 
-type QueueRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewQueueCommands(runtime QueueRuntime, factory QueueAPIFactory) QueueCommands {
+func NewQueueCommands(runtime core.Runtime, factory QueueAPIFactory) QueueCommands {
 	var commands QueueCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -64,14 +58,11 @@ func NewQueueCommands(runtime QueueRuntime, factory QueueAPIFactory) QueueComman
 
 type QueueListCommand struct {
 	factory QueueAPIFactory
-	runtime QueueRuntime
+	runtime core.Runtime
 }
 
 func (c *QueueListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -85,23 +76,17 @@ func (c *QueueListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type QueueReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"list-queues の出力にあるキュー ID。\""
 	factory QueueAPIFactory
-	runtime QueueRuntime
+	runtime core.Runtime
 }
 
 func (c *QueueReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -115,16 +100,13 @@ func (c *QueueReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type QueueDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除するキュー ID。\""
 	factory QueueAPIFactory
-	runtime QueueRuntime
+	runtime core.Runtime
 }
 
 func (c *QueueDeleteCommand) Run(ctx *kong.Context) error {
@@ -141,7 +123,7 @@ func (c *QueueDeleteCommand) Run(ctx *kong.Context) error {
 type QueueClearMessagesCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"メッセージをすべて削除するキュー ID。\""
 	factory QueueAPIFactory
-	runtime QueueRuntime
+	runtime core.Runtime
 }
 
 func (c *QueueClearMessagesCommand) Run(ctx *kong.Context) error {

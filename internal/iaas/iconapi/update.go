@@ -20,6 +20,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type UpdateCommand struct {
@@ -28,7 +29,7 @@ type UpdateCommand struct {
 	Name    *string   `name:"name" help:"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。"`
 	Tags    *[]string `name:"tags" sep:"," help:"任意: タグ。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *UpdateCommand) Run(ctx *kong.Context) error {

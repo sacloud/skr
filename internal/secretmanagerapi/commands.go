@@ -26,6 +26,7 @@ import (
 	"github.com/alecthomas/kong"
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/secretmanager/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -43,11 +44,11 @@ type SecretCreateCommand struct {
 	Name      *string `name:"name" required:"" help:"必須: シークレット名 (1〜255 文字)。例: db-password"`
 	ValueFile *string `name:"value-file" required:"" help:"必須: シークレットの値のファイル。- の場合は標準入力から読み込みます。前後の空白は除去されます。値を直接引数に指定することはできません。"`
 	factory   SecretAPIFactory
-	runtime   SecretRuntime
+	runtime   core.Runtime
 }
 
 func (c *SecretCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.Name == nil {
@@ -76,7 +77,7 @@ func (c *SecretCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.runtime.writeOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 // SecretUnveilCommand はシークレットの値を取得するコマンドです。値をそのまま
@@ -86,7 +87,7 @@ type SecretUnveilCommand struct {
 	Name    string `arg:"" help:"取得するシークレット名。"`
 	Version *int   `name:"secret-version" help:"任意: 取得するバージョン番号。省略すると最新バージョンを取得します。"`
 	factory SecretAPIFactory
-	runtime SecretRuntime
+	runtime core.Runtime
 }
 
 func (c *SecretUnveilCommand) Run(ctx *kong.Context) error {
@@ -153,20 +154,6 @@ func NewSecretAPI(trace bool) (SecretAPI, error) {
 		return nil, err
 	}
 	return &secretOp{client: smClient}, nil
-}
-
-func (r SecretRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r SecretRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
 }
 
 // secretValue はシークレットの値を正規化します。前後の空白は除去します。

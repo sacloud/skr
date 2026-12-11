@@ -22,6 +22,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	localrouter "github.com/sacloud/sacloud-sdk-go/service/iaas/localrouter"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type API interface {
@@ -47,13 +48,6 @@ type UpdateSettingsRequest struct {
 	StaticRoutes *[]*iaas.LocalRouterStaticRoute
 }
 
-type Runtime struct {
-	DecodeRequest          func(string, any) error
-	DecodeProtectedRequest func(string, any) error
-	ValidateOutput         func(*kong.Context) error
-	WriteOutput            func(*kong.Context, any) error
-}
-
 type Commands struct {
 	Find               FindCommand               `cmd:"" help:"ローカルルータを検索します。例: skr local-router-api find --name example"`
 	Create             CreateCommand             `cmd:"" help:"ローカルルータを作成します。スイッチ接続は --switch-id とインターフェースのフラグ、スタティックルートは --static-route を繰り返して指定します。ピア設定など複雑な設定には --request JSON を使います。接続設定を指定する場合はスイッチとインターフェースの両方が必要です。"`
@@ -65,7 +59,7 @@ type Commands struct {
 	MonitorLocalRouter MonitorLocalRouterCommand `cmd:"" help:"ローカルルータのトラフィックモニタリングを取得します。"`
 }
 
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	return Commands{
 		Find:               FindCommand{runtime: runtime, factory: factory},
 		Create:             CreateCommand{runtime: runtime, factory: factory},
@@ -85,7 +79,7 @@ type FindCommand struct {
 	Count   *int      `name:"count" help:"任意: 取得件数。"`
 	From    *int      `name:"from" help:"任意: 取得開始位置。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *FindCommand) hasFlags() bool {
@@ -135,7 +129,7 @@ type ReadCommand struct {
 	Request *string `help:"個別フラグと併用できません。ReadRequest JSON を直接または @path.json で指定します。"`
 	ID      *int64  `name:"id" help:"必須: ローカルルータ ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ReadCommand) Run(ctx *kong.Context) error {
@@ -183,7 +177,7 @@ type CreateCommand struct {
 	InterfaceVRID             *int      `name:"interface-vrid" help:"任意: VRRP のグループ ID (API の Interface.VRID)。"`
 	StaticRoutes              []string  `name:"static-route" sep:"none" help:"任意: スタティックルートを追加します。形式: prefix=CIDR,next-hop=IP。prefix と next-hop は必須です。繰り返し指定できます。"`
 	factory                   APIFactory
-	runtime                   Runtime
+	runtime                   core.Runtime
 }
 
 func (c *CreateCommand) hasFlags() bool {
@@ -257,7 +251,7 @@ type UpdateCommand struct {
 	InterfaceVRID             *int      `name:"interface-vrid" help:"任意: VRRP のグループ ID (API の Interface.VRID)。"`
 	StaticRoutes              []string  `name:"static-route" sep:"none" help:"任意: スタティックルート一覧全体を置き換えます。形式: prefix=CIDR,next-hop=IP。prefix と next-hop は必須です。繰り返し指定できます。"`
 	factory                   APIFactory
-	runtime                   Runtime
+	runtime                   core.Runtime
 }
 
 func (c *UpdateCommand) hasFlags() bool {
@@ -328,7 +322,7 @@ type UpdateSettingsCommand struct {
 	InterfaceVRID             *int     `name:"interface-vrid" help:"任意: VRRP のグループ ID (API の Interface.VRID)。"`
 	StaticRoutes              []string `name:"static-route" sep:"none" help:"任意: スタティックルート一覧全体を置き換えます。形式: prefix=CIDR,next-hop=IP。prefix と next-hop は必須です。繰り返し指定できます。"`
 	factory                   APIFactory
-	runtime                   Runtime
+	runtime                   core.Runtime
 }
 
 func (c *UpdateSettingsCommand) hasFlags() bool {
@@ -390,7 +384,7 @@ type DeleteCommand struct {
 	ID             *int64  `name:"id" help:"必須: 削除するローカルルータ ID。"`
 	FailIfNotFound *bool   `name:"fail-if-not-found" help:"対象が存在しない場合にエラーにします。"`
 	factory        APIFactory
-	runtime        Runtime
+	runtime        core.Runtime
 }
 
 func (c *DeleteCommand) Run(_ *kong.Context) error {
@@ -422,7 +416,7 @@ type HealthStatusCommand struct {
 	Request *string `help:"個別フラグと併用できません。HealthRequest JSON を直接または @path.json で指定します。"`
 	ID      *int64  `name:"id" help:"必須: ローカルルータ ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *HealthStatusCommand) Run(ctx *kong.Context) error {
@@ -461,7 +455,7 @@ type MonitorLocalRouterCommand struct {
 	Start   *string `name:"start" help:"任意: 取得開始時刻 (RFC3339 形式)。未指定時は end の1時間前です。"`
 	End     *string `name:"end" help:"任意: 取得終了時刻 (RFC3339 形式)。未指定時は現在時刻です。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *MonitorLocalRouterCommand) hasFlags() bool {
@@ -523,28 +517,28 @@ func newAPI(factory APIFactory, label string) (API, error) {
 	return factory()
 }
 
-func decodeRequest(runtime Runtime, input string, destination any) error {
+func decodeRequest(runtime core.Runtime, input string, destination any) error {
 	if runtime.DecodeRequest == nil {
 		return fmt.Errorf("リクエストのデコードが設定されていません")
 	}
 	return runtime.DecodeRequest(input, destination)
 }
 
-func decodeProtectedRequest(runtime Runtime, input string, destination any) error {
+func decodeProtectedRequest(runtime core.Runtime, input string, destination any) error {
 	if runtime.DecodeProtectedRequest == nil {
 		return fmt.Errorf("リクエストのデコードが設定されていません")
 	}
 	return runtime.DecodeProtectedRequest(input, destination)
 }
 
-func validateOutput(runtime Runtime, ctx *kong.Context) error {
+func validateOutput(runtime core.Runtime, ctx *kong.Context) error {
 	if runtime.ValidateOutput == nil {
 		return nil
 	}
 	return runtime.ValidateOutput(ctx)
 }
 
-func writeOutput(runtime Runtime, ctx *kong.Context, result any) error {
+func writeOutput(runtime core.Runtime, ctx *kong.Context, result any) error {
 	if runtime.WriteOutput == nil {
 		return nil
 	}

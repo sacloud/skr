@@ -28,6 +28,7 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -113,8 +114,8 @@ func (f *fakeDatabaseAPI) ListParameterWithContext(context.Context, *ListParamet
 }
 
 // testRuntime は出力処理をスタブに差し替えた Runtime です。
-func testRuntime() Runtime {
-	return Runtime{
+func testRuntime() core.Runtime {
+	return core.Runtime{
 		DecodeRequest:  decodeTestRequest,
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput: func(ctx *kong.Context, value any) error {

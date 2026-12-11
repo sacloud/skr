@@ -21,6 +21,7 @@ import (
 	"github.com/alecthomas/kong"
 	simplenotification "github.com/sacloud/sacloud-sdk-go/api/simple-notification"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -113,7 +114,7 @@ type notificationSourceLister interface {
 type CommonServiceItemReadStatusCommand struct {
 	ID      string `arg:"" help:"ステータスを確認する通知先 ID。"`
 	factory CommonServiceItemAPIFactory
-	runtime CommonServiceItemRuntime
+	runtime core.Runtime
 }
 
 func (c *CommonServiceItemReadStatusCommand) Run(ctx *kong.Context) error {
@@ -152,7 +153,7 @@ type CommonServiceItemSendMessageCommand struct {
 	Request *string `help:"Message を含む JSON を直接または @path.json で指定するか、--message を指定します。--request と個別フラグは併用できません。例: send-notification GROUP-ID --message 'テスト通知'"`
 	Message *string `name:"message" help:"必須: 通知するメッセージ。API の Message フィールドに対応します。"`
 	factory CommonServiceItemAPIFactory
-	runtime CommonServiceItemRuntime
+	runtime core.Runtime
 }
 
 func (c *CommonServiceItemSendMessageCommand) Run(ctx *kong.Context) error {
@@ -211,7 +212,7 @@ func (c *CommonServiceItemSendMessageCommand) Run(ctx *kong.Context) error {
 type CommonServiceItemReorderCommand struct {
 	Request *string `help:"ルーティング順序の変更に使う JSON を直接または @path.json で指定します。"`
 	factory CommonServiceItemAPIFactory
-	runtime CommonServiceItemRuntime
+	runtime core.Runtime
 }
 
 func (c *CommonServiceItemReorderCommand) Run(ctx *kong.Context) error {
@@ -257,7 +258,7 @@ func (c *CommonServiceItemReorderCommand) Run(ctx *kong.Context) error {
 // 種別を saknoticerouting に固定します。
 type CommonServiceItemListSourceCommand struct {
 	factory CommonServiceItemAPIFactory
-	runtime CommonServiceItemRuntime
+	runtime core.Runtime
 }
 
 func (c *CommonServiceItemListSourceCommand) Run(ctx *kong.Context) error {

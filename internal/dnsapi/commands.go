@@ -22,6 +22,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/sacloud-sdk-go/service/iaas/dns"
+	"github.com/sacloud/skr/internal/core"
 )
 
 // API は DNS の操作を公開するサービスのインターフェースです。
@@ -36,13 +37,6 @@ type API interface {
 // APIFactory は API を構築する関数です。
 type APIFactory func() (API, error)
 
-// Runtime は CLI 共通のリクエスト処理と出力処理を受け取ります。
-type Runtime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
 type Commands struct {
 	Find   FindCommand   `cmd:"" help:"DNS ゾーンを検索します。--name はゾーン名の部分一致検索です。例: skr dns-api find --name example"`
 	Read   ReadCommand   `cmd:"" help:"指定した ID の DNS ゾーンを読み取ります。レコード一覧と権威 DNS サーバーも返します。例: skr dns-api read --id 123456789012"`
@@ -52,7 +46,7 @@ type Commands struct {
 }
 
 // NewCommands は各コマンドに Runtime と APIFactory を注入します。
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	return Commands{
 		Find:   FindCommand{runtime: runtime, factory: factory},
 		Read:   ReadCommand{runtime: runtime, factory: factory},
@@ -107,7 +101,7 @@ type FindCommand struct {
 	Count   *int      `name:"count" help:"任意: 取得件数。"`
 	From    *int      `name:"from" help:"任意: 取得開始位置。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *FindCommand) hasFlags() bool {
@@ -155,7 +149,7 @@ type ReadCommand struct {
 	Request *string `help:"個別フラグと併用できません。ReadRequest JSON を直接または @path.json で指定します。"`
 	ID      *int64  `name:"id" help:"必須: DNS ゾーン ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ReadCommand) newAPI() (API, error) {
@@ -174,7 +168,7 @@ type CreateCommand struct {
 	Records                   []string  `name:"record" sep:"none" help:"任意: 作成時に登録するレコード。形式: name=レコード名,type=レコード種別,rdata=レコード値,ttl=秒。繰り返し指定できます。type には A, AAAA, ALIAS, CNAME, NS, MX, TXT, SRV, CAA, HTTPS, SVCB, PTR を指定できます。"`
 	MonitoringSuiteLogEnabled *bool     `name:"monitoring-suite-log-enabled" help:"任意: モニタリングスイートへのログ連携を有効にします。"`
 	factory                   APIFactory
-	runtime                   Runtime
+	runtime                   core.Runtime
 }
 
 func (c *CreateCommand) hasFlags() bool {
@@ -232,7 +226,7 @@ type UpdateCommand struct {
 	Records                   []string  `name:"record" sep:"none" help:"任意: レコード一覧全体を置き換えます。形式: name=レコード名,type=レコード種別,rdata=レコード値,ttl=秒。繰り返し指定できます。指定しない場合は既存のレコードを維持します。"`
 	MonitoringSuiteLogEnabled *bool     `name:"monitoring-suite-log-enabled" help:"任意: モニタリングスイートへのログ連携を有効／無効にします。"`
 	factory                   APIFactory
-	runtime                   Runtime
+	runtime                   core.Runtime
 }
 
 func (c *UpdateCommand) hasFlags() bool {
@@ -295,7 +289,7 @@ type DeleteCommand struct {
 	ID             *int64  `name:"id" help:"必須: 削除する DNS ゾーン ID。"`
 	FailIfNotFound *bool   `name:"fail-if-not-found" help:"対象が存在しない場合にエラーにします。"`
 	factory        APIFactory
-	runtime        Runtime
+	runtime        core.Runtime
 }
 
 func (c *DeleteCommand) Run(_ *kong.Context) error {
@@ -326,21 +320,21 @@ func (c *DeleteCommand) Run(_ *kong.Context) error {
 	return api.DeleteWithContext(context.Background(), request)
 }
 
-func decodeRequest(runtime Runtime, input string, destination any) error {
+func decodeRequest(runtime core.Runtime, input string, destination any) error {
 	if runtime.DecodeRequest == nil {
 		return fmt.Errorf("DNS リクエスト処理が設定されていません")
 	}
 	return runtime.DecodeRequest(input, destination)
 }
 
-func validateOutput(runtime Runtime, ctx *kong.Context) error {
+func validateOutput(runtime core.Runtime, ctx *kong.Context) error {
 	if runtime.ValidateOutput == nil {
 		return fmt.Errorf("DNS API 出力処理が設定されていません")
 	}
 	return runtime.ValidateOutput(ctx)
 }
 
-func writeOutput(runtime Runtime, ctx *kong.Context, result any) error {
+func writeOutput(runtime core.Runtime, ctx *kong.Context, result any) error {
 	if runtime.WriteOutput == nil {
 		return fmt.Errorf("DNS API 出力処理が設定されていません")
 	}

@@ -6,9 +6,9 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type User2FACommands struct {
@@ -33,13 +33,7 @@ type User2FAAPI interface {
 
 type User2FAAPIFactory func(UserID int) (User2FAAPI, error)
 
-type User2FARuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewUser2FACommands(runtime User2FARuntime, factory User2FAAPIFactory) User2FACommands {
+func NewUser2FACommands(runtime core.Runtime, factory User2FAAPIFactory) User2FACommands {
 	var commands User2FACommands
 	commands.DeactivateOTP.runtime = runtime
 	commands.DeactivateOTP.factory = factory
@@ -61,7 +55,7 @@ func NewUser2FACommands(runtime User2FARuntime, factory User2FAAPIFactory) User2
 type User2FADeactivateOTPCommand struct {
 	UserID  int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	factory User2FAAPIFactory
-	runtime User2FARuntime
+	runtime core.Runtime
 }
 
 func (c *User2FADeactivateOTPCommand) Run(ctx *kong.Context) error {
@@ -78,14 +72,11 @@ func (c *User2FADeactivateOTPCommand) Run(ctx *kong.Context) error {
 type User2FAListTrustedDevicesCommand struct {
 	UserID  int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	factory User2FAAPIFactory
-	runtime User2FARuntime
+	runtime core.Runtime
 }
 
 func (c *User2FAListTrustedDevicesCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -99,17 +90,14 @@ func (c *User2FAListTrustedDevicesCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type User2FADeleteTrustedDeviceCommand struct {
 	UserID          int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	TrustedDeviceID int "arg:\"\" name:\"trusted-device-id\" help:\"削除する信頼済みデバイス ID。\""
 	factory         User2FAAPIFactory
-	runtime         User2FARuntime
+	runtime         core.Runtime
 }
 
 func (c *User2FADeleteTrustedDeviceCommand) Run(ctx *kong.Context) error {
@@ -126,7 +114,7 @@ func (c *User2FADeleteTrustedDeviceCommand) Run(ctx *kong.Context) error {
 type User2FAClearTrustedDevicesCommand struct {
 	UserID  int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	factory User2FAAPIFactory
-	runtime User2FARuntime
+	runtime core.Runtime
 }
 
 func (c *User2FAClearTrustedDevicesCommand) Run(ctx *kong.Context) error {
@@ -143,14 +131,11 @@ func (c *User2FAClearTrustedDevicesCommand) Run(ctx *kong.Context) error {
 type User2FAListSecurityKeysCommand struct {
 	UserID  int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	factory User2FAAPIFactory
-	runtime User2FARuntime
+	runtime core.Runtime
 }
 
 func (c *User2FAListSecurityKeysCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -164,24 +149,18 @@ func (c *User2FAListSecurityKeysCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type User2FAReadSecurityKeyCommand struct {
 	UserID        int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	SecurityKeyID int "arg:\"\" name:\"security-key-id\" help:\"読み取るセキュリティキー ID。\""
 	factory       User2FAAPIFactory
-	runtime       User2FARuntime
+	runtime       core.Runtime
 }
 
 func (c *User2FAReadSecurityKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -195,17 +174,14 @@ func (c *User2FAReadSecurityKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type User2FADeleteSecurityKeyCommand struct {
 	UserID        int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	SecurityKeyID int "arg:\"\" name:\"security-key-id\" help:\"削除するセキュリティキー ID。\""
 	factory       User2FAAPIFactory
-	runtime       User2FARuntime
+	runtime       core.Runtime
 }
 
 func (c *User2FADeleteSecurityKeyCommand) Run(ctx *kong.Context) error {

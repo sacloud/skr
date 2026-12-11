@@ -6,11 +6,11 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	serviceprincipal "github.com/sacloud/sacloud-sdk-go/api/iam/apis/serviceprincipal"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ServicePrincipalCommands struct {
@@ -43,13 +43,7 @@ type ServicePrincipalAPI interface {
 
 type ServicePrincipalAPIFactory func() (ServicePrincipalAPI, error)
 
-type ServicePrincipalRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewServicePrincipalCommands(runtime ServicePrincipalRuntime, factory ServicePrincipalAPIFactory) ServicePrincipalCommands {
+func NewServicePrincipalCommands(runtime core.Runtime, factory ServicePrincipalAPIFactory) ServicePrincipalCommands {
 	var commands ServicePrincipalCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -82,7 +76,7 @@ type ServicePrincipalListCommand struct {
 	ProjectID *int    "name:\"project-id\" help:\"任意: プロジェクト ID で絞り込みます。\""
 	Ordering  *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
 	factory   ServicePrincipalAPIFactory
-	runtime   ServicePrincipalRuntime
+	runtime   core.Runtime
 }
 
 func (c *ServicePrincipalListCommand) Run(ctx *kong.Context) error {
@@ -100,10 +94,7 @@ func (c *ServicePrincipalListCommand) Run(ctx *kong.Context) error {
 		value := v1.ListServicePrincipalsOrdering(*c.Ordering)
 		request.Ordering = &value
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -117,10 +108,7 @@ func (c *ServicePrincipalListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ServicePrincipalCreateCommand struct {
@@ -129,7 +117,7 @@ type ServicePrincipalCreateCommand struct {
 	Name        *string "name:\"name\" help:\"必須: サービスプリンシパル名。\""
 	Description *string "name:\"description\" help:\"必須: サービスプリンシパルの説明。\""
 	factory     ServicePrincipalAPIFactory
-	runtime     ServicePrincipalRuntime
+	runtime     core.Runtime
 }
 
 func (c *ServicePrincipalCreateCommand) Run(ctx *kong.Context) error {
@@ -142,10 +130,7 @@ func (c *ServicePrincipalCreateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &serviceprincipal.CreateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -171,10 +156,7 @@ func (c *ServicePrincipalCreateCommand) Run(ctx *kong.Context) error {
 			request.Description = *c.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -188,23 +170,17 @@ func (c *ServicePrincipalCreateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ServicePrincipalReadCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"読み取るサービスプリンシパル ID。\""
 	factory ServicePrincipalAPIFactory
-	runtime ServicePrincipalRuntime
+	runtime core.Runtime
 }
 
 func (c *ServicePrincipalReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -218,10 +194,7 @@ func (c *ServicePrincipalReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ServicePrincipalUpdateCommand struct {
@@ -230,7 +203,7 @@ type ServicePrincipalUpdateCommand struct {
 	Name        *string "name:\"name\" help:\"必須: 更新後のサービスプリンシパル名。\""
 	Description *string "name:\"description\" help:\"必須: 更新後のサービスプリンシパルの説明。\""
 	factory     ServicePrincipalAPIFactory
-	runtime     ServicePrincipalRuntime
+	runtime     core.Runtime
 }
 
 func (c *ServicePrincipalUpdateCommand) Run(ctx *kong.Context) error {
@@ -242,10 +215,7 @@ func (c *ServicePrincipalUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &serviceprincipal.UpdateParams{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -266,10 +236,7 @@ func (c *ServicePrincipalUpdateCommand) Run(ctx *kong.Context) error {
 			request.Description = value
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -283,16 +250,13 @@ func (c *ServicePrincipalUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ServicePrincipalDeleteCommand struct {
 	ID      int "arg:\"\" name:\"id\" help:\"削除するサービスプリンシパル ID。\""
 	factory ServicePrincipalAPIFactory
-	runtime ServicePrincipalRuntime
+	runtime core.Runtime
 }
 
 func (c *ServicePrincipalDeleteCommand) Run(ctx *kong.Context) error {
@@ -312,7 +276,7 @@ type ServicePrincipalListKeysCommand struct {
 	PerPage  *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Ordering *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
 	factory  ServicePrincipalAPIFactory
-	runtime  ServicePrincipalRuntime
+	runtime  core.Runtime
 }
 
 func (c *ServicePrincipalListKeysCommand) Run(ctx *kong.Context) error {
@@ -327,10 +291,7 @@ func (c *ServicePrincipalListKeysCommand) Run(ctx *kong.Context) error {
 		value := v1.ListServicePrincipalKeysOrdering(*c.Ordering)
 		request.Ordering = &value
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -344,24 +305,18 @@ func (c *ServicePrincipalListKeysCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ServicePrincipalEnableKeyCommand struct {
 	ID      int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
 	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"有効化するキー ID。\""
 	factory ServicePrincipalAPIFactory
-	runtime ServicePrincipalRuntime
+	runtime core.Runtime
 }
 
 func (c *ServicePrincipalEnableKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -375,24 +330,18 @@ func (c *ServicePrincipalEnableKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ServicePrincipalDisableKeyCommand struct {
 	ID      int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
 	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"無効化するキー ID。\""
 	factory ServicePrincipalAPIFactory
-	runtime ServicePrincipalRuntime
+	runtime core.Runtime
 }
 
 func (c *ServicePrincipalDisableKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -406,17 +355,14 @@ func (c *ServicePrincipalDisableKeyCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type ServicePrincipalDeleteKeyCommand struct {
 	ID      int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
 	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するキー ID。\""
 	factory ServicePrincipalAPIFactory
-	runtime ServicePrincipalRuntime
+	runtime core.Runtime
 }
 
 func (c *ServicePrincipalDeleteKeyCommand) Run(ctx *kong.Context) error {

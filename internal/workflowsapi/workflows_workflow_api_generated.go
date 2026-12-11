@@ -6,9 +6,9 @@ package workflowsapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type WorkflowCommands struct {
@@ -31,14 +31,7 @@ type WorkflowAPI interface {
 
 type WorkflowAPIFactory func() (WorkflowAPI, error)
 
-type WorkflowRuntime struct {
-	DecodeRequest        func(string, any) error
-	ValidateOutput       func(*kong.Context) error
-	WriteOutput          func(*kong.Context, any) error
-	SetPatchWorkflowTags func(*WorkflowUpdateCommand, *v1.PatchWorkflowReq) error
-}
-
-func NewWorkflowCommands(runtime WorkflowRuntime, factory WorkflowAPIFactory) WorkflowCommands {
+func NewWorkflowCommands(runtime core.Runtime, factory WorkflowAPIFactory) WorkflowCommands {
 	var commands WorkflowCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
@@ -64,7 +57,7 @@ type WorkflowListCommand struct {
 	Name          *string "name:\"name\" help:\"任意: ワークフロー名で絞り込みます。--name-match-type と組み合わせます。\""
 	NameMatchType *string "name:\"name-match-type\" help:\"任意: --name の一致方法。partial (部分一致)、prefix (前方一致) のいずれか。既定値は partial です。\""
 	factory       WorkflowAPIFactory
-	runtime       WorkflowRuntime
+	runtime       core.Runtime
 }
 
 func (c *WorkflowListCommand) Run(ctx *kong.Context) error {
@@ -100,10 +93,7 @@ func (c *WorkflowListCommand) Run(ctx *kong.Context) error {
 	if err := ValidateWorkflowListRequest(request); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -117,10 +107,7 @@ func (c *WorkflowListCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowListSuggestCommand struct {
@@ -130,7 +117,7 @@ type WorkflowListSuggestCommand struct {
 	SortBy    *string "name:\"sort-by\" help:\"任意: ソートに使うプロパティ。name、count のいずれか。\""
 	Order     *string "name:\"order\" help:\"任意: ソートの順序。asc または desc。\""
 	factory   WorkflowAPIFactory
-	runtime   WorkflowRuntime
+	runtime   core.Runtime
 }
 
 func (c *WorkflowListSuggestCommand) Run(ctx *kong.Context) error {
@@ -160,10 +147,7 @@ func (c *WorkflowListSuggestCommand) Run(ctx *kong.Context) error {
 	if err := ValidateSuggestionListRequest(request); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -177,23 +161,17 @@ func (c *WorkflowListSuggestCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowReadCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"読み取るワークフロー ID。list-workflows の出力にある ID。\""
 	factory WorkflowAPIFactory
-	runtime WorkflowRuntime
+	runtime core.Runtime
 }
 
 func (c *WorkflowReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -207,10 +185,7 @@ func (c *WorkflowReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowUpdateCommand struct {
@@ -223,7 +198,7 @@ type WorkflowUpdateCommand struct {
 	ConcurrencyMode *string  "name:\"concurrency-mode\" help:\"任意: 同時実行の制御方法。parallel、lock、queue のいずれか。省略するとリクエストに含まれません。\""
 	Tags            []string "name:\"tags\" help:\"任意: 設定するタグ。--tags 名前 の形式で繰り返し指定します。省略するとリクエストに含まれません。\" sep:\"none\""
 	factory         WorkflowAPIFactory
-	runtime         WorkflowRuntime
+	runtime         core.Runtime
 }
 
 func (c *WorkflowUpdateCommand) Run(ctx *kong.Context) error {
@@ -239,10 +214,7 @@ func (c *WorkflowUpdateCommand) Run(ctx *kong.Context) error {
 	}
 	request := &v1.PatchWorkflowReq{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -269,20 +241,14 @@ func (c *WorkflowUpdateCommand) Run(ctx *kong.Context) error {
 			value := NewOptPatchWorkflowConcurrencyMode(*c.ConcurrencyMode)
 			request.ConcurrencyMode = value
 		}
-		if c.runtime.SetPatchWorkflowTags == nil {
-			return fmt.Errorf("API リクエスト入力変換が設定されていません")
-		}
-		if err := c.runtime.SetPatchWorkflowTags(c, request); err != nil {
+		if err := SetPatchWorkflowTags(c, request); err != nil {
 			return err
 		}
 	}
 	if err := ValidatePatchWorkflowRequest(request); err != nil {
 		return err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -296,16 +262,13 @@ func (c *WorkflowUpdateCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowDeleteCommand struct {
 	ID      string "arg:\"\" name:\"id\" help:\"削除するワークフロー ID。\""
 	factory WorkflowAPIFactory
-	runtime WorkflowRuntime
+	runtime core.Runtime
 }
 
 func (c *WorkflowDeleteCommand) Run(ctx *kong.Context) error {

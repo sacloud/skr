@@ -12,19 +12,10 @@ import (
 )
 
 func (c *cli) initSimpleNotificationAPI() {
-	c.SimpleNotificationAPI.History = simplenotificationapi.NewHistoryCommands(simplenotificationapi.HistoryRuntime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (simplenotificationapi.HistoryAPI, error) {
+	c.SimpleNotificationAPI.History = simplenotificationapi.NewHistoryCommands(apiRuntime(), func() (simplenotificationapi.HistoryAPI, error) {
 		return simplenotificationapi.NewHistoryAPI(c.Trace)
 	})
-	c.SimpleNotificationAPI.CommonServiceItem = simplenotificationapi.NewCommonServiceItemCommands(simplenotificationapi.CommonServiceItemRuntime{
-		DecodeRequest:                 simplenotificationapi.DecodeRequest,
-		ValidateOutput:                validateOutput,
-		WriteOutput:                   writeOutput,
-		SetCreateRequestProviderInput: simplenotificationapi.SetCreateRequestProviderInput,
-	}, func(ProviderClass string) (simplenotificationapi.CommonServiceItemAPI, error) {
+	c.SimpleNotificationAPI.CommonServiceItem = simplenotificationapi.NewCommonServiceItemCommands(apiRuntime().WithDecodeRequest(simplenotificationapi.DecodeRequest), func(ProviderClass string) (simplenotificationapi.CommonServiceItemAPI, error) {
 		return simplenotificationapi.NewCommonServiceItemAPI(c.Trace, ProviderClass)
 	})
 }

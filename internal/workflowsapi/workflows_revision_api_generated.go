@@ -6,9 +6,9 @@ package workflowsapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type WorkflowRevisionCommands struct {
@@ -29,13 +29,7 @@ type WorkflowRevisionAPI interface {
 
 type WorkflowRevisionAPIFactory func() (WorkflowRevisionAPI, error)
 
-type WorkflowRevisionRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewWorkflowRevisionCommands(runtime WorkflowRevisionRuntime, factory WorkflowRevisionAPIFactory) WorkflowRevisionCommands {
+func NewWorkflowRevisionCommands(runtime core.Runtime, factory WorkflowRevisionAPIFactory) WorkflowRevisionCommands {
 	var commands WorkflowRevisionCommands
 	commands.Create.runtime = runtime
 	commands.Create.factory = factory
@@ -54,14 +48,11 @@ type WorkflowRevisionReadCommand struct {
 	WorkflowID     string "arg:\"\" name:\"workflow-id\" help:\"読み取るリビジョンが属するワークフロー ID。\""
 	RevisionNumber int    "arg:\"\" name:\"revision-number\" help:\"読み取るリビジョン番号。list-revisions の出力にある RevisionId。\""
 	factory        WorkflowRevisionAPIFactory
-	runtime        WorkflowRevisionRuntime
+	runtime        core.Runtime
 }
 
 func (c *WorkflowRevisionReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -75,10 +66,7 @@ func (c *WorkflowRevisionReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowRevisionUpdateAliasCommand struct {
@@ -87,7 +75,7 @@ type WorkflowRevisionUpdateAliasCommand struct {
 	Request        *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
 	RevisionAlias  *string "name:\"revision-alias\" help:\"設定するエイリアス名。\""
 	factory        WorkflowRevisionAPIFactory
-	runtime        WorkflowRevisionRuntime
+	runtime        core.Runtime
 }
 
 func (c *WorkflowRevisionUpdateAliasCommand) Run(ctx *kong.Context) error {
@@ -98,10 +86,7 @@ func (c *WorkflowRevisionUpdateAliasCommand) Run(ctx *kong.Context) error {
 	}
 	request := &v1.UpdateRevisionAliasReq{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
@@ -112,10 +97,7 @@ func (c *WorkflowRevisionUpdateAliasCommand) Run(ctx *kong.Context) error {
 			request.RevisionAlias = *c.RevisionAlias
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -129,17 +111,14 @@ func (c *WorkflowRevisionUpdateAliasCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type WorkflowRevisionDeleteAliasCommand struct {
 	WorkflowID     string "arg:\"\" name:\"workflow-id\" help:\"エイリアスを削除するリビジョンが属するワークフロー ID。\""
 	RevisionNumber int    "arg:\"\" name:\"revision-number\" help:\"エイリアスを削除するリビジョン番号。\""
 	factory        WorkflowRevisionAPIFactory
-	runtime        WorkflowRevisionRuntime
+	runtime        core.Runtime
 }
 
 func (c *WorkflowRevisionDeleteAliasCommand) Run(ctx *kong.Context) error {

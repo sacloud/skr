@@ -23,10 +23,7 @@ import (
 // initNFS は手書きの高レベル nfs コマンド群を配線します (ADR 0096)。
 func (c *cli) initNFS() {
 	c.NFS = nfs.NewCommands(
-		nfs.Runtime{
-			ValidateOutput: validateOutput,
-			WriteOutput:    writeOutput,
-		},
+		apiRuntime(),
 		func() (*nfs.Service, error) {
 			client, err := iaasclient.New(c.Trace)
 			if err != nil {

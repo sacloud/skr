@@ -22,6 +22,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/sacloud-sdk-go/service/iaas/proxylb"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type API interface {
@@ -40,13 +41,6 @@ type API interface {
 
 type APIFactory func() (API, error)
 
-type Runtime struct {
-	DecodeRequest          func(string, any) error
-	DecodeProtectedRequest func(string, any) error
-	ValidateOutput         func(*kong.Context) error
-	WriteOutput            func(*kong.Context, any) error
-}
-
 type Commands struct {
 	Find                 FindCommand                 `cmd:"" help:"エンハンスドロードバランサを検索します。例: skr proxylb-api find --name example"`
 	Read                 ReadCommand                 `cmd:"" help:"指定した ID のエンハンスドロードバランサを読み取ります。例: skr proxylb-api read --id 123456789012"`
@@ -61,7 +55,7 @@ type Commands struct {
 	MonitorConnection    MonitorConnectionCommand    `cmd:"" help:"エンハンスドロードバランサの接続数モニタリングを取得します。"`
 }
 
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	return Commands{
 		Find:                 FindCommand{runtime: runtime, factory: factory},
 		Read:                 ReadCommand{runtime: runtime, factory: factory},
@@ -84,7 +78,7 @@ type FindCommand struct {
 	Count   *int      `name:"count" help:"任意: 取得件数。"`
 	From    *int      `name:"from" help:"任意: 取得開始位置。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *FindCommand) hasFlags() bool {
@@ -134,7 +128,7 @@ type ReadCommand struct {
 	Request *string `help:"個別フラグと併用できません。ReadRequest JSON を直接または @path.json で指定します。"`
 	ID      *int64  `name:"id" help:"必須: エンハンスドロードバランサ ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *ReadCommand) Run(ctx *kong.Context) error {
@@ -197,7 +191,7 @@ type CreateCommand struct {
 	MonitoringSuiteLogEnabled  *bool     `name:"monitoring-suite-log-enabled" help:"任意: モニタリングスイートへのログ連携を有効にします。"`
 	StrictRule                 *bool     `name:"strict-rule" help:"任意: Strict ルールを有効にします。有効にすると振り分けルールを指定した順序で適用します。"`
 	factory                    APIFactory
-	runtime                    Runtime
+	runtime                    core.Runtime
 }
 
 func (c *CreateCommand) hasFlags() bool {
@@ -284,7 +278,7 @@ type UpdateCommand struct {
 	MonitoringSuiteLogEnabled  *bool     `name:"monitoring-suite-log-enabled" help:"任意: モニタリングスイートへのログ連携の有効／無効。"`
 	StrictRule                 *bool     `name:"strict-rule" help:"任意: Strict ルールの有効／無効。有効にすると振り分けルールを指定した順序で適用します。"`
 	factory                    APIFactory
-	runtime                    Runtime
+	runtime                    core.Runtime
 }
 
 func (c *UpdateCommand) hasFlags() bool {
@@ -358,7 +352,7 @@ type DeleteCommand struct {
 	ID             *int64  `name:"id" help:"必須: 削除するエンハンスドロードバランサ ID。"`
 	FailIfNotFound *bool   `name:"fail-if-not-found" help:"対象が存在しない場合にエラーにします。"`
 	factory        APIFactory
-	runtime        Runtime
+	runtime        core.Runtime
 }
 
 func (c *DeleteCommand) Run(_ *kong.Context) error {
@@ -390,7 +384,7 @@ type GetCertificatesCommand struct {
 	Request *string `help:"個別フラグと併用できません。GetCertificatesRequest JSON を直接または @path.json で指定します。"`
 	ID      *int64  `name:"id" help:"必須: エンハンスドロードバランサ ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *GetCertificatesCommand) Run(ctx *kong.Context) error {
@@ -431,7 +425,7 @@ type SetCertificatesCommand struct {
 	PrimaryKey          *string `name:"primary-key" help:"主証明書の秘密鍵の PEM。--primary-cert と併せて必須です。@path または -（標準入力）で指定します。-（標準入力）はこのコマンドの1項目にだけ指定できます。"`
 	AdditionalCerts     *string `name:"additional-certs" help:"追加証明書の JSON 配列。各要素は ServerCertificate、IntermediateCertificate、PrivateKey を持ちます。@path または -（標準入力）で指定します。-（標準入力）はこのコマンドの1項目にだけ指定できます。秘密鍵を含むため直接指定は受け付けません。"`
 	factory             APIFactory
-	runtime             Runtime
+	runtime             core.Runtime
 }
 
 func (c *SetCertificatesCommand) hasFlags() bool {
@@ -473,7 +467,7 @@ type DeleteCertificatesCommand struct {
 	Request *string `help:"個別フラグと併用できません。DeleteCertificatesRequest JSON を直接または @path.json で指定します。"`
 	ID      *int64  `name:"id" help:"必須: エンハンスドロードバランサ ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *DeleteCertificatesCommand) Run(_ *kong.Context) error {
@@ -502,7 +496,7 @@ type RenewLetsEncryptCertCommand struct {
 	Request *string `help:"個別フラグと併用できません。RenewLetsEncryptCertRequest JSON を直接または @path.json で指定します。"`
 	ID      *int64  `name:"id" help:"必須: エンハンスドロードバランサ ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *RenewLetsEncryptCertCommand) Run(_ *kong.Context) error {
@@ -531,7 +525,7 @@ type HealthStatusCommand struct {
 	Request *string `help:"個別フラグと併用できません。HealthStatusRequest JSON を直接または @path.json で指定します。"`
 	ID      *int64  `name:"id" help:"必須: エンハンスドロードバランサ ID。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *HealthStatusCommand) Run(ctx *kong.Context) error {
@@ -570,7 +564,7 @@ type MonitorConnectionCommand struct {
 	Start   *string `name:"start" help:"任意: 取得開始時刻 (RFC3339 形式)。未指定時は end の1時間前です。"`
 	End     *string `name:"end" help:"任意: 取得終了時刻 (RFC3339 形式)。未指定時は現在時刻です。"`
 	factory APIFactory
-	runtime Runtime
+	runtime core.Runtime
 }
 
 func (c *MonitorConnectionCommand) hasFlags() bool {
@@ -661,28 +655,28 @@ func newAPI(factory APIFactory, label string) (API, error) {
 	return factory()
 }
 
-func decodeRequest(runtime Runtime, input string, destination any) error {
+func decodeRequest(runtime core.Runtime, input string, destination any) error {
 	if runtime.DecodeRequest == nil {
 		return fmt.Errorf("エンハンスドロードバランサ リクエスト処理が設定されていません")
 	}
 	return runtime.DecodeRequest(input, destination)
 }
 
-func decodeProtectedRequest(runtime Runtime, input string, destination any) error {
+func decodeProtectedRequest(runtime core.Runtime, input string, destination any) error {
 	if runtime.DecodeProtectedRequest == nil {
 		return fmt.Errorf("エンハンスドロードバランサ リクエスト処理が設定されていません")
 	}
 	return runtime.DecodeProtectedRequest(input, destination)
 }
 
-func validateOutput(runtime Runtime, ctx *kong.Context) error {
+func validateOutput(runtime core.Runtime, ctx *kong.Context) error {
 	if runtime.ValidateOutput == nil {
 		return fmt.Errorf("エンハンスドロードバランサ API 出力処理が設定されていません")
 	}
 	return runtime.ValidateOutput(ctx)
 }
 
-func writeOutput(runtime Runtime, ctx *kong.Context, result any) error {
+func writeOutput(runtime core.Runtime, ctx *kong.Context, result any) error {
 	if runtime.WriteOutput == nil {
 		return fmt.Errorf("エンハンスドロードバランサ API 出力処理が設定されていません")
 	}

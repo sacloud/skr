@@ -6,9 +6,9 @@ package iamapi
 import (
 	"context"
 	"fmt"
-
 	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type PolicyCommands struct {
@@ -31,13 +31,7 @@ type PolicyAPI interface {
 
 type PolicyAPIFactory func() (PolicyAPI, error)
 
-type PolicyRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewPolicyCommands(runtime PolicyRuntime, factory PolicyAPIFactory) PolicyCommands {
+func NewPolicyCommands(runtime core.Runtime, factory PolicyAPIFactory) PolicyCommands {
 	var commands PolicyCommands
 	commands.ReadOrganization.runtime = runtime
 	commands.ReadOrganization.factory = factory
@@ -56,14 +50,11 @@ func NewPolicyCommands(runtime PolicyRuntime, factory PolicyAPIFactory) PolicyCo
 
 type PolicyReadOrganizationCommand struct {
 	factory PolicyAPIFactory
-	runtime PolicyRuntime
+	runtime core.Runtime
 }
 
 func (c *PolicyReadOrganizationCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -77,16 +68,13 @@ func (c *PolicyReadOrganizationCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PolicyUpdateOrganizationCommand struct {
 	Request *string "help:\"現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
 	factory PolicyAPIFactory
-	runtime PolicyRuntime
+	runtime core.Runtime
 }
 
 func (c *PolicyUpdateOrganizationCommand) Run(ctx *kong.Context) error {
@@ -96,19 +84,13 @@ func (c *PolicyUpdateOrganizationCommand) Run(ctx *kong.Context) error {
 	}
 	request := &[]v1.IamPolicy{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -122,23 +104,17 @@ func (c *PolicyUpdateOrganizationCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PolicyReadProjectCommand struct {
 	ProjectID int "arg:\"\" name:\"project-id\" help:\"対象のプロジェクト ID。\""
 	factory   PolicyAPIFactory
-	runtime   PolicyRuntime
+	runtime   core.Runtime
 }
 
 func (c *PolicyReadProjectCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -152,17 +128,14 @@ func (c *PolicyReadProjectCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PolicyUpdateProjectCommand struct {
 	ProjectID int     "arg:\"\" name:\"project-id\" help:\"対象のプロジェクト ID。\""
 	Request   *string "help:\"現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
 	factory   PolicyAPIFactory
-	runtime   PolicyRuntime
+	runtime   core.Runtime
 }
 
 func (c *PolicyUpdateProjectCommand) Run(ctx *kong.Context) error {
@@ -172,19 +145,13 @@ func (c *PolicyUpdateProjectCommand) Run(ctx *kong.Context) error {
 	}
 	request := &[]v1.IamPolicy{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -198,23 +165,17 @@ func (c *PolicyUpdateProjectCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PolicyReadFolderCommand struct {
 	FolderID int "arg:\"\" name:\"folder-id\" help:\"対象のフォルダ ID。\""
 	factory  PolicyAPIFactory
-	runtime  PolicyRuntime
+	runtime  core.Runtime
 }
 
 func (c *PolicyReadFolderCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -228,17 +189,14 @@ func (c *PolicyReadFolderCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }
 
 type PolicyUpdateFolderCommand struct {
 	FolderID int     "arg:\"\" name:\"folder-id\" help:\"対象のフォルダ ID。\""
 	Request  *string "help:\"現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
 	factory  PolicyAPIFactory
-	runtime  PolicyRuntime
+	runtime  core.Runtime
 }
 
 func (c *PolicyUpdateFolderCommand) Run(ctx *kong.Context) error {
@@ -248,19 +206,13 @@ func (c *PolicyUpdateFolderCommand) Run(ctx *kong.Context) error {
 	}
 	request := &[]v1.IamPolicy{}
 	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
+		if err := c.runtime.Decode(*c.Request, request); err != nil {
 			return err
 		}
 	} else {
 		return fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
+	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
 	if c.factory == nil {
@@ -274,8 +226,5 @@ func (c *PolicyUpdateFolderCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return c.runtime.Output(ctx, result)
 }

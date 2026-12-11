@@ -27,12 +27,7 @@ import (
 )
 
 func (c *cli) initProxyLBAPI() {
-	c.ProxyLBAPI = proxylbapi.NewCommands(proxylbapi.Runtime{
-		DecodeRequest:          decodeRequest,
-		DecodeProtectedRequest: decodeProtectedRequest,
-		ValidateOutput:         validateOutput,
-		WriteOutput:            writeOutput,
-	}, func() (proxylbapi.API, error) {
+	c.ProxyLBAPI = proxylbapi.NewCommands(apiRuntime(), func() (proxylbapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err

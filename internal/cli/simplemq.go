@@ -14,15 +14,14 @@
 
 package cli
 
-import "github.com/sacloud/skr/internal/simplemqapi"
+import (
+	"github.com/sacloud/skr/internal/simplemqapi"
+)
 
 // initSimpleMQMessage は Message コマンドの配線を行います。factory_arguments (queue-name、api-key-file) を factory に渡すため手書きです (ADR 0068)。
 // Queue コマンドの配線は simplemqapi_wiring_generated.go が行います。
 func (c *cli) initSimpleMQMessage() {
-	c.SimpleMQAPI.Message = simplemqapi.NewMessageCommands(simplemqapi.MessageRuntime{
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func(queueName, apiKeyFile string) (simplemqapi.MessageAPI, error) {
+	c.SimpleMQAPI.Message = simplemqapi.NewMessageCommands(apiRuntime(), func(queueName, apiKeyFile string) (simplemqapi.MessageAPI, error) {
 		return simplemqapi.NewMessageAPI(queueName, apiKeyFile, c.Trace)
 	})
 }
