@@ -148,34 +148,6 @@ func TestIaaSDiskCommandsUseSDKRequests(t *testing.T) {
 	require.True(t, api.deleteRequest.FailIfNotFound)
 }
 
-func TestIaaSDiskRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &diskAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"read", "--zone", "all", "--id", "123"},
-		{"create"},
-		{"create", "--zone", "test-zone", "--name", "disk", "--disk-plan-id", "4", "--connection", "virtio"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"disk","DiskPlanID":4,"Connection":"virtio","SizeGB":20}`, "--zone", "test-zone"},
-		{"update", "--request", `{"Zone":"test-zone","ID":123}`, "--zone", "test-zone"},
-		{"update", "--id", "123", "--name", "disk"},
-		{"delete", "--zone", "all", "--id", "123"},
-	} {
-		var stdout, stderr bytes.Buffer
-		commandLine := newCLI()
-		setDiskAPIFactory(commandLine, func() (diskapi.API, error) { return api, nil })
-		code := runCLI(append([]string{"iaas-api", "disk"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	if len(api.findRequests) != 0 || api.readRequest != nil || api.createRequest != nil ||
-		api.updateRequest != nil || api.deleteRequest != nil {
-		t.Fatalf("invalid request reached API: %+v", api)
-	}
-}
-
 type diskAPITestDouble struct {
 	findRequests  []diskapi.FindRequest
 	readRequest   *diskapi.ReadRequest

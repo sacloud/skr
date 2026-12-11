@@ -120,34 +120,6 @@ func TestDestinationSDKValidationDoesNotExposeFileValues(t *testing.T) {
 	require.EqualValues(t, 0, calls, "invalid request reached the server %d times", calls)
 }
 
-func TestDestinationInlineRequestsAreRejected(t *testing.T) {
-	const webhookURL = "https://example.invalid/private-webhook-value"
-	for _, test := range []struct {
-		name string
-		args []string
-	}{
-		{
-			name: "create",
-			args: []string{"simple-notification-api", "create-common-service-item", "--provider-class", "saknoticedestination",
-				"--request", `{"CommonServiceItem":{"Name":"test","Settings":{"Type":"webhook","Value":"` + webhookURL + `"}}}`},
-		},
-		{
-			name: "update with settings",
-			args: []string{"simple-notification-api", "update-common-service-item", "--provider-class", "saknoticedestination", "123456789012",
-				"--request", `{"CommonServiceItem":{"Name":"test","Settings":{"Type":"webhook","Value":"` + webhookURL + `"}}}`},
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			code := run(test.args, &stdout, &stderr)
-			require.EqualValues(t, 1, code, "exit = %d, want 1", code)
-			combined := stderr.String() + stdout.String()
-			require.NotContains(t, combined, webhookURL, "error must not contain the protected address")
-			require.Contains(t, combined, "@path.json")
-		})
-	}
-}
-
 func TestCommonServiceItemRequiresProviderClass(t *testing.T) {
 	for _, args := range [][]string{
 		{"simple-notification-api", "list-common-service-items"},

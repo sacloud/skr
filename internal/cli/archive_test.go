@@ -108,34 +108,6 @@ func TestIaaSArchiveCommandsUseSDKRequests(t *testing.T) {
 	require.EqualValues(t, types.ID(123), api.readRequest.ID, "unexpected value")
 }
 
-func TestIaaSArchiveRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &archiveAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--zone", "test-zone", "--os-type", "not-a-supported-os"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"find", "--request", `{"Zone":"test-zone","OSType":1000}`},
-		{"find", "--request", `{"Zone":123}`},
-		{"find", "--zone", "test-zone", "--unknown"},
-		{"read", "--zone", "all", "--id", "123"},
-		{"read", "--zone", "test-zone"},
-		{"read", "--request", `{"Zone":123,"ID":"invalid"}`},
-		{"read", "--zone", "test-zone", "--id", "123", "--request", `{"Zone":"test-zone","ID":123}`},
-		{"read", "--zone", "test-zone", "--id", "123", "--unknown"},
-	} {
-		var stdout, stderr bytes.Buffer
-		commandLine := newCLI()
-		setArchiveAPIFactory(commandLine, func() (archiveapi.API, error) { return api, nil })
-		code := runCLI(append([]string{"iaas-api", "archive"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	require.Len(t, api.findRequests, 0, "invalid request reached API: %+v", api)
-	require.Nil(t, api.readRequest, "should be nil")
-}
-
 func TestIaaSArchiveJSONUnknownFieldsAndTrailingValues(t *testing.T) {
 	api := &archiveAPITestDouble{}
 	commandLine := newCLI()

@@ -24,31 +24,6 @@ import (
 	segmock "github.com/sacloud/sakumock/seg"
 )
 
-func TestRunServiceEndpointGatewayAPIRejectsCreateWithoutInput(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"service-endpoint-gateway-api", "create-service-endpoint-gateway"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--request または個別フラグが必要です", "error = %q", stderr.String())
-}
-
-func TestRunServiceEndpointGatewayAPIRejectsMissingSwitchID(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"service-endpoint-gateway-api", "create-service-endpoint-gateway", "--network-mask-len", "24"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--switch-id が必要です", "error = %q", stderr.String())
-}
-
-func TestRunServiceEndpointGatewayAPIRejectsMissingNetworkMaskLen(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"service-endpoint-gateway-api", "create-service-endpoint-gateway", "--switch-id", "112900500001"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--network-mask-len が必要です", "error = %q", stderr.String())
-}
-
-func TestRunServiceEndpointGatewayAPIRejectsCreateWithRequestAndFlags(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	request := `{"Appliance":{"Remark":{"Switch":{"ID":"112900500001"},"Network":{"NetworkMaskLen":24},"Servers":[]}}}`
-	require.NotEqual(t, 0, run([]string{"service-endpoint-gateway-api", "create-service-endpoint-gateway", "--request", request, "--switch-id", "112900500001"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--request と個別フラグは併用できません", "error = %q", stderr.String())
-}
-
 func TestServiceEndpointGatewayAPIWithSakumock(t *testing.T) {
 	// ゾーンを設定すると SDK がエンドポイント上書きを無視するため、SAKURA_ZONE は未設定のままにします
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())

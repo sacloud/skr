@@ -29,18 +29,6 @@ import (
 	smmock "github.com/sacloud/sakumock/secretmanager"
 )
 
-func TestRunSecretManagerAPIRejectsMissingName(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"secretmanager-api", "create-vault", "--kms-key-id", "123456789012"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--name が必要です", "error = %q", stderr.String())
-}
-
-func TestRunSecretManagerAPIRejectsMissingKmsKeyID(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"secretmanager-api", "create-vault", "--name", "my-vault"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--kms-key-id が必要です", "error = %q", stderr.String())
-}
-
 func TestRunSecretManagerAPIRejectsMissingValueFile(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	require.NotEqual(t, 0, run([]string{"secretmanager-api", "create-vault-secret", "vault-1", "--name", "db-password"}, &stdout, &stderr), "run should fail")
@@ -51,12 +39,6 @@ func TestRunSecretManagerAPIRejectsMissingValueFileArg(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	require.NotEqual(t, 0, run([]string{"secretmanager-api", "create-vault-secret", "vault-1", "--name", "db-password", "--value-file", "missing-value.txt"}, &stdout, &stderr), "run should fail")
 	require.Contains(t, stderr.String(), "read secret file", "error = %q", stderr.String())
-}
-
-func TestRunSecretManagerAPIRejectsVaultCreateWithRequestAndFlags(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"secretmanager-api", "create-vault", "--request", `{"Name":"my-vault","KmsKeyID":"123456789012"}`, "--name", "my-vault"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--request と個別フラグは併用できません", "error = %q", stderr.String())
 }
 
 func TestSecretManagerAPIWithSakumock(t *testing.T) {

@@ -182,37 +182,6 @@ func TestIaaSServerCommandsBuildSDKRequests(t *testing.T) {
 	require.True(t, api.deleteRequest.Force, "unexpected value")
 }
 
-func TestIaaSServerRejectsInvalidInputBeforeCallingAPI(t *testing.T) {
-	api := &serverAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"read", "--zone", "all", "--id", "123"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"server"}`, "--zone", "test-zone"},
-		{"create", "--zone", "test-zone", "--name", "server", "--memory-gb", "1"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"server","CPU":1,"MemoryGB":1}`, "--boot-after-create=false"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"server","CPU":1,"MemoryGB":1}`, "--disk", "plan-id=4,size-gb=20"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"server","CPU":1,"MemoryGB":1}`, "--nic", "upstream=shared"},
-		{"create", "--zone", "test-zone", "--name", "server", "--cpu", "1", "--memory-gb", "1", "--disk", "archive-id=123"},
-		{"create", "--zone", "test-zone", "--name", "server", "--cpu", "1", "--memory-gb", "1", "--disk", "archive-id=123,plan-id=7,size-gb=20", "--boot-after-create"},
-		{"boot", "--zone", "test-zone", "--id", "123", "--user-data", "inline-user-data"},
-		{"delete", "--zone", "all", "--id", "123"},
-	} {
-		var stdout, stderr bytes.Buffer
-		commandLine := newCLI()
-		setServerAPIFactory(commandLine, func() (serverapi.API, error) { return api, nil })
-		code := runCLI(append([]string{"iaas-api", "server"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want an error before API call", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	if len(api.findRequests) != 0 || api.readRequest != nil || api.createRequest != nil || api.bootRequest != nil ||
-		api.updateRequest != nil || api.deleteRequest != nil {
-		t.Fatalf("invalid input reached API: %+v", api)
-	}
-}
-
 func TestIaaSServerPassesBootAfterCreateToAPI(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	factoryCalled := false

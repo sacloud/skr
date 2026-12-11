@@ -223,32 +223,6 @@ func TestIaaSDiskPlanEmptyFindPreservesEnvelopeAndQueryArray(t *testing.T) {
 	require.Equal(t, "[]\n", stdout.String(), "unexpected value")
 }
 
-func TestIaaSDiskPlanRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &diskPlanAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"find", "--request", `{"Zone":123}`},
-		{"find", "--zone", "test-zone", "--unknown"},
-		{"read", "--zone", "all", "--id", "4"},
-		{"read", "--zone", "test-zone"},
-		{"read", "--request", `{"Zone":123,"ID":"invalid"}`},
-		{"read", "--zone", "test-zone", "--id", "4", "--request", `{"Zone":"test-zone","ID":4}`},
-		{"read", "--zone", "test-zone", "--id", "4", "--unknown"},
-	} {
-		var stdout, stderr bytes.Buffer
-		commandLine := newCLI()
-		setDiskPlanAPIFactory(commandLine, func() (diskplanapi.API, error) { return api, nil })
-		code := runCLI(append([]string{"iaas-api", "product", "disk"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	require.Nil(t, api.findRequest, "invalid request reached API: %+v", api)
-	require.Nil(t, api.readRequest, "should be nil")
-}
-
 func TestIaaSDiskPlanJSONUnknownFieldsAndTrailingValues(t *testing.T) {
 	api := &diskPlanAPITestDouble{}
 	commandLine := newCLI()

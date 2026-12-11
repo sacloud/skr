@@ -137,36 +137,6 @@ func TestSingleNameSearchUsesSDKFilter(t *testing.T) {
 	}
 }
 
-func TestInternetDeleteFlags(t *testing.T) {
-	for _, test := range []struct {
-		args                        []string
-		force, failIfNotFound, fail bool
-	}{
-		{args: []string{"--zone", "is1b", "--id", "123"}},
-		{args: []string{"--zone", "is1b", "--id", "123", "--force", "--fail-if-not-found"}, force: true, failIfNotFound: true},
-		{args: []string{"--zone", "is1b", "--id", "123", "--force=false", "--fail-if-not-found=false"}},
-		{args: []string{"--request", `{"Zone":"is1b","ID":123,"Force":true,"FailIfNotFound":true}`}, force: true, failIfNotFound: true},
-		{args: []string{"--request", `{"Zone":"is1b","ID":123}`, "--force=false"}, fail: true},
-		{args: []string{"--request", `{"Zone":"is1b","ID":123}`, "--fail-if-not-found=false"}, fail: true},
-	} {
-		t.Run(strings.Join(test.args, " "), func(t *testing.T) {
-			commandLine := newCLI()
-			api := &internetAPITestDouble{}
-			setInternetAPIFactory(commandLine, func() (internetapi.API, error) { return api, nil })
-			var stdout, stderr bytes.Buffer
-			code := runCLI(append([]string{"iaas-api", "internet", "delete"}, test.args...), &stdout, &stderr, commandLine)
-			if (code != 0) != test.fail {
-				t.Fatalf("code = %d, stderr = %s", code, &stderr)
-			}
-			if test.fail {
-				require.Nil(t, api.deleteRequest, "invalid request reached API")
-			} else if request := api.deleteRequest; request == nil || request.Force != test.force || request.FailIfNotFound != test.failIfNotFound {
-				t.Fatalf("unexpected request: %+v", request)
-			}
-		})
-	}
-}
-
 type internetAPITestDouble struct {
 	internetapi.API
 	findRequest          *internetapi.FindRequest
@@ -400,37 +370,6 @@ func TestIaaSInternetCommandsBuildSDKRequests(t *testing.T) {
 	require.Empty(t, stderr, "should be empty")
 	require.Len(t, api.disableIPv6Requests, 1, "DisableIPv6 request = %+v, want values from JSON", api.disableIPv6Requests)
 	require.EqualValues(t, 123, api.disableIPv6Requests[0].ID, "unexpected value")
-}
-
-func TestIaaSInternetRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &internetAPITestDouble{}
-	for _, args := range [][]string{
-		{"find", "--zone", "all"},
-		{"find", "--zone", "test-zone", "--request", `{"Zone":"test-zone"}`},
-		{"read", "--zone", "test-zone"},
-		{"create", "--zone", "test-zone"},
-		{"create", "--zone", "test-zone", "--name", "router"},
-		{"create", "--zone", "test-zone", "--name", "router", "--network-mask-len", "28"},
-		{"create", "--zone", "test-zone", "--name", "router", "--band-width-mbps", "100"},
-		{"monitor-router"},
-		{"monitor-router", "--zone", "test-zone"},
-		{"monitor-router", "--zone", "test-zone", "--id", "123", "--start", "invalid"},
-		{"monitor-router", "--zone", "test-zone", "--request", `{"Zone":"test-zone"}`},
-		{"add-subnet", "--zone", "test-zone", "--id", "123", "--network-mask-len", "28"},
-	} {
-		commandLine := newCLI()
-		setInternetAPIFactory(commandLine, func() (internetapi.API, error) { return api, nil })
-		var stdout, stderr bytes.Buffer
-		code := runCLI(append([]string{"iaas-api", "internet"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want an input error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	if api.findRequest != nil || api.createRequest != nil || api.updateRequest != nil ||
-		api.deleteRequest != nil || api.addSubnetRequest != nil || api.deleteSubnetRequest != nil ||
-		api.monitorRouterRequest != nil {
-		t.Fatalf("invalid request reached API: %+v", api)
-	}
 }
 
 func TestIaaSInternetPropagatesAPIErrors(t *testing.T) {

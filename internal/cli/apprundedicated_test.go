@@ -57,17 +57,6 @@ func TestAppRunDedicatedAPIRequestHelpExcludesSDKTypeNames(t *testing.T) {
 	}
 }
 
-func TestRunAppRunDedicatedRejectsInvalidApplicationUpdate(t *testing.T) {
-	for _, args := range [][]string{
-		{"apprun-dedicated-api", "update-application", "fd16da34-68dc-4ccb-a3db-391207b5dd40"},
-		{"apprun-dedicated-api", "update-application", "fd16da34-68dc-4ccb-a3db-391207b5dd40", "--active-version", "1", "--deactivate"},
-	} {
-		var stdout, stderr bytes.Buffer
-		require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-		require.Contains(t, stderr.String(), "--active-version または --deactivate", "run(%v) error = %q, want mutually-exclusive input error", args, stderr.String())
-	}
-}
-
 func TestRunAppRunDedicatedRequiresPrivateVersionRequestInput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	args := []string{

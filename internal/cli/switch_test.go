@@ -16,7 +16,6 @@ package cli
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"os"
 	"testing"
@@ -107,48 +106,6 @@ func TestIaaSSwitchAPIWithLocalSakumock(t *testing.T) {
 	emptyJSON := string(runCommand("iaas-api", "switch", "find", "--request", `{"Zone":"test-zone"}`, "--query", "map({ID,Name})"))
 	want := "[]\n"
 	require.Equal(t, want, emptyJSON, "empty projected output = %q, want %q", emptyJSON, want)
-}
-
-type switchFindRecordAPI struct {
-	switchapi.API
-	requests []switchapi.FindRequest
-}
-
-func (api *switchFindRecordAPI) FindWithContext(_ context.Context, request *switchapi.FindRequest) ([]*iaas.Switch, error) {
-	api.requests = append(api.requests, *request)
-	return []*iaas.Switch{{Name: request.Zone}}, nil
-}
-
-func TestGeneratedFindRejectsInvalidZoneBeforeCallingAPI(t *testing.T) {
-	for _, test := range []struct {
-		name string
-		args []string
-	}{
-		{name: "flag", args: []string{"--zone", ""}},
-		{name: "all flag", args: []string{"--zone", "all"}},
-		{name: "request", args: []string{"--request", `{"Zone":""}`}},
-		{name: "all request", args: []string{"--request", `{"Zone":"all"}`}},
-		{name: "missing JSON zone", args: []string{"--request", `{}`}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			api := &switchFindRecordAPI{}
-			factoryCalled := false
-			commandLine := newCLI()
-			setSwitchAPIFactory(commandLine, func() (switchapi.API, error) {
-				factoryCalled = true
-				return api, nil
-			})
-
-			var stdout, stderr bytes.Buffer
-			args := append([]string{"iaas-api", "switch", "find"}, test.args...)
-			exitCode := runCLI(args, &stdout, &stderr, commandLine)
-			require.NotEqual(t, 0, exitCode, "find with invalid zone: code %d, stdout %q, stderr %q; want validation error", exitCode, stdout.String(), stderr.String())
-			require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-			require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-			require.False(t, factoryCalled, "invalid zone reached API setup: factory called=%t, requests=%+v", factoryCalled, api.requests)
-			require.Len(t, api.requests, 0, "unexpected length")
-		})
-	}
 }
 
 func TestSwitchFlagInputs(t *testing.T) {

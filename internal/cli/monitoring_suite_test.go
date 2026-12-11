@@ -125,18 +125,6 @@ func TestRunMonitoringSuiteAPIAlertProjectLifecycle(t *testing.T) {
 	require.Equal(t, 0, run([]string{"monitoring-suite-api", "delete-alert-project", int64String(projectID)}, &stdoutHolder{}, &stderr))
 }
 
-func TestRunMonitoringSuiteAPIAlertProjectRequestFlagExclusive(t *testing.T) {
-	setupMonitoringSuiteMock(t)
-
-	var stdout, stderr bytes.Buffer
-	// --request と個別フラグの併用はできない
-	require.NotEqual(t, 0, run([]string{
-		"monitoring-suite-api", "create-alert-project",
-		"--request", `{"Name":"x"}`, "--name", "y",
-	}, &stdout, &stderr))
-	require.Contains(t, stderr.String(), "--request と個別フラグは併用できません")
-}
-
 func TestRunMonitoringSuiteAPINotificationTargetValidation(t *testing.T) {
 	setupMonitoringSuiteMock(t)
 

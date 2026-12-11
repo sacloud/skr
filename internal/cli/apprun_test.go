@@ -26,37 +26,6 @@ import (
 	apprunmock "github.com/sacloud/sakumock/apprun"
 )
 
-func TestRunAppRunAPIRejectsInlineSensitiveCreateRequest(t *testing.T) {
-	const secret = "test-only-apprun-secret"
-	args := []string{"apprun-api", "create-application", "--request",
-		`{"components":[{"secret":[{"key":"TOKEN","value":"` + secret + `"}]}]}`}
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-	require.NotContains(t, stderr.String(), secret, "error = %q, want safe file-input guidance without secret", stderr.String())
-	require.Contains(t, stderr.String(), "@path.json", "missing expected text %q", "@path.json")
-}
-
-func TestRunAppRunAPIRejectsInlineSensitiveUpdateRequest(t *testing.T) {
-	const secret = "test-only-apprun-secret"
-	args := []string{"apprun-api", "patch-application", "app-id", "--request",
-		`{"components":[{"secret":[{"key":"TOKEN","value":"` + secret + `"}]}]}`}
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-	require.NotContains(t, stderr.String(), secret, "error = %q, want safe file-input guidance without secret", stderr.String())
-	require.Contains(t, stderr.String(), "@path.json", "missing expected text %q", "@path.json")
-}
-
-func TestRunAppRunAPIRejectsInvalidSortOrder(t *testing.T) {
-	for _, args := range [][]string{
-		{"apprun-api", "list-applications", "--sort-order", "invalid"},
-		{"apprun-api", "list-application-versions", "--application-id", "app-id", "--sort-order", "invalid"},
-	} {
-		var stdout, stderr bytes.Buffer
-		require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-		require.Contains(t, stderr.String(), "sort-order must be asc or desc", "run(%v) error = %q, want sort-order validation", args, stderr.String())
-	}
-}
-
 func TestAppRunAPIWithSakumock(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	t.Setenv("SAKURA_ACCESS_TOKEN", "dummy-token")

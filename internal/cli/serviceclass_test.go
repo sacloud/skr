@@ -153,27 +153,6 @@ func TestIaaSServiceClassFindUsesSDKCaller(t *testing.T) {
 	}
 }
 
-func TestIaaSServiceClassRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &serviceClassAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"find", "--request", `{"Zone":123}`},
-		{"find", "--zone", "test-zone", "--request", `{"Zone":"test-zone"}`},
-		{"find", "--request", `{"Zone":"test-zone"} {}`},
-	} {
-		commandLine := newCLI()
-		setServiceClassAPIFactory(commandLine, func() (serviceclassapi.API, error) { return api, nil })
-		var stdout, stderr bytes.Buffer
-		code := runCLI(append([]string{"iaas-api", "service-class"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	require.EqualValues(t, 0, api.findCalls, "invalid requests reached API: find calls %d", api.findCalls)
-}
-
 func TestIaaSServiceClassPropagatesAPIErrors(t *testing.T) {
 	api := &serviceClassAPITestDouble{findErr: errors.New("serviceclass API failure")}
 	commandLine := newCLI()

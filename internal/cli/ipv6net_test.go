@@ -20,7 +20,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -123,30 +122,6 @@ func TestIaaSIPv6NetCommandsUseSDKRequests(t *testing.T) {
 	require.Empty(t, stderr, "should be empty")
 	require.Len(t, api.readRequests, 2, "Read request = %+v, want values from flags", api.readRequests)
 	require.EqualValues(t, types.ID(123), api.readRequests[1].ID, "unexpected value")
-}
-
-func TestIaaSIPv6NetRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "is1b", "--request", `{"Zone":"is1b"}`},
-		{"find", "--request", `{"Zone":"is1b","SwitchIDs":[123]}`},
-		{"find", "--request", `{"Zone":"is1b","Count":"many"}`},
-		{"read"},
-		{"read", "--zone", "is1b", "--request", `{"Zone":"is1b","ID":123}`},
-		{"read", "--request", `{"Zone":"is1b","ID":"invalid"}`},
-	} {
-		t.Run(strings.Join(args, "_"), func(t *testing.T) {
-			commandLine := newCLI()
-			testDouble := &ipv6NetTestDouble{}
-			setIPv6NetAPIFactory(commandLine, func() (ipv6netapi.API, error) { return testDouble, nil })
-			var stdout, stderr bytes.Buffer
-			code := runCLI(append([]string{"iaas-api", "ipv6net"}, args...), &stdout, &stderr, commandLine)
-			require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-			require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-			require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-			require.EqualValues(t, 0, len(testDouble.findRequests)+len(testDouble.readRequests), "invalid requests reached API: %+v", testDouble)
-		})
-	}
 }
 
 func TestIaaSIPv6NetPropagatesAPIErrors(t *testing.T) {

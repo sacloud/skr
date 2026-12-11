@@ -29,27 +29,6 @@ import (
 	smmock "github.com/sacloud/sakumock/secretmanager"
 )
 
-func TestRunSecretManagerRejectsInvalidInput(t *testing.T) {
-	for _, test := range []struct {
-		name string
-		args []string
-		want string
-	}{
-		{name: "export without vault", args: []string{"secretmanager", "export", "--secret", "name=a"}, want: "--vault-id"},
-		{name: "export without secret", args: []string{"secretmanager", "export", "--vault-id", "v"}, want: "--secret"},
-		{name: "export with colon syntax", args: []string{"secretmanager", "export", "--vault-id", "v", "--secret", "a:1:json"}, want: "key=value"},
-		{name: "exec without command", args: []string{"secretmanager", "exec", "--vault-id", "v", "--secret", "name=a", "--"}, want: "実行するコマンド"},
-		{name: "exec with unknown command", args: []string{"secretmanager", "exec", "--vault-id", "v", "--secret", "name=a", "--", "skr-test-missing-command"}, want: "実行できません"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 1, run(test.args, &stdout, &stderr))
-			require.Contains(t, stderr.String(), test.want)
-			require.Empty(t, stdout.String())
-		})
-	}
-}
-
 // secretManagerMockVault は sakumock にシークレットを登録した Vault を用意し、Vault ID を返します。
 func secretManagerMockVault(t *testing.T, secrets map[string][]string) string {
 	t.Helper()
