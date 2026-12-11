@@ -4,21 +4,21 @@ command ""
   flag --trace type=bool
     help "SDK の HTTP リクエストとレスポンスをトレースします。リクエストやレスポンスの本文がそのまま出力され、PlainKey、シークレット値、OriginGuard.Token などの秘密情報も含まれます。ログを共有・保存する場合は値が含まれていないか確認してください。"
   flag --version type=kong.VersionFlag
-    help "Print version information and quit."
+    help "バージョンを表示して終了します。"
   flag --query xor=["query"] type=*string
     help "jq 式で API の JSON 出力を加工します。例: --query 'map({ID,Name})'"
   flag --query-raw xor=["query"] type=*string
     help "jq 式で API の JSON 出力を加工し、文字列の結果を引用符なしで出力します。--query と同時に指定できません。例: --query-raw '.ID'"
 command "version"
-  help "Print version information."
+  help "バージョンを表示します。"
 command "config"
-  help "Manage configuration profiles."
+  help "認証情報のプロファイルを管理します。"
 command "config current"
-  help "Print the current profile name."
+  help "現在のプロファイル名を表示します。"
 command "config list"
-  help "List configuration profiles."
+  help "プロファイルの一覧を表示します。"
 command "config show"
-  help "Show a configuration profile."
+  help "プロファイルの内容を表示します。"
   arg name type=string
     help "Profile name to show. Defaults to the current profile."
 command "config create"
@@ -46,7 +46,7 @@ command "config edit"
   flag --use type=bool
     help "編集した profile を現在の profile に設定します。"
 command "config use"
-  help "Set the current configuration profile."
+  help "現在のプロファイルを切り替えます。"
   arg name type=string
     help "Profile name to set as current. Defaults to the current profile."
 command "iaas-api"

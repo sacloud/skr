@@ -56,15 +56,17 @@ type commandPageData struct {
 	Groups []commandGroup
 }
 
-func Generate(cliPath, manualPath, outputPath string) error {
+// Generate は、ユーザーズマニュアルとコマンドヘルプの HTML を outputPath に生成します。
+// leafCommands には、CLI のコマンドモデルから得た末端コマンドのパスを渡します。
+func Generate(cliPath string, leafCommands []string, manualPath, outputPath string) error {
 	rootHelp, err := runHelp(cliPath, nil)
 	if err != nil {
 		return err
 	}
-	commandPaths, err := discoverCommandPaths(rootHelp)
-	if err != nil {
-		return err
+	if len(leafCommands) == 0 {
+		return fmt.Errorf("no commands found in skr command model")
 	}
+	commandPaths := expandCommandPaths(leafCommands)
 
 	commands := []commandHelp{{Path: "skr", ID: "skr", Help: rootHelp}}
 	for _, commandPath := range commandPaths {
@@ -100,45 +102,23 @@ func runHelp(cliPath string, commandPath []string) (string, error) {
 	return string(output), nil
 }
 
-func discoverCommandPaths(rootHelp string) ([]string, error) {
+// expandCommandPaths は、末端コマンドのパスに親コマンドのパスを加えて返します。
+// 親は子より前に置き、重複は除きます。ヘルプの出力形式には依存せず、
+// CLI のコマンドモデルから得たパスを入力にします。
+func expandCommandPaths(leaves []string) []string {
 	var paths []string
 	seen := make(map[string]bool)
-	inCommands := false
-	for _, line := range strings.Split(rootHelp, "\n") {
-		if strings.TrimSpace(line) == "Commands:" {
-			inCommands = true
-			continue
-		}
-		if !inCommands {
-			continue
-		}
-		if strings.HasPrefix(line, "Run ") {
-			break
-		}
-		indent := len(line) - len(strings.TrimLeft(line, " "))
-		if indent != 2 {
-			continue
-		}
-
-		var command []string
-		for _, part := range strings.Fields(strings.TrimSpace(line)) {
-			if strings.HasPrefix(part, "-") || strings.HasPrefix(part, "<") || strings.HasPrefix(part, "[") {
-				break
-			}
-			command = append(command, part)
-		}
-		for i := 1; i <= len(command); i++ {
-			commandPath := strings.Join(command[:i], " ")
+	for _, leaf := range leaves {
+		parts := strings.Fields(leaf)
+		for i := 1; i <= len(parts); i++ {
+			commandPath := strings.Join(parts[:i], " ")
 			if !seen[commandPath] {
 				seen[commandPath] = true
 				paths = append(paths, commandPath)
 			}
 		}
 	}
-	if len(paths) == 0 {
-		return nil, fmt.Errorf("no commands found in skr root help")
-	}
-	return paths, nil
+	return paths
 }
 
 func renderManual(manualPath, outputPath string) error {

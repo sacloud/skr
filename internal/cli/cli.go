@@ -52,11 +52,11 @@ import (
 
 type cli struct {
 	Trace                     bool                               `name:"trace" help:"SDK の HTTP リクエストとレスポンスをトレースします。リクエストやレスポンスの本文がそのまま出力され、PlainKey、シークレット値、OriginGuard.Token などの秘密情報も含まれます。ログを共有・保存する場合は値が含まれていないか確認してください。"`
-	Version                   kong.VersionFlag                   `name:"version" help:"Print version information and quit."`
+	Version                   kong.VersionFlag                   `name:"version" help:"バージョンを表示して終了します。"`
 	Query                     *string                            `name:"query" xor:"query" help:"jq 式で API の JSON 出力を加工します。例: --query 'map({ID,Name})'"`
 	QueryRaw                  *string                            `name:"query-raw" xor:"query" help:"jq 式で API の JSON 出力を加工し、文字列の結果を引用符なしで出力します。--query と同時に指定できません。例: --query-raw '.ID'"`
-	VersionCmd                versionCommand                     `cmd:"" name:"version" help:"Print version information."`
-	Config                    configCommand                      `cmd:"" help:"Manage configuration profiles."`
+	VersionCmd                versionCommand                     `cmd:"" name:"version" help:"バージョンを表示します。"`
+	Config                    configCommand                      `cmd:"" help:"認証情報のプロファイルを管理します。"`
 	IaaSAPI                   iaasAPICommand                     `cmd:"" name:"iaas-api" help:"さくらのクラウド IaaS API を操作します。SDK のプロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。"`
 	NFSAPI                    nfsapi.Commands                    `cmd:"" name:"nfs-api" help:"さくらのクラウド NFS を操作します。スイッチ配下のローカルネットワークに設置する NFS ファイルサーバアプライアンスを管理します。接続先スイッチ、プラン ID、IPv4 アドレス、ネットマスク長は作成後の変更ができません。SDK のプロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/appliance/nfs/index.html"`
 	NFS                       nfs.Commands                       `cmd:"" name:"nfs" help:"NFS の高レベル操作です。ゾーンで利用できる NFS プランの一覧を表示し、skr nfs-api create の --plan-id に指定するプラン ID を確認できます。完全な JSON 入力が必要なときは nfs-api を使ってください。SDK のプロファイル、または SAKURA_ACCESS_TOKEN / SAKURA_ACCESS_TOKEN_SECRET 環境変数で認証します。結果は JSON で出力します。--query で必要な項目を抽出できます。詳細: https://manual.sakura.ad.jp/cloud/appliance/nfs/index.html"`
@@ -87,12 +87,12 @@ type cli struct {
 }
 
 type configCommand struct {
-	Current currentCommand `cmd:"" help:"Print the current profile name."`
-	List    listCommand    `cmd:"" help:"List configuration profiles."`
-	Show    showCommand    `cmd:"" help:"Show a configuration profile."`
+	Current currentCommand `cmd:"" help:"現在のプロファイル名を表示します。"`
+	List    listCommand    `cmd:"" help:"プロファイルの一覧を表示します。"`
+	Show    showCommand    `cmd:"" help:"プロファイルの内容を表示します。"`
 	Create  createCommand  `cmd:"" help:"コントロールパネルで作成したサービスプリンシパルキーを含む profile を新規作成します。"`
 	Edit    editCommand    `cmd:"" help:"既存 profile のサービスプリンシパルキー認証情報を編集します。"`
-	Use     useCommand     `cmd:"" help:"Set the current configuration profile."`
+	Use     useCommand     `cmd:"" help:"現在のプロファイルを切り替えます。"`
 }
 
 type versionCommand struct{}
@@ -118,6 +118,9 @@ func (currentCommand) Run(ctx *kong.Context) error {
 	_, err = fmt.Fprintln(ctx.Stdout, name)
 	return err
 }
+
+// cliDescription は、最上位のヘルプに表示する説明です。
+const cliDescription = "さくらのクラウドを操作する CLI です。"
 
 func Run(args []string, stdout, stderr io.Writer) int {
 	return runCLI(args, stdout, stderr, newCLI())
@@ -165,10 +168,12 @@ func runCLI(args []string, stdout, stderr io.Writer, commandLine *cli) int {
 	parser, err := kong.New(
 		commandLine,
 		kong.Name("skr"),
-		kong.Description("CLI for Sakura Cloud."),
+		kong.Description(cliDescription),
 		kong.Writers(stdout, stderr),
 		kong.Exit(func(code int) { exitCode = code }),
 		kong.Vars{"version": version.FullVersion()},
+		helpOptions(),
+		helpPrinter(),
 	)
 	if err != nil {
 		if _, writeErr := fmt.Fprintln(stderr, err); writeErr != nil {
@@ -176,6 +181,7 @@ func runCLI(args []string, stdout, stderr io.Writer, commandLine *cli) int {
 		}
 		return 1
 	}
+	prepareHelp(parser.Model)
 
 	if len(args) == 0 {
 		args = []string{"--help"}
@@ -226,7 +232,7 @@ func ParseOnly(args []string) error {
 	parser, err := kong.New(
 		newCLI(),
 		kong.Name("skr"),
-		kong.Description("CLI for Sakura Cloud."),
+		kong.Description(cliDescription),
 		kong.Writers(io.Discard, io.Discard),
 		kong.Exit(func(int) {}),
 		kong.Vars{"version": version.FullVersion()},

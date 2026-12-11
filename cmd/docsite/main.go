@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/sacloud/skr/internal/cli"
 	"github.com/sacloud/skr/internal/docsite"
 )
 
@@ -32,7 +33,13 @@ func main() {
 		fmt.Fprintln(os.Stderr, "-cli is required")
 		os.Exit(2)
 	}
-	if err := docsite.Generate(*cliPath, *manualPath, *outputPath); err != nil {
+	// コマンドの一覧はヘルプの出力を解析せず、CLI のコマンドモデルから取得します。
+	leaves, err := cli.LeafCommandPaths()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if err := docsite.Generate(*cliPath, leaves, *manualPath, *outputPath); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
