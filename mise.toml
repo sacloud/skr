@@ -1,5 +1,5 @@
 [tools]
-go = "1.27.4"
+go = "1.27.5"
 
 # 開発ツールです。make tools (mise install) と CI がここから導入します (ADR 0099)。
 # バージョンは latest にせず固定します。addlicense はタグがないため、疑似バージョンで固定します。
