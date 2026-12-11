@@ -495,8 +495,8 @@ func (c *AddressListCommand) Run(ctx *kong.Context) error {
 		}
 		connection = &parsed
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) ([]v1.ReadAddress, error) {
-		return networkingsuite.NewAddressesOp(client).List(ctx, networkingsuite.ListAddressesParams{
+	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) ([]v1.Address, error) {
+		return networkingsuite.NewAddressesOp(client).List(ctx, networkingsuite.AddressesListParams{
 			SubnetSRN:              subnet,
 			InterfaceConnectionSRN: connection,
 		})
@@ -513,7 +513,7 @@ func (c *AddressReadCommand) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.ReadAddress, error) {
+	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.Address, error) {
 		return networkingsuite.NewAddressesOp(client).Read(ctx, resource)
 	})
 }
