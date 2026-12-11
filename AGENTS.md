@@ -103,10 +103,6 @@
 - Makefile には `make test`、`make lint-go`、`make lint-text` があります。外部ツールへの依存やファイル変更の有無を確認してから実行してください。
 - 開発ツール (golangci-lint、govulncheck など) とそのバージョンは `mise.toml` で管理します。`make tools` は `mise install` を実行し、`mise` が使える環境では `make` の各ターゲットが `mise.toml` のツールを使います。CI も `mise.toml` からツールを導入します。ツールやバージョンを変更する場合は `mise.toml` を更新してください。バージョンは `latest` にせず、具体的な値で固定します。Go のマイナーバージョンを上げるときは、`mise.toml` のツールも新しい Go に対応したバージョンへ上げ、バージョンを変えない `go:` のツールは手元で `mise install --force` を実行して入れ直してください。
 
-## 移行期間中の規約
-
-- `feature/core-layer` のリファクタ期間中は、`internal/cli` の `TestCommandModelGolden` が CLI 全体のコマンドモデルを `internal/cli/testdata/command-model.txt` と照合します。コマンド、引数、フラグが意図せず変わっていないことを確認するための足場です。ヘルプの文言だけが変わり、意味が変わっていない差分は、元の文言に合わせ直さず記録を更新して進めます。削除する条件: `feature/core-layer` を `main` へマージする変更で、このテスト、記録ファイル、この項目を削除します。
-
 ## 規約の保守
 
 - 現行の規約はこの文書だけに記載します。規約は、ADR を読まなくても従える内容で書きます。この文書と Skill では、規約の根拠として ADR へリンクしません。経緯を残す必要がある判断は ADR に記録し、ADR からこの文書の規約を参照します。この文書と Skill に ADR へのリンクがないことは、`test/agentdocs` のテストで検査します。
