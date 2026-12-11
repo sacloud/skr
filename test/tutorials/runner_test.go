@@ -177,11 +177,13 @@ func TestRunnerHeredocCommand(t *testing.T) {
 
 	// heredoc を含むコマンドは終端行まで含めて実行されます。
 	// 終端行が欠けると bash の source が構文エラーになります。
-	command := "cat > data.txt <<EOF\nline1\nline2\nEOF\nwc -l < data.txt"
+	// 出力の検証には macOS/Linux で挙動差のない cat を使います
+	// (macOS 13+ の wc は stdin の出力にもパディングを入れるため wc には依存しません)。
+	command := "cat > data.txt <<EOF\nline1\nline2\nEOF\ncat data.txt"
 	err := r.execStep(&Step{Line: 1, Command: command}, "heredoc step")
 	require.NoError(t, err)
 
 	out, err := os.ReadFile(filepath.Join(r.stateDir, "last-output"))
 	require.NoError(t, err)
-	require.Equal(t, "2\n", string(out))
+	require.Equal(t, "line1\nline2\n", string(out))
 }

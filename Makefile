@@ -31,10 +31,20 @@ ORIGINAL_PATH := $(PATH)
 export PATH = $(addsuffix :,$(shell PATH="$(ORIGINAL_PATH)" mise bin-paths 2>/dev/null | paste -sd: -))$(ORIGINAL_PATH)
 endif
 
-.DEFAULT_GOAL := default
+# 引数なしの make はビルドだけを行います。ソースの書き換え、外部ツールの実行、
+# ネットワークや Docker への依存は、明示的に指定するターゲットに分けています。
+.DEFAULT_GOAL := all
 
-.PHONY: default
-default: fmt set-license go-licenses-check goimports lint vulncheck test build
+.PHONY: all
+all: build
+
+# 検査をまとめて実行します。lint-go は golangci-lint の --fix で修正可能な指摘を書き換えます。
+.PHONY: check
+check: go-licenses-check lint vulncheck test
+
+# ソースを整形し、ライセンスヘッダーと import を整えます。ファイルを書き換えます。
+.PHONY: format
+format: fmt set-license goimports
 
 .PHONY: tools
 tools:
