@@ -15,9 +15,11 @@
 package apprundedicated
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -263,17 +265,35 @@ func (s *Service) CreateCluster(ctx context.Context, name, servicePrincipalID st
 }
 
 // clusterPortsEqual は待受ポートの期待値と応答を比較します。
-// 空の配列と nil は同じとみなし、要素は指定順に等しいことを確認します。
+// 空の配列と nil は同じとみなし、API 応答の待受ポートの順序は指定順になるとは
+// 限らないため、ポート番号とプロトコルでソートしたうえで集合として等しいことを
+// 確認します。
 func clusterPortsEqual(actual, expected []v1.ClusterLoadBalancerPort) bool {
 	if len(actual) != len(expected) {
 		return false
 	}
-	for i := range expected {
-		if actual[i] != expected[i] {
+	sortedActual := sortedClusterPorts(actual)
+	sortedExpected := sortedClusterPorts(expected)
+	for i := range sortedExpected {
+		if sortedActual[i] != sortedExpected[i] {
 			return false
 		}
 	}
 	return true
+}
+
+// sortedClusterPorts は待受ポートのコピーをポート番号、プロトコルの順でソートします。
+// 引数のスライス自体は変更しません。
+func sortedClusterPorts(ports []v1.ClusterLoadBalancerPort) []v1.ClusterLoadBalancerPort {
+	sorted := make([]v1.ClusterLoadBalancerPort, len(ports))
+	copy(sorted, ports)
+	slices.SortFunc(sorted, func(a, b v1.ClusterLoadBalancerPort) int {
+		if a.Port != b.Port {
+			return cmp.Compare(a.Port, b.Port)
+		}
+		return cmp.Compare(a.Protocol, b.Protocol)
+	})
+	return sorted
 }
 
 // formatClusterPorts は待受ポートをエラーメッセージ用に整形します。

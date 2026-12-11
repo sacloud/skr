@@ -320,6 +320,55 @@ func TestCreateCluster(t *testing.T) {
 		require.Contains(t, err.Error(), "待受ポート")
 	})
 
+	t.Run("読み戻しの待受ポートが指定と順序違いでも一致として扱う", func(t *testing.T) {
+		f := newFakeSDK(t)
+		s := newTestService(t, f)
+		s.clusterAPI = &readMutatingClusterAPI{
+			ClusterAPI: f.cluster,
+			mutate: func(d *cluster.ClusterDetail) {
+				// API 応答の待受ポートの順序は指定順になるとは限らないため、
+				// 指定と順序違いの応答を返します。
+				d.Ports = []v1.ClusterLoadBalancerPort{
+					{Port: 80, Protocol: v1.ClusterLoadBalancerPortProtocolHTTP},
+					{Port: 443, Protocol: v1.ClusterLoadBalancerPortProtocolHTTPS},
+					{Port: 55, Protocol: v1.ClusterLoadBalancerPortProtocolTCP},
+				}
+			},
+		}
+		email := "ops@example.com"
+		ports := []v1.ClusterLoadBalancerPort{
+			{Port: 443, Protocol: v1.ClusterLoadBalancerPortProtocolHTTPS},
+			{Port: 80, Protocol: v1.ClusterLoadBalancerPortProtocolHTTP},
+			{Port: 55, Protocol: v1.ClusterLoadBalancerPortProtocolTCP},
+		}
+		result, err := s.CreateCluster(t.Context(), "c1", "sp-000000000", ports, &email)
+		require.NoError(t, err)
+		require.NotNil(t, result)
+	})
+
+	t.Run("読み戻しの待受ポートの要素が指定と異なれば不一致", func(t *testing.T) {
+		f := newFakeSDK(t)
+		s := newTestService(t, f)
+		s.clusterAPI = &readMutatingClusterAPI{
+			ClusterAPI: f.cluster,
+			mutate: func(d *cluster.ClusterDetail) {
+				d.Ports = []v1.ClusterLoadBalancerPort{
+					{Port: 80, Protocol: v1.ClusterLoadBalancerPortProtocolHTTP},
+					{Port: 55, Protocol: v1.ClusterLoadBalancerPortProtocolTCP},
+				}
+			},
+		}
+		email := "ops@example.com"
+		ports := []v1.ClusterLoadBalancerPort{
+			{Port: 443, Protocol: v1.ClusterLoadBalancerPortProtocolHTTPS},
+			{Port: 55, Protocol: v1.ClusterLoadBalancerPortProtocolTCP},
+		}
+		_, err := s.CreateCluster(t.Context(), "c1", "sp-000000000", ports, &email)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "作成したクラスタ \"c1\" の応答が指定内容と一致しません")
+		require.Contains(t, err.Error(), "待受ポート")
+	})
+
 	t.Run("作成 API のエラーを伝播", func(t *testing.T) {
 		f := newFakeSDK(t)
 		f.createClusterErr = errors.New("create cluster failed")
@@ -329,6 +378,56 @@ func TestCreateCluster(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "クラスタ \"c1\" の作成に失敗しました")
 	})
+}
+
+func TestClusterPortsEqual(t *testing.T) {
+	https := v1.ClusterLoadBalancerPort{Port: 443, Protocol: v1.ClusterLoadBalancerPortProtocolHTTPS}
+	http := v1.ClusterLoadBalancerPort{Port: 80, Protocol: v1.ClusterLoadBalancerPortProtocolHTTP}
+	tcp55 := v1.ClusterLoadBalancerPort{Port: 55, Protocol: v1.ClusterLoadBalancerPortProtocolTCP}
+	tcp56 := v1.ClusterLoadBalancerPort{Port: 56, Protocol: v1.ClusterLoadBalancerPortProtocolTCP}
+
+	tests := []struct {
+		name     string
+		actual   []v1.ClusterLoadBalancerPort
+		expected []v1.ClusterLoadBalancerPort
+		want     bool
+	}{
+		{
+			name:     "順序が違っても同じ集合なら一致",
+			actual:   []v1.ClusterLoadBalancerPort{tcp55, http, https},
+			expected: []v1.ClusterLoadBalancerPort{https, http, tcp55},
+			want:     true,
+		},
+		{
+			name:     "nil と空配列は一致",
+			actual:   nil,
+			expected: []v1.ClusterLoadBalancerPort{},
+			want:     true,
+		},
+		{
+			name:     "要素数が違えば不一致",
+			actual:   []v1.ClusterLoadBalancerPort{https},
+			expected: []v1.ClusterLoadBalancerPort{https, http},
+			want:     false,
+		},
+		{
+			name:     "同じポート番号でプロトコルが違えば不一致",
+			actual:   []v1.ClusterLoadBalancerPort{tcp55, {Port: 55, Protocol: v1.ClusterLoadBalancerPortProtocolHTTP}},
+			expected: []v1.ClusterLoadBalancerPort{tcp55, tcp56},
+			want:     false,
+		},
+		{
+			name:     "要素が一致しなければ不一致",
+			actual:   []v1.ClusterLoadBalancerPort{https, tcp55},
+			expected: []v1.ClusterLoadBalancerPort{https, tcp56},
+			want:     false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, clusterPortsEqual(tt.actual, tt.expected))
+		})
+	}
 }
 
 // runWithTicksAndHook は runWithTicks と同じく時計を進めますが、各 tick の直前に
