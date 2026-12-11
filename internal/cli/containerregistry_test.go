@@ -97,7 +97,7 @@ func TestRunContainerRegistryAPIHelp(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"container-registry-api", "--help"}, []string{"registry", "SAKURA_ACCESS_TOKEN", "password", "JSON"}},
+		{[]string{"container-registry-api", "--help"}, []string{"registry", "SAKURA_ACCESS_TOKEN", "パスワード", "JSON"}},
 		{[]string{"container-registry-api", "registry", "--help"}, []string{"list", "create", "read", "update", "delete", "user"}},
 		{[]string{"container-registry-api", "registry", "create", "--help"}, []string{"--request", "Name", "レジストリ接続名", "Users", "公開設定", "@path.json"}},
 		{[]string{"container-registry-api", "registry", "update", "--help"}, []string{"Description", "Tags", "IconID", "VirtualDomain", "Name", "変更できません"}},

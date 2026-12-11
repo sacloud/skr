@@ -50,7 +50,7 @@ func TestRunVersion(t *testing.T) {
 func TestRunWithoutArgumentsShowsHelp(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	require.Equal(t, 0, run(nil, &stdout, &stderr), "stderr: %s", stderr.String())
-	for _, text := range []string{"Usage: skr <command> [flags]", "Commands:", "version", "config"} {
+	for _, text := range []string{"Usage: skr <command> [flags]", "基本:", "サービス:", "低レベル API", "version", "config"} {
 		require.Contains(t, stdout.String(), text, "help output does not contain %q", text)
 	}
 	got := stderr.String()
