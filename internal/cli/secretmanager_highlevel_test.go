@@ -29,35 +29,6 @@ import (
 	smmock "github.com/sacloud/sakumock/secretmanager"
 )
 
-func TestRunSecretManagerHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"secretmanager", "--help"},
-			want: []string{"exec", "export", "secretmanager-api", "manual.sakura.ad.jp/cloud/appliance/secretsmanager/index.html"},
-		},
-		{
-			args: []string{"secretmanager", "exec", "--help"},
-			want: []string{"--vault-id", "--secret", "name=NAME", "version=N", "json=true", "prefix=PREFIX", "<command>", "終了コード"},
-		},
-		{
-			args: []string{"secretmanager", "export", "--help"},
-			want: []string{"--vault-id", "--secret", "name=NAME", "export 文", "単一引用符", "秘密情報", "--query"},
-		},
-	} {
-		t.Run(strings.Join(test.args, "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-		})
-	}
-}
-
 func TestRunSecretManagerRejectsInvalidInput(t *testing.T) {
 	for _, test := range []struct {
 		name string

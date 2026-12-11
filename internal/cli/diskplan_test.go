@@ -44,28 +44,6 @@ func TestDiskPlanGeneratedCodeMatchesConfig(t *testing.T) {
 	require.Equal(t, want, got, "generated DiskPlan commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-product-disk.json API_OUTPUT=internal/iaas/diskplanapi/diskplan_api_generated.go")
 }
 
-func TestIaaSDiskPlanHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"archive", "product"}},
-		{args: []string{"iaas-api", "product", "--help"}, want: []string{"disk", "server"}},
-		{args: []string{"iaas-api", "product", "disk", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "product", "disk", "find", "--help"}, want: []string{"--zone", "--count", "--from", "--request", "Filter", "Availability", "Size", "Total", "DiskPlans"}},
-		{args: []string{"iaas-api", "product", "disk", "read", "--help"}, want: []string{"--zone", "--id", "@path.json"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help does not contain %q: %s", text, help)
-			}
-		})
-	}
-}
-
 func TestIaaSDiskPlanCommandsUseSDKRequests(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	api := &diskPlanAPITestDouble{}

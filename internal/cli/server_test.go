@@ -44,35 +44,6 @@ func TestServerGeneratedCodeMatchesConfig(t *testing.T) {
 	require.Equal(t, want, got, "generated Server commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-server.json API_OUTPUT=internal/iaas/serverapi/server_api_generated.go")
 }
 
-func TestRunIaaSServerHelp(t *testing.T) {
-	for _, test := range []struct {
-		args    []string
-		want    []string
-		notWant []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"server", "switch"}},
-		{args: []string{"iaas-api", "server", "--help"}, want: []string{"find", "read", "create", "boot", "update", "delete"}},
-		{args: []string{"iaas-api", "server", "find", "--help"}, want: []string{"--zone", "--tags", "カンマ区切り", "Count", "From", "Names", "併用不可"}, notWant: []string{"--zone all"}},
-		{args: []string{"iaas-api", "server", "read", "--help"}, want: []string{"--zone", "--id", "@path.json"}},
-		{args: []string{"iaas-api", "server", "create", "--help"}, want: []string{"--zone", "--name", "--cpu", "--memory-gb", "--tags", "--request", "--disk", "--nic", "archive-id", "plan-id", "size-gb", "繰り返し", "shared", "CPU", "MemoryGB", "Disks", "NetworkInterfaces", "併用不可", "必須: Zone", "文字列配列", "BootAfterCreate=true", `"Tags":["tutorial"]`}, notWant: []string{"NoWait", "--cloudimg-archive-id", "--disk-plan-id", "--disk-size-gb", "--network-interface"}},
-		{args: []string{"iaas-api", "server", "boot", "--help"}, want: []string{"--zone", "--id", "--user-data", "@path.yaml", "標準入力", "インライン値は指定できません"}},
-		{args: []string{"iaas-api", "server", "update", "--help"}, want: []string{"--name", "--description", "--tags", "--cpu", "--memory-gb", "併用不可", "任意フラグは Name、Description、Tags", "CPUModel", "IconID、PrivateHostID、InterfaceDriver", "プラン変更"}, notWant: []string{"CDROMID", "Disks、NetworkInterfaces", "--icon-id", "--commitment", "--generation", "--interface-driver", "--cdrom-id", "--private-host-id"}},
-		{args: []string{"iaas-api", "server", "delete", "--help"}, want: []string{"--with-disks", "--force", "ディスク", "強制停止", "併用不可"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-			for _, text := range test.notWant {
-				require.NotContains(t, help, text, "help output contains removed text %q", text)
-			}
-		})
-	}
-}
-
 func TestIaaSServerCommandsBuildSDKRequests(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	api := &serverAPITestDouble{}

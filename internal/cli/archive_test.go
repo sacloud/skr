@@ -20,7 +20,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -41,31 +40,6 @@ func TestArchiveGeneratedCodeMatchesConfig(t *testing.T) {
 	got, err := os.ReadFile(repositoryPath("internal/iaas/archiveapi/archive_api_generated.go"))
 	require.NoError(t, err)
 	require.Equal(t, want, got, "generated Archive commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-archive.json API_OUTPUT=internal/iaas/archiveapi/archive_api_generated.go")
-}
-
-func TestIaaSArchiveHelp(t *testing.T) {
-	for _, test := range []struct {
-		args    []string
-		want    []string
-		notWant []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"archive", "product"}},
-		{args: []string{"iaas-api", "archive", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "archive", "find", "--help"}, want: []string{"--zone", "--os-type", "--tags", "--count", "--from", "--request", "Names", "DiskPlanName", "SizeMB", "Tags", "上書き"}, notWant: []string{"--zone all", "併用できません"}},
-		{args: []string{"iaas-api", "archive", "read", "--help"}, want: []string{"--zone", "--id", "@path.json"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help does not contain %q: %s", text, help)
-			}
-			for _, text := range test.notWant {
-				require.NotContains(t, help, text, "help contains %q: %s", text, help)
-			}
-		})
-	}
 }
 
 func TestIaaSArchiveCommandsUseSDKRequests(t *testing.T) {

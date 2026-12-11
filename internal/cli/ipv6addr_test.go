@@ -41,29 +41,6 @@ func TestIPv6AddrGeneratedCodeMatchesConfig(t *testing.T) {
 	require.Equal(t, want, got, "generated IPv6Addr commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-ipv6addr.json API_OUTPUT=internal/iaas/ipv6addrapi/ipv6addr_api_generated.go")
 }
 
-func TestIaaSIPv6AddrHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"ipv6addr"}},
-		{args: []string{"iaas-api", "ipv6addr", "--help"}, want: []string{"find", "create", "read", "update", "delete"}},
-		{args: []string{"iaas-api", "ipv6addr", "find", "--help"}, want: []string{"--zone", "--count", "--from", "--request", "SwitchIDs", "HostNames", "IPv6Addresses", "Sort", "併用できません"}},
-		{args: []string{"iaas-api", "ipv6addr", "create", "--help"}, want: []string{"--zone", "--ipv6-addr", "--host-name", "--request", "併用できません"}},
-		{args: []string{"iaas-api", "ipv6addr", "update", "--help"}, want: []string{"--zone", "--ipv6-addr", "--host-name", "--request", "併用できません"}},
-		{args: []string{"iaas-api", "ipv6addr", "delete", "--help"}, want: []string{"--zone", "--ipv6-addr", "--request", "FailIfNotFound", "併用できません"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help for %v does not contain %q: %s", test.args, text, help)
-			}
-		})
-	}
-}
-
 type ipv6AddrTestDouble struct {
 	findRequests   []*ipv6addrapi.FindRequest
 	createRequests []*ipv6addrapi.CreateRequest

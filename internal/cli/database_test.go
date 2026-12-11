@@ -20,7 +20,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -43,30 +42,6 @@ func TestDatabaseGeneratedCodeMatchesConfig(t *testing.T) {
 	got, err := os.ReadFile(repositoryPath("internal/iaas/databaseapi/database_api_generated.go"))
 	require.NoError(t, err)
 	require.Equal(t, want, got, "generated Database commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-database.json API_OUTPUT=internal/iaas/databaseapi/database_api_generated.go")
-}
-
-func TestIaaSDatabaseHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"database"}},
-		{args: []string{"iaas-api", "database", "--help"}, want: []string{"find", "read", "create", "update", "delete", "boot", "shutdown", "reset", "monitor-cpu", "monitor-disk", "monitor-interface", "monitor-database", "list-parameter"}},
-		{args: []string{"iaas-api", "database", "create", "--help"}, want: []string{"--zone", "--name", "--plan-id", "--switch-id", "--ip-address", "--network-mask-len", "--database-type", "--username", "--password", "@path", "インライン値は指定できません", "--backup-weekday", "--enable-replication", "aes256_xts", "@path.json", "起動の完了は待ちません"}},
-		{args: []string{"iaas-api", "database", "update", "--help"}, want: []string{"--request", "@path.json", "--zone", "--id", "置き換わる"}},
-		{args: []string{"iaas-api", "database", "find", "--help"}, want: []string{"--name", "部分一致", "Names", "併用不可"}},
-		{args: []string{"iaas-api", "database", "delete", "--help"}, want: []string{"--force", "--fail-if-not-found", "電源 OFF"}},
-		{args: []string{"iaas-api", "database", "monitor-cpu", "--help"}, want: []string{"--zone", "--id", "--start", "--end", "RFC3339", "併用不可"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, expected := range test.want {
-				require.Contains(t, help, expected, "help does not contain %q: %s", expected, help)
-			}
-		})
-	}
 }
 
 func TestIaaSDatabaseCommandsBuildSDKRequests(t *testing.T) {

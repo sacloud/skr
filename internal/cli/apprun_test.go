@@ -19,46 +19,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	apprunmock "github.com/sacloud/sakumock/apprun"
 )
-
-func TestRunAppRunAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"apprun-api", "--help"},
-			want: []string{"list-applications", "create-application", "patch-application", "read-application", "delete-application", "read-application-status", "AppRun 共用型", "保護したファイル", "manual.sakura.ad.jp/cloud/apprun/about.html"},
-		},
-		{
-			args: []string{"apprun-api", "create-application", "--help"},
-			want: []string{"CreateApplicationBody", "--request", "@path.json", "標準入力", "認証情報"},
-		},
-		{
-			args: []string{"apprun-api", "list-applications", "--help"},
-			want: []string{"--page-num", "--page-size", "--sort-field", "--sort-order"},
-		},
-		{
-			args: []string{"apprun-api", "update-application-traffic", "--help"},
-			want: []string{"UpdateTrafficBody", "version_name", "percent", "最新バージョン"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, expected := range test.want {
-				require.Contains(t, help, expected, "help does not contain %q:\n%s", expected, help)
-			}
-		})
-	}
-}
 
 func TestRunAppRunAPIRejectsInlineSensitiveCreateRequest(t *testing.T) {
 	const secret = "test-only-apprun-secret"

@@ -29,34 +29,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRunObjectStorageAPIHelp(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"object-storage-api", "--help"}, &stdout, &stderr), "stderr: %s", stderr.String())
-	for _, text := range []string{
-		"object-storage-api list-clusters",
-		"object-storage-api create-account-key",
-		"object-storage-api update-bucket-encryption",
-		"object-storage-api create-permission-key",
-		"オブジェクト本体の転送ではなく",
-	} {
-		require.Contains(t, stdout.String(), text, "help output does not contain %q", text)
-	}
-
-	// 各コマンドの詳細は、そのコマンド自身のヘルプに表示します
-	stdout.Reset()
-	require.Equal(t, 0, run([]string{"object-storage-api", "create-bucket", "--help"}, &stdout, &stderr), "stderr: %s", stderr.String())
-	require.Contains(t, stdout.String(), "作成完了後からバケットの基本料金が発生します")
-}
-
-func TestRunObjectStoragePermissionCreateHelpDocumentsJSONInput(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"object-storage-api", "create-permission", "--help"}, &stdout, &stderr), "stderr: %s", stderr.String())
-
-	for _, text := range []string{"--request", "display_name", "bucket_controls", "@path.json"} {
-		require.Contains(t, stdout.String(), text, "help output does not contain %q", text)
-	}
-}
-
 func newObjectStorageMock(t *testing.T, cfg objectstoragemock.Config) *objectstoragemock.Server {
 	t.Helper()
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())

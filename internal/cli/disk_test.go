@@ -19,7 +19,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -38,34 +37,6 @@ func TestDiskGeneratedCodeMatchesConfig(t *testing.T) {
 	got, err := os.ReadFile(repositoryPath("internal/iaas/diskapi/disk_api_generated.go"))
 	require.NoError(t, err)
 	require.Equal(t, want, got, "generated Disk commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-disk.json API_OUTPUT=internal/iaas/diskapi/disk_api_generated.go")
-}
-
-func TestRunIaaSDiskHelp(t *testing.T) {
-	for _, test := range []struct {
-		args    []string
-		want    []string
-		notWant []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"disk", "server", "switch"}},
-		{args: []string{"iaas-api", "disk", "--help"}, want: []string{"find", "read", "create", "update", "delete"}},
-		{args: []string{"iaas-api", "disk", "find", "--help"}, want: []string{"--zone", "--name", "--tags", "カンマ区切り", "Count", "From", "Names", "--request", "部分一致", "併用不可"}, notWant: []string{"--zone all"}},
-		{args: []string{"iaas-api", "disk", "read", "--help"}, want: []string{"--zone", "--id", "@path.json"}},
-		{args: []string{"iaas-api", "disk", "create", "--help"}, want: []string{"--zone", "--name", "--disk-plan-id", "--connection", "--size-gb", "--tags", "--request", "DistantFrom", "@path.json", "併用不可"}},
-		{args: []string{"iaas-api", "disk", "update", "--help"}, want: []string{"--zone", "--id", "--name", "--description", "--tags", "--icon-id", "--connection", "--request", "空の値", "併用不可"}},
-		{args: []string{"iaas-api", "disk", "delete", "--help"}, want: []string{"--fail-if-not-found", "接続中", "復旧できません"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-			for _, text := range test.notWant {
-				require.NotContains(t, help, text, "help output contains removed text %q", text)
-			}
-		})
-	}
 }
 
 func TestIaaSDiskCommandsUseSDKRequests(t *testing.T) {

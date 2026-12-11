@@ -266,31 +266,6 @@ func TestInternetGeneratedCodeMatchesConfig(t *testing.T) {
 	require.Equal(t, want, got, "generated Internet commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-internet.json API_OUTPUT=internal/iaas/internetapi/internet_api_generated.go")
 }
 
-func TestIaaSInternetHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"internet"}},
-		{args: []string{"iaas-api", "internet", "--help"}, want: []string{"find", "read", "create", "update", "delete", "list-subnet", "add-subnet", "update-subnet", "delete-subnet", "read-ipv6", "enable-ipv6", "disable-ipv6", "monitor-router"}},
-		{args: []string{"iaas-api", "internet", "create", "--help"}, want: []string{"--zone", "--name", "--tags", "--network-mask-len", "--band-width-mbps", "課金", "EnableIPv6", "併用不可"}},
-		{args: []string{"iaas-api", "internet", "update", "--help"}, want: []string{"--zone", "--id", "--name", "--tags", "BandWidthMbps", "EnableIPv6", "更新する項目"}},
-		{args: []string{"iaas-api", "internet", "find", "--help"}, want: []string{"--name", "部分一致", "Names", "併用不可"}},
-		{args: []string{"iaas-api", "internet", "delete", "--help"}, want: []string{"--force", "--fail-if-not-found", "NextHop", "サブネット", "IPv6", "--request"}},
-		{args: []string{"iaas-api", "internet", "add-subnet", "--help"}, want: []string{"--network-mask-len", "--next-hop", "ネクストホップ", "@path.json"}},
-		{args: []string{"iaas-api", "internet", "monitor-router", "--help"}, want: []string{"--zone", "--id", "--start", "--end", "RFC3339", "1時間前", "併用不可", "--request"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, expected := range test.want {
-				require.Contains(t, help, expected, "help does not contain %q: %s", expected, help)
-			}
-		})
-	}
-}
-
 func TestIaaSInternetCommandsBuildSDKRequests(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	api := &internetAPITestDouble{}

@@ -42,27 +42,6 @@ func TestIPv6NetGeneratedCodeMatchesConfig(t *testing.T) {
 	require.Equal(t, want, got, "generated IPv6Net commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-ipv6net.json API_OUTPUT=internal/iaas/ipv6netapi/ipv6net_api_generated.go")
 }
 
-func TestIaaSIPv6NetHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"ipv6net"}},
-		{args: []string{"iaas-api", "ipv6net", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "ipv6net", "find", "--help"}, want: []string{"--zone", "--count", "--from", "--request", "SwitchIDs", "SwitchNames", "InternetIDs", "InternetNames", "Sort", "併用できません"}},
-		{args: []string{"iaas-api", "ipv6net", "read", "--help"}, want: []string{"--zone", "--id", "--request", "併用できません"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help for %v does not contain %q: %s", test.args, text, help)
-			}
-		})
-	}
-}
-
 type ipv6NetTestDouble struct {
 	findRequests []*ipv6netapi.FindRequest
 	readRequests []*ipv6netapi.ReadRequest

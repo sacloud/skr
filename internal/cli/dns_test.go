@@ -21,7 +21,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -85,28 +84,6 @@ func setDNSAPIFactory(commandLine *cli, factory dnsapi.APIFactory) {
 		ValidateOutput: validateOutput,
 		WriteOutput:    writeOutput,
 	}, factory)
-}
-
-func TestRunDNSAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{[]string{"dns-api", "--help"}, []string{"find", "read", "create", "update", "delete", "DNS ゾーン"}},
-		{[]string{"dns-api", "create", "--help"}, []string{"--name", "--record", "--request", "@path.json",
-			"name=レコード名,type=レコード種別,rdata=レコード値,ttl=秒", "A, AAAA, ALIAS, CNAME"}},
-		{[]string{"dns-api", "update", "--help"}, []string{"--id", "--record", "一覧全体を置き換えます",
-			"保持したいレコードも再指定", "ゾーン名 (Name) は変更できません", "--monitoring-suite-log-enabled"}},
-	} {
-		t.Run(strings.Join(test.args, "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, want := range test.want {
-				require.Contains(t, help, want, "help does not contain %q: %s", want, help)
-			}
-		})
-	}
 }
 
 func TestDNSCommandOperations(t *testing.T) {

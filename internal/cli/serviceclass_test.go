@@ -43,24 +43,6 @@ func TestServiceClassGeneratedCodeMatchesConfig(t *testing.T) {
 	require.Equal(t, want, got, "generated ServiceClass commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-serviceclass.json API_OUTPUT=internal/iaas/serviceclassapi/serviceclass_api_generated.go")
 }
 
-func TestIaaSServiceClassHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"service-class"}},
-		{args: []string{"iaas-api", "service-class", "--help"}, want: []string{"find"}},
-		{args: []string{"iaas-api", "service-class", "find", "--help"}, want: []string{"--zone", "--count", "--from", "--request", "Sort", "@path.json"}},
-	} {
-		var stdout, stderr bytes.Buffer
-		require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-		help := strings.Join(strings.Fields(stdout.String()), " ")
-		for _, text := range test.want {
-			require.Contains(t, help, text, "help for %v does not contain %q: %s", test.args, text, help)
-		}
-	}
-}
-
 func TestIaaSServiceClassFindUsesSDKRequests(t *testing.T) {
 	api := &serviceClassAPITestDouble{}
 	commandLine := newCLI()

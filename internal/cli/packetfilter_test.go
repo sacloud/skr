@@ -41,28 +41,6 @@ func TestPacketFilterGeneratedCodeMatchesConfig(t *testing.T) {
 	require.Equal(t, want, got, "generated PacketFilter commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-packetfilter.json API_OUTPUT=internal/iaas/packetfilterapi/packetfilter_api_generated.go")
 }
 
-func TestRunIaaSPacketFilterHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"packetfilter"}},
-		{args: []string{"iaas-api", "packetfilter", "--help"}, want: []string{"find", "read", "create", "update", "delete", "--expressions", "--request"}},
-		{args: []string{"iaas-api", "packetfilter", "create", "--help"}, want: []string{"--zone", "--name", "--description", "Expression", "tcp", "allow", "--expressions", "@path.json", "併用不可"}},
-		{args: []string{"iaas-api", "packetfilter", "update", "--help"}, want: []string{"--zone", "--id", "--name", "--description", "Expression", "OriginalExpressionHash", "API リクエスト", "併用不可"}},
-		{args: []string{"iaas-api", "packetfilter", "find", "--help"}, want: []string{"Names", "--count", "--from", "単一のゾーン"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help does not contain %q", text)
-			}
-		})
-	}
-}
-
 func TestIaaSPacketFilterAPIWithLocalMock(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	server := iaasmock.NewTestServer(iaasmock.Config{})

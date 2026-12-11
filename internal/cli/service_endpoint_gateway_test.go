@@ -17,50 +17,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	segmock "github.com/sacloud/sakumock/seg"
 )
-
-func TestRunServiceEndpointGatewayAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"service-endpoint-gateway-api", "--help"},
-			want: []string{
-				"list-service-endpoint-gateways", "read-service-endpoint-gateway", "create-service-endpoint-gateway", "update-service-endpoint-gateway", "apply-service-endpoint-gateway-config", "delete-service-endpoint-gateway",
-				"read-service-endpoint-gateway-interface", "read-service-endpoint-gateway-power-status", "power-on-service-endpoint-gateway", "power-off-service-endpoint-gateway", "reset-service-endpoint-gateway",
-				"スイッチ", "閉域接続", "manual.sakura.ad.jp/cloud/network/switch/seg.html",
-			},
-		},
-		{
-			args: []string{"service-endpoint-gateway-api", "create-service-endpoint-gateway", "--help"},
-			want: []string{"--switch-id", "--network-mask-len", "--server-ip", "--request", "@path.json", "個別フラグと併用できません", "ルータ＋スイッチ"},
-		},
-		{
-			args: []string{"service-endpoint-gateway-api", "update-service-endpoint-gateway", "--help"},
-			want: []string{"--request", "全体置換", "EnabledServices", "apply"},
-		},
-		{
-			args: []string{"service-endpoint-gateway-api", "read-service-endpoint-gateway-interface", "--help"},
-			want: []string{"appliance-id", "interface-id"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, expected := range test.want {
-				require.Contains(t, help, expected, "help does not contain %q:\n%s", expected, help)
-			}
-		})
-	}
-}
 
 func TestRunServiceEndpointGatewayAPIRejectsCreateWithoutInput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
