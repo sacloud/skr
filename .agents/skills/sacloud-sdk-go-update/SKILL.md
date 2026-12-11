@@ -45,7 +45,7 @@ diff "$(go env GOMODCACHE)/github.com/sacloud/sacloud-sdk-go@vX.Y.Z/api/<domain>
 1. 対象ドメインを skr が使っているかを確認します。`internal/<domain>api/`、`internal/iaas/<resource>api/`、`service/`、`internal/sakumock*`、`test/e2e/` で SDK の型を検索します。
 2. 型定義の変化 (フィールド名、nil 許容、列挙型、型の置き換え) がある場合、手書きコードで SDK の型を直接参照する箇所を追従させます。
 3. 生成コードの再生成の要否を判断します。必要なら `make generate-iaas-api`、`make generate-api`、`make generate-wiring` を実行します。生成コードは直接編集しません。
-4. ユーザー向け挙動の変化を確認します。JSON 出力のフィールド名や型が変わる場合は、ヘルプ文言、チュートリアル、baseline テスト (`internal/cli` の `TestRequestCommandCoverageBaseline`、`test/tutorials/baseline.txt`) の見直しが必要です。
+4. ユーザー向け挙動の変化を確認します。JSON 出力のフィールド名や型が変わる場合は、ヘルプ文言、チュートリアル、チュートリアルの baseline (`test/tutorials/baseline.txt`) の見直しが必要です。
 5. 追従の設計判断 (未指定値の扱い、出力の互換性、スキーマの省略値) が必要な場合は、ユーザーと確認してから進めます。
 
 ### 3. 更新と検証
