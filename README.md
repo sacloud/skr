@@ -131,10 +131,12 @@ HTML 版は [GitHub Pages](https://sacloud.github.io/skr/) で公開していま
 リポジトリのルートで次のコマンドを実行します。
 
 ```console
-$ make build
+$ make
 $ ./skr --help
 $ make test
 ```
+
+引数なしの `make` はビルドだけを行います。検査をまとめて実行するには `make check`、ソースの整形とライセンスヘッダーの付与には `make format` を使います。`make check` は Docker とネットワークを使います。
 
 リリースは tagpr のリリース PR を `main` にマージすると開始します。
 GoReleaser によるバイナリ公開とコンテナイメージ公開の構成は、[リリース設計](docs/design/release.md)を参照してください。
