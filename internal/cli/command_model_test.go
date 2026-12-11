@@ -34,6 +34,10 @@ const updateCommandModelEnv = "SKR_UPDATE_COMMAND_MODEL"
 // 記録済みのファイルと照合します。内部構造のリファクタで利用者向けの定義が変わっていないことを
 // 確認するためのテストです。コマンドやヘルプを意図して変更した場合は、失敗時のメッセージに
 // 従ってファイルを更新し、差分をレビューしてください。
+//
+// このテストと記録ファイルは、feature/core-layer のリファクタ期間だけの足場です。
+// feature/core-layer を main へマージする変更 (#355) で、テストと記録ファイルを削除します。
+// ヘルプの文言だけが変わり、意味が変わっていない差分は、元の文言に合わせ直さず、記録を更新して進めます。
 func TestCommandModelGolden(t *testing.T) {
 	got := renderCommandModel(t)
 	path := repositoryPath(commandModelGolden)
@@ -49,6 +53,7 @@ func TestCommandModelGolden(t *testing.T) {
 	require.Fail(t, "コマンドモデルが記録と一致しません",
 		"コマンド、引数、フラグ、ヘルプを意図して変更した場合は、次のコマンドで %s を更新し、差分を確認してください。\n\n"+
 			"    %s=1 go test ./internal/cli/ -run TestCommandModelGolden\n\n"+
+			"ヘルプの文言だけが変わり、意味が変わっていない場合も、元の文言に合わせ直さず記録を更新してください。\n"+
 			"意図しない変更の場合は、利用者向けの定義が変わった原因を修正してください。\n最初の差分: %s",
 		commandModelGolden, updateCommandModelEnv, firstLineDifference(string(want), got))
 }
