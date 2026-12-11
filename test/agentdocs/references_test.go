@@ -92,9 +92,11 @@ func TestADRReferences(t *testing.T) {
 		"判断は `docs/adr/` に記録し、[テンプレート](docs/adr/template.md) を使います。",
 		"詳細は [ADR 0001](docs/adr/0001-example.md) を参照してください。",
 		"この規約は ADR 0002 に従います。",
+		"入力は `docs/adr/0007-api-request-input.md` に従います。テンプレートは `docs/adr/template.md` です。",
 	}, "\n")
 	require.Equal(t, []string{
 		"AGENTS.md: ADR へのリンクがあります: docs/adr/0001-example.md",
+		"AGENTS.md: ADR のパスがあります: docs/adr/0007-api-request-input.md",
 		"AGENTS.md: ADR の番号があります: ADR 0001",
 		"AGENTS.md: ADR の番号があります: ADR 0002",
 	}, adrReferences("AGENTS.md", text))
@@ -226,6 +228,13 @@ func adrReferences(doc, text string) []string {
 		target := filepath.ToSlash(filepath.Join(filepath.Dir(doc), link))
 		if strings.HasPrefix(target, "docs/adr/") && target != adrTemplate {
 			found = append(found, doc+": ADR へのリンクがあります: "+target)
+		}
+	}
+	// コードスパンで書かれた個別の ADR のパスも対象とする。ディレクトリ (docs/adr/) は対象外
+	for _, path := range repoPaths(text) {
+		target := strings.TrimPrefix(path, "./")
+		if strings.HasPrefix(target, "docs/adr/") && target != "docs/adr/" && target != adrTemplate {
+			found = append(found, doc+": ADR のパスがあります: "+target)
 		}
 	}
 	for _, number := range adrNumberPattern.FindAllString(text, -1) {
