@@ -36,7 +36,11 @@ var (
 	codeSpanPattern   = regexp.MustCompile("`([^`\n]+)`")
 	makeTargetPattern = regexp.MustCompile(`\bmake ([a-z][a-z0-9-]*)`)
 	makeRulePattern   = regexp.MustCompile(`(?m)^([A-Za-z0-9_.-]+):`)
+	adrNumberPattern  = regexp.MustCompile(`ADR \d{4}`)
 )
+
+// adrTemplate は、ADR を作成する手順として参照してよい唯一の docs/adr/ 配下のファイルである。
+const adrTemplate = "docs/adr/template.md"
 
 // TestAgentDocReferencesExist は、AGENTS.md と Skill に書かれた参照先が
 // 実在することを確認する。ファイルや make のターゲットを削除・改名したのに
@@ -68,6 +72,32 @@ func TestAgentDocReferencesExist(t *testing.T) {
 		}
 	}
 	require.Empty(t, missing, "指示が実在しないものを参照しています。指示を更新または削除してください")
+}
+
+// TestAgentDocsDoNotReferenceADRs は、AGENTS.md と Skill が個別の ADR を参照していないことを
+// 確認する。規約は ADR を読まなくても従える内容で書く。参照があると、作業のたびに ADR を
+// 読みに行くことになるため、根拠は規約の本文に書き、経緯だけを ADR に残す。
+func TestAgentDocsDoNotReferenceADRs(t *testing.T) {
+	var found []string
+	for _, doc := range agentDocs(t) {
+		content, err := os.ReadFile(filepath.Join(repoRoot, doc)) // #nosec G304 -- 読み込むのはリポジトリ内の固定の文書です。
+		require.NoError(t, err)
+		found = append(found, adrReferences(doc, string(content))...)
+	}
+	require.Empty(t, found, "AGENTS.md と Skill では個別の ADR を参照しません。必要な内容を規約の本文に書き、参照を削除してください")
+}
+
+func TestADRReferences(t *testing.T) {
+	text := strings.Join([]string{
+		"判断は `docs/adr/` に記録し、[テンプレート](docs/adr/template.md) を使います。",
+		"詳細は [ADR 0001](docs/adr/0001-example.md) を参照してください。",
+		"この規約は ADR 0002 に従います。",
+	}, "\n")
+	require.Equal(t, []string{
+		"AGENTS.md: ADR へのリンクがあります: docs/adr/0001-example.md",
+		"AGENTS.md: ADR の番号があります: ADR 0001",
+		"AGENTS.md: ADR の番号があります: ADR 0002",
+	}, adrReferences("AGENTS.md", text))
 }
 
 func TestRelativeLinks(t *testing.T) {
@@ -186,4 +216,20 @@ func exists(path string) bool {
 func uniqueSorted(values []string) []string {
 	slices.Sort(values)
 	return slices.Compact(values)
+}
+
+// adrReferences は、文書 doc の本文 text に含まれる個別の ADR への参照を返す。
+// ADR を作成する手順が使うテンプレートへのリンクは対象外とする。
+func adrReferences(doc, text string) []string {
+	var found []string
+	for _, link := range relativeLinks(text) {
+		target := filepath.ToSlash(filepath.Join(filepath.Dir(doc), link))
+		if strings.HasPrefix(target, "docs/adr/") && target != adrTemplate {
+			found = append(found, doc+": ADR へのリンクがあります: "+target)
+		}
+	}
+	for _, number := range adrNumberPattern.FindAllString(text, -1) {
+		found = append(found, doc+": ADR の番号があります: "+number)
+	}
+	return found
 }
