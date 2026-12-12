@@ -27,9 +27,6 @@ import (
 type Runtime struct {
 	// DecodeRequest は --request の値 (インライン JSON、@path、-) を destination へデコードします。
 	DecodeRequest func(input string, destination any) error
-	// DecodeProtectedRequest は秘密情報を含む可能性があるリクエストをデコードします。
-	// @path または - (標準入力) だけを受け付け、インラインの値を拒否します。
-	DecodeProtectedRequest func(input string, destination any) error
 	// ValidateOutput は API を呼び出す前に、出力の指定 (--query など) を検証します。
 	ValidateOutput func(ctx *kong.Context) error
 	// WriteOutput は結果を出力します。

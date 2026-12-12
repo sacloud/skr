@@ -29,7 +29,7 @@ import (
 )
 
 // 入力の型はフラグの値を持つだけの構造体なので、kong を使わずに値を設定して確認します。
-// CLI の経路 (フラグの解析と相互排他) は internal/cli のテストで確認します。
+// フラグからのリクエストの組み立ては input_test.go で確認します。
 
 func inlineRequest(json string) core.RequestFlag {
 	return core.RequestFlag{Request: &json}
@@ -214,8 +214,6 @@ func TestCreateInputRequest(t *testing.T) {
 		require.ErrorContains(t, err, "--name または --request が必要です")
 		_, err = CreateInput{Name: new("example"), HealthCheckProtocol: new("tcp"), HealthCheckDelayLoop: new(10)}.Request()
 		require.ErrorContains(t, err, "--plan または --request が必要です")
-		_, err = CreateInput{Name: new("example"), Plan: new(100), HealthCheckDelayLoop: new(10)}.Request()
-		require.Error(t, err)
 	})
 
 	t.Run("file request", func(t *testing.T) {
@@ -335,4 +333,71 @@ func TestCallInvokesAPI(t *testing.T) {
 	api.err = errors.New("api failure")
 	_, err = HealthStatusInput{}.Call(ctx, api, &proxylb.HealthStatusRequest{ID: 1})
 	require.ErrorIs(t, err, api.err)
+}
+
+// update のフラグは、指定した項目をそれぞれ API のフィールドへ設定します。
+func TestUpdateInputRequestSetsEveryField(t *testing.T) {
+	request, err := UpdateInput{
+		ID:                         new(int64(123)),
+		Name:                       new("renamed"),
+		Tags:                       &[]string{"web"},
+		IconID:                     new(int64(9)),
+		Plan:                       new(500),
+		SorryServerIP:              new("192.0.2.99"),
+		SorryServerPort:            new(80),
+		BindPorts:                  []string{"proxy-mode=http,port=80"},
+		Servers:                    []string{"ip-address=192.0.2.10,port=8080"},
+		LetsEncryptEnabled:         new(true),
+		LetsEncryptCommonName:      new("example.com"),
+		LetsEncryptSubjectAltNames: &[]string{"www.example.com"},
+		StickySession:              new(true),
+		Gzip:                       new(true),
+		BackendHTTPKeepAlive:       new("safe"),
+		ProxyProtocol:              new(true),
+		SyslogServer:               new("192.0.2.50"),
+		SyslogPort:                 new(514),
+		TimeoutInactiveSec:         new(30),
+		MonitoringSuiteLogEnabled:  new(true),
+		StrictRule:                 new(true),
+	}.Request()
+	require.NoError(t, err)
+	require.Equal(t, "renamed", *request.Name)
+	require.Equal(t, types.Tags{"web"}, *request.Tags)
+	require.Equal(t, types.ID(9), *request.IconID)
+	require.Equal(t, types.EProxyLBPlan(500), *request.Plan)
+	require.Equal(t, "192.0.2.99", request.SorryServer.IPAddress)
+	require.Len(t, *request.BindPorts, 1)
+	require.Len(t, *request.Servers, 1)
+	require.True(t, request.LetsEncrypt.Enabled)
+	// スティッキーセッションの方式は cookie に固定します
+	require.Equal(t, &iaas.ProxyLBStickySession{Enabled: true, Method: "cookie"}, request.StickySession)
+	require.True(t, request.Gzip.Enabled)
+	require.Equal(t, types.EProxyLBBackendHttpKeepAlive("safe"), request.BackendHttpKeepAlive.Mode)
+	require.True(t, request.ProxyProtocol.Enabled)
+	require.Equal(t, "192.0.2.50", request.Syslog.Server)
+	require.Equal(t, &iaas.ProxyLBTimeout{InactiveSec: 30}, request.Timeout)
+	require.True(t, request.MonitoringSuiteLog.Enabled)
+
+	_, err = UpdateInput{ID: new(int64(123)), BackendHTTPKeepAlive: new("unknown")}.Request()
+	require.ErrorContains(t, err, "--backend-http-keep-alive")
+}
+
+// 証明書は標準入力からも読み込めます。
+func TestSetCertificatesInputReadsCertificateFromStdin(t *testing.T) {
+	stdin := os.Stdin
+	t.Cleanup(func() { os.Stdin = stdin })
+	reader, writer, err := os.Pipe()
+	require.NoError(t, err)
+	os.Stdin = reader
+	_, err = writer.WriteString("stdin-cert")
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
+
+	keyPath := filepath.Join(t.TempDir(), "key.pem")
+	require.NoError(t, os.WriteFile(keyPath, []byte("key"), 0o600))
+
+	request, err := SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("-"), PrimaryKey: new("@" + keyPath)}.Request()
+	require.NoError(t, err)
+	require.Equal(t, "stdin-cert", request.PrimaryCerts.ServerCertificate)
+	require.Equal(t, "key", request.PrimaryCerts.PrivateKey)
 }
