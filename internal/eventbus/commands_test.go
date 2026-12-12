@@ -12,124 +12,191 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// コマンド層の単体テストです。service 層の検証 (wire 形式、マージ、検証) は
-// service/eventbus-service-go のテスト、コマンド全体の挙動は internal/cli の
-// sakumock テストで行うため、ここでは CLI 固有の処理だけを検証します。
 package eventbus
 
 import (
-	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
-	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
-
-	eventbusapi "github.com/sacloud/skr/service/eventbus-service-go"
 )
 
 func ptr[T any](value T) *T { return &value }
 
-// commandHarness は高レベルコマンドのテストで、kong の解析と実行、
-// 出力の記録を行います。
-type commandHarness struct {
-	outputs        []any
-	validateOutput func(*kong.Context) error
+func TestProcessCreateInputRequest(t *testing.T) {
+	t.Run("宛先のパラメーターを設定する", func(t *testing.T) {
+		input := ProcessCreateInput{
+			Name:        "process",
+			Description: ptr("説明"),
+			Destination: "simplemq",
+			QueueName:   ptr("queue"),
+			Content:     ptr("hello"),
+		}
+
+		request, err := input.Request()
+
+		require.NoError(t, err)
+		require.Equal(t, "process", request.Name)
+		require.Equal(t, "説明", request.Description)
+		require.Equal(t, "simplemq", request.Settings.Destination)
+		require.Equal(t, ptr("queue"), request.Settings.QueueName)
+		require.Equal(t, ptr("hello"), request.Settings.Content)
+		require.Nil(t, request.Settings.GroupID)
+	})
+
+	t.Run("説明が未指定なら空文字列にする", func(t *testing.T) {
+		request, err := ProcessCreateInput{Name: "process", Destination: "simplemq"}.Request()
+
+		require.NoError(t, err)
+		require.Empty(t, request.Description)
+	})
 }
 
-func newCommandHarness() *commandHarness {
-	return &commandHarness{}
+func TestProcessUpdateInputRequestKeepsOmittedFieldsNil(t *testing.T) {
+	request, err := ProcessUpdateInput{ID: "123", Name: ptr("renamed")}.Request()
+
+	require.NoError(t, err)
+	require.Equal(t, "123", request.ID)
+	require.Equal(t, ptr("renamed"), request.Name)
+	require.Nil(t, request.Description)
+	require.Nil(t, request.Destination)
 }
 
-func (h *commandHarness) runtime() core.Runtime {
-	validateOutput := h.validateOutput
-	if validateOutput == nil {
-		validateOutput = func(*kong.Context) error { return nil }
+func TestProcessSetSecretInputRequest(t *testing.T) {
+	t.Run("ファイルから secret を読み込む", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "secret.json")
+		require.NoError(t, os.WriteFile(path, []byte(`{"APIKey":"SECRET-VALUE"}`), 0o600))
+
+		request, err := ProcessSetSecretInput{ID: "123", SecretFile: "@" + path}.Request()
+
+		require.NoError(t, err)
+		require.Equal(t, "123", request.ID)
+		require.NotNil(t, request.Secret)
+	})
+
+	t.Run("開けないファイルをエラーにする", func(t *testing.T) {
+		_, err := ProcessSetSecretInput{ID: "123", SecretFile: "@" + filepath.Join(t.TempDir(), "missing.json")}.Request()
+
+		require.ErrorContains(t, err, "開けません")
+	})
+
+	t.Run("値の直接指定を拒否し、値を表示しない", func(t *testing.T) {
+		inline := `{"APIKey":"SECRET-VALUE"}` // #nosec G101 -- テスト用のダミー値
+		_, err := ProcessSetSecretInput{ID: "123", SecretFile: inline}.Request()
+
+		require.Error(t, err)
+		require.NotContains(t, err.Error(), "SECRET-VALUE")
+	})
+}
+
+func TestScheduleCreateInputRequest(t *testing.T) {
+	t.Run("開始日時を解析する", func(t *testing.T) {
+		input := ScheduleCreateInput{
+			Name:                   "schedule",
+			ProcessConfigurationID: "123",
+			StartsAt:               "2030-01-10T09:00:00+09:00",
+			RecurringStep:          ptr(5),
+			RecurringUnit:          ptr("hour"),
+		}
+
+		request, err := input.Request()
+
+		require.NoError(t, err)
+		require.EqualValues(t, 1894233600000, request.Settings.StartsAt.UnixMilli())
+		require.Equal(t, "123", request.Settings.ProcessConfigurationID)
+		require.Equal(t, ptr(5), request.Settings.RecurringStep)
+		require.Equal(t, ptr("hour"), request.Settings.RecurringUnit)
+		require.Nil(t, request.Settings.Crontab)
+	})
+
+	for _, startsAt := range []string{"", "2030/01/10"} {
+		t.Run("RFC3339 でない開始日時 "+startsAt, func(t *testing.T) {
+			_, err := ScheduleCreateInput{Name: "schedule", ProcessConfigurationID: "123", StartsAt: startsAt}.Request()
+
+			require.ErrorContains(t, err, "RFC3339")
+		})
 	}
-	return core.Runtime{
-		ValidateOutput: validateOutput,
-		WriteOutput:    func(_ *kong.Context, value any) error { h.outputs = append(h.outputs, value); return nil },
+}
+
+func TestScheduleUpdateInputRequest(t *testing.T) {
+	t.Run("開始日時が未指定なら nil のままにする", func(t *testing.T) {
+		request, err := ScheduleUpdateInput{ID: "123", Crontab: ptr("0 9 * * *")}.Request()
+
+		require.NoError(t, err)
+		require.Nil(t, request.StartsAt)
+		require.Equal(t, ptr("0 9 * * *"), request.Crontab)
+	})
+
+	t.Run("RFC3339 でない開始日時", func(t *testing.T) {
+		_, err := ScheduleUpdateInput{ID: "123", StartsAt: ptr("invalid")}.Request()
+
+		require.ErrorContains(t, err, "RFC3339")
+	})
+}
+
+func TestTriggerInputRequestParsesConditions(t *testing.T) {
+	t.Run("作成", func(t *testing.T) {
+		input := TriggerCreateInput{
+			Name:                   "trigger",
+			Source:                 "//eventbus.sakura.ad.jp/eventlog",
+			Type:                   []string{"created"},
+			Condition:              []string{"key=zone,op=eq,value=is1b"},
+			ProcessConfigurationID: "123",
+		}
+
+		request, err := input.Request()
+
+		require.NoError(t, err)
+		require.Equal(t, "//eventbus.sakura.ad.jp/eventlog", request.Settings.Source)
+		require.Equal(t, []string{"created"}, request.Settings.Types)
+		require.Len(t, request.Settings.Conditions, 1)
+	})
+
+	t.Run("更新", func(t *testing.T) {
+		request, err := TriggerUpdateInput{ID: "123", Condition: []string{"key=zone,op=in,value=is1b"}}.Request()
+
+		require.NoError(t, err)
+		require.Equal(t, "123", request.ID)
+		require.Len(t, request.Conditions, 1)
+		require.Nil(t, request.Name)
+	})
+
+	for _, test := range []struct {
+		name      string
+		condition string
+		want      string
+	}{
+		{"必須キーの不足", "key=zone,op=eq", "--condition: 必須キーがありません: value"},
+		{"不正な形式", "zone", "--condition"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := TriggerCreateInput{Name: "trigger", Condition: []string{test.condition}}.Request()
+			require.ErrorContains(t, err, test.want)
+
+			_, err = TriggerUpdateInput{ID: "123", Condition: []string{test.condition}}.Request()
+			require.ErrorContains(t, err, test.want)
+		})
 	}
 }
 
-// runError はエラーになることを確認し、エラーを返します。引数は skr CLI 全体と同じ
-// 形式 (先頭に "eventbus") で受け取り、ルート分を除いて解析します。
-// 正常系の実行は service/eventbus-service-go のテストと internal/cli の sakumock
-// テストで検証します。
-func (h *commandHarness) runError(t *testing.T, factory ServiceFactory, args ...string) error {
-	t.Helper()
-	commands := NewCommands(h.runtime(), factory)
-	parser, err := kong.New(&commands, kong.Name("skr"))
-	require.NoError(t, err)
-	ctx, err := parser.Parse(args[1:])
-	require.NoError(t, err)
-	return ctx.Run()
-}
+func TestProjectionError(t *testing.T) {
+	cause := errors.New("projection failed")
 
-func TestCommandsWithoutFactory(t *testing.T) {
-	h := newCommandHarness()
-	err := h.runError(t, nil, "eventbus", "process-configuration", "list")
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "API クライアントが設定されていません")
+	t.Run("対象が分からなければ ID を含めない", func(t *testing.T) {
+		err := projectionError(nil, cause)
 
-	// 出力検証がエラーのときは API を呼び出しません。
-	// factory が nil のため API を呼び出せないことも、エラーが出力検証側で
-	// あることで確認します。
-	h.validateOutput = func(*kong.Context) error { return errors.New("出力検証エラー") }
-	err = h.runError(t, nil, "eventbus", "process-configuration", "list")
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "出力検証エラー")
-}
+		require.ErrorIs(t, err, cause)
+		require.NotContains(t, err.Error(), "ID:")
+	})
 
-func TestRuntimeWithoutWriteOutput(t *testing.T) {
-	var runtime core.Runtime
-	err := runtime.Output(nil, nil)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "API 出力処理が設定されていません")
+	t.Run("変更の成功と ID を伝える", func(t *testing.T) {
+		err := projectionError(&v1.CommonServiceItem{ID: "123"}, cause)
 
-	err = runtime.PrepareOutput(nil)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "API 出力処理が設定されていません")
-}
-
-func TestCommandContextCancels(t *testing.T) {
-	ctx, cancel := commandContext()
-	require.NoError(t, ctx.Err())
-	cancel()
-	require.Error(t, ctx.Err())
-}
-
-func TestParseStartsAtHelpers(t *testing.T) {
-	got, err := parseStartsAt("2030-01-10T09:00:00+09:00")
-	require.NoError(t, err)
-	require.EqualValues(t, 1894233600000, got.UnixMilli())
-
-	optional, err := parseOptionalStartsAt(nil)
-	require.NoError(t, err)
-	require.Nil(t, optional)
-
-	_, err = parseOptionalStartsAt(ptr("invalid"))
-	require.Error(t, err)
-
-	_, err = parseStartsAt("")
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "RFC3339")
-}
-
-func TestWriteCreateUpdateOutput(t *testing.T) {
-	var runtime core.Runtime
-
-	// item が nil の場合は ID を含めません。
-	err := writeCreateUpdateOutput[*eventbusapi.ProcessConfigurationOutput](runtime, nil, nil, nil, bytes.ErrTooLarge)
-	require.Error(t, err)
-	require.NotContains(t, err.Error(), "ID:")
-
-	// item がある場合は変更の成功と ID を伝えます。
-	item := &v1.CommonServiceItem{ID: "123"}
-	err = writeCreateUpdateOutput[*eventbusapi.ProcessConfigurationOutput](runtime, nil, item, nil, bytes.ErrTooLarge)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "API 操作は成功しましたが")
-	require.Contains(t, err.Error(), "ID: 123")
+		require.ErrorIs(t, err, cause)
+		require.ErrorContains(t, err, "API 操作は成功しましたが")
+		require.ErrorContains(t, err, "ID: 123")
+	})
 }
