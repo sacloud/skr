@@ -19,7 +19,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 
 操作は `api/commands/secretmanager-vault.json` と `api/commands/secretmanager-secret.json` で明示し、`make generate` から `internal/secretmanagerapi/` に生成します。生成するのは `vault` の全操作と `list-vault-secrets`、`delete-vault-secret` のコマンドと、API interface、factory、Runtime です。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
 
-次の操作は手書きで `internal/secretmanagerapi/commands.go` に実装します。
+次の操作は設定で `handwritten_input: true` を指定し、入力の型 `<操作名>Input` を `internal/secretmanagerapi/commands.go` に手書きします。
 
 - `secret create`: シークレットの値を引数やインライン JSON で受け取らないため。値は `--value-file` (パスまたは `-` で標準入力) から読み込みます。
 - `secret unveil`: 取得した値を JSON にせずそのまま標準出力へ出力するため。`--query` は適用しません。
@@ -28,7 +28,7 @@ SDK のシークレット操作は Vault スコープのクライアント (`New
 
 手書き操作でも API interface、factory、`Commands` 型のフィールドは生成コードと共有し、Runtime は共有の型 `core.Runtime` を使います。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
 
-生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/secretmanagerapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
+生成コードを直接編集せず、設定を変更して再生成します。入力の型の処理 (値の読み込み、正規化、API 呼び出し) は `internal/secretmanagerapi/` の単体テストで確認します。`--request` の JSON から SDK が送信する wire body までの round-trip は同じ package の `TestVaultCreateInputJSONRequestRoundTrip` で確認します。CLI の配線とヘルプは生成器の設定検証と `make generate` の一致検査で確認します。
 
 ## 入力と秘密情報
 

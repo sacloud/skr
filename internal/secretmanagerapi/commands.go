@@ -23,7 +23,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alecthomas/kong"
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/secretmanager/apis/v1"
 	"github.com/sacloud/skr/internal/core"
@@ -37,73 +36,60 @@ type Commands struct {
 	Secret SecretCommands `embed:""`
 }
 
-// SecretCreateCommand はシークレットの作成・更新コマンドです。値を引数や
-// インライン JSON で受け取らないため、手書きで実装しています。
-type SecretCreateCommand struct {
+// SecretCreateInput は Create の入力です。値を引数や --request の JSON で受け取らないため、
+// --value-file のファイルまたは標準入力から読み込みます。
+type SecretCreateInput struct {
+	core.NoRequestJSON
 	VaultID   string  `arg:"" help:"シークレットを作成する Vault のリソース ID。"`
 	Name      *string `name:"name" required:"" help:"必須: シークレット名 (1〜255 文字)。例: db-password"`
 	ValueFile *string `name:"value-file" required:"" help:"必須: シークレットの値のファイル。- の場合は標準入力から読み込みます。前後の空白は除去されます。値を直接引数に指定することはできません。"`
-	factory   SecretAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *SecretCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
+// Request は、--value-file から値を読み込み、作成リクエストを組み立てます。
+func (in SecretCreateInput) Request() (*secretmanager.CreateSecretParams, error) {
+	if in.Name == nil {
+		return nil, fmt.Errorf("--name が必要です")
 	}
-	if c.Name == nil {
-		return fmt.Errorf("--name が必要です")
+	if in.ValueFile == nil {
+		return nil, fmt.Errorf("--value-file が必要です")
 	}
-	if c.ValueFile == nil {
-		return fmt.Errorf("--value-file が必要です")
-	}
-	data, err := readSecretFile(*c.ValueFile)
+	data, err := readSecretFile(*in.ValueFile)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	value, err := secretValue(data)
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), c.VaultID, v1.CreateSecretRequest{Name: *c.Name, Value: value})
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return &secretmanager.CreateSecretParams{Name: *in.Name, Value: value}, nil
 }
 
-// SecretUnveilCommand はシークレットの値を取得するコマンドです。値をそのまま
-// 標準出力へ出力するため --query と --query-raw は適用されず、手書きで実装しています。
-type SecretUnveilCommand struct {
+// Call はシークレットを作成または更新します。
+func (in SecretCreateInput) Call(ctx context.Context, api SecretAPI, request *secretmanager.CreateSecretParams) (any, error) {
+	return api.Create(ctx, in.VaultID, *request)
+}
+
+// SecretUnveilInput は Unveil の入力です。値をそのまま標準出力へ出力するため、
+// --query と --query-raw は適用されません。
+type SecretUnveilInput struct {
+	core.NoRequestJSON
 	VaultID string `arg:"" help:"シークレットが属する Vault のリソース ID。"`
 	Name    string `arg:"" help:"取得するシークレット名。"`
 	Version *int   `name:"secret-version" help:"任意: 取得するバージョン番号。省略すると最新バージョンを取得します。"`
-	factory SecretAPIFactory
-	runtime core.Runtime
 }
 
-func (c *SecretUnveilCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+// Request は API へ渡すリクエストを持たないため、何もしません。
+func (in SecretUnveilInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call はシークレットの値を取得します。値は加工せず、そのまま標準出力へ書き出します。
+func (in SecretUnveilInput) Call(ctx context.Context, api SecretAPI, _ core.NoRequest) (any, error) {
+	result, err := api.Unveil(ctx, in.VaultID, in.Name, in.Version)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Unveil(context.Background(), c.VaultID, c.Name, c.Version)
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Fprint(ctx.Stdout, result.Value)
-	return err
+	return core.RawOutput(result.Value), nil
 }
 
 // secretOp は Vault のリソース ID をメソッド引数で受け取り、SDK の SecretOp を
