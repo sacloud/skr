@@ -63,7 +63,6 @@ func sakumockRun(t *testing.T, args ...string) ([]byte, error) {
 // sakumockRuntime は JSON をそのまま出力する共通処理です。
 func sakumockRuntime() core.Runtime {
 	return core.Runtime{
-		DecodeRequest:  core.DecodeRequest,
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput: func(ctx *kong.Context, value any) error {
 			encoder := json.NewEncoder(ctx.Stdout)

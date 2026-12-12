@@ -15,7 +15,7 @@ func (c *cli) initSimpleNotificationAPI() {
 	c.SimpleNotificationAPI.History = simplenotificationapi.NewHistoryCommands(apiRuntime(), func() (simplenotificationapi.HistoryAPI, error) {
 		return simplenotificationapi.NewHistoryAPI(c.Trace)
 	})
-	c.SimpleNotificationAPI.CommonServiceItem = simplenotificationapi.NewCommonServiceItemCommands(apiRuntime().WithDecodeRequest(simplenotificationapi.DecodeRequest), func(ProviderClass string) (simplenotificationapi.CommonServiceItemAPI, error) {
+	c.SimpleNotificationAPI.CommonServiceItem = simplenotificationapi.NewCommonServiceItemCommands(apiRuntime(), func(ProviderClass string) (simplenotificationapi.CommonServiceItemAPI, error) {
 		return simplenotificationapi.NewCommonServiceItemAPI(c.Trace, ProviderClass)
 	})
 }

@@ -23,6 +23,7 @@ import (
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 	packetfilterapi "github.com/sacloud/skr/internal/iaas/packetfilterapi"
 	iaasmock "github.com/sacloud/skr/internal/sakumock/iaas"
 	"github.com/stretchr/testify/require"
@@ -123,7 +124,7 @@ func TestPacketFilterRejectsInvalidRequestsBeforeFactory(t *testing.T) {
 
 func TestPacketFilterHelpExampleDecodes(t *testing.T) {
 	var request packetfilterapi.CreateRequest
-	err := decodeRequest(`{"Zone":"is1b","Name":"example","Expression":[{"Protocol":"tcp","SourceNetwork":"192.0.2.0/24","DestinationPort":"443","Action":"allow","Description":"Allow HTTPS"}]}`, &request)
+	err := core.DecodeRequest(`{"Zone":"is1b","Name":"example","Expression":[{"Protocol":"tcp","SourceNetwork":"192.0.2.0/24","DestinationPort":"443","Action":"allow","Description":"Allow HTTPS"}]}`, &request)
 	require.NoError(t, err)
 	if request.Zone != "is1b" || request.Name != "example" || len(request.Expression) != 1 ||
 		request.Expression[0].Protocol != types.Protocols.TCP || request.Expression[0].Action != types.Actions.Allow {

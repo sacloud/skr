@@ -15,19 +15,19 @@ import (
 )
 
 func (c *cli) initAppRunAPI() {
-	c.AppRunAPI.Application = apprunapi.NewApplicationCommands(apiRuntime().WithDecodeRequest(apprunapi.DecodeRequest), func() (apprunapi.ApplicationAPI, error) {
+	c.AppRunAPI.Application = apprunapi.NewApplicationCommands(apiRuntime(), func() (apprunapi.ApplicationAPI, error) {
 		return apprunapi.NewApplicationAPI(c.Trace)
 	})
-	c.AppRunAPI.PacketFilter = apprunapi.NewPacketFilterCommands(apiRuntime().WithDecodeRequest(apprunapi.DecodeRequest), func() (apprunapi.PacketFilterAPI, error) {
+	c.AppRunAPI.PacketFilter = apprunapi.NewPacketFilterCommands(apiRuntime(), func() (apprunapi.PacketFilterAPI, error) {
 		return apprunapi.NewPacketFilterAPI(c.Trace)
 	})
-	c.AppRunAPI.Traffic = apprunapi.NewTrafficCommands(apiRuntime().WithDecodeRequest(apprunapi.DecodeRequest), func() (apprunapi.TrafficAPI, error) {
+	c.AppRunAPI.Traffic = apprunapi.NewTrafficCommands(apiRuntime(), func() (apprunapi.TrafficAPI, error) {
 		return apprunapi.NewTrafficAPI(c.Trace)
 	})
-	c.AppRunAPI.User = apprunapi.NewUserCommands(apiRuntime().WithDecodeRequest(apprunapi.DecodeRequest), func() (apprunapi.UserAPI, error) {
+	c.AppRunAPI.User = apprunapi.NewUserCommands(apiRuntime(), func() (apprunapi.UserAPI, error) {
 		return apprunapi.NewUserAPI(c.Trace)
 	})
-	c.AppRunAPI.Version = apprunapi.NewVersionCommands(apiRuntime().WithDecodeRequest(apprunapi.DecodeRequest), func() (apprunapi.VersionAPI, error) {
+	c.AppRunAPI.Version = apprunapi.NewVersionCommands(apiRuntime(), func() (apprunapi.VersionAPI, error) {
 		return apprunapi.NewVersionAPI(c.Trace)
 	})
 }
