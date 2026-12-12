@@ -27,9 +27,9 @@ git diff --name-only "$(git describe --tags --abbrev=0)"..origin/main
 ```
 
 - サービスごとのコードの変更は、対応するサービスのシナリオ (`test/e2e/<service-or-resource>/`) を対象にします。サービスごとのコードは次のとおりです。
-  - 低レベル API: `internal/<domain>api/`、`internal/iaas/<resource>api/`
-  - 高レベルコマンド: `internal/<domain>/`、`service/<name>-service-go/`
-  - 生成の設定: `api/commands/<name>.json`
+  - 低レベル API は `internal/<domain>api/` と `internal/iaas/<resource>api/` です。
+  - 高レベルコマンドは `internal/<domain>/` と `service/<name>-service-go/` です。
+  - 生成の設定は `api/commands/<name>.json` です。
 - `go.mod` の `sacloud-sdk-go` の更新は、更新時にライブ E2E を実行済みのため、対象に加えません。
 - 複数のサービスが共有するコード (`internal/cli`、`internal/core`、`internal/apigen` など) だけの変更では、その変更が通る経路を持つシナリオを選びます。
 - 文書やテストだけの変更は対象にしません。
