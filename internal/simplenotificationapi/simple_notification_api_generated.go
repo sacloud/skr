@@ -5,7 +5,6 @@ package simplenotificationapi
 
 import (
 	"context"
-	"fmt"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
 	"github.com/sacloud/skr/internal/core"
@@ -51,13 +50,13 @@ func NewCommonServiceItemCommands(runtime core.Runtime, factory CommonServiceIte
 		if factory == nil {
 			return nil, core.ErrAPIFactoryNotSet
 		}
-		return factory(in.ProviderClass)
+		return factory(in.FactoryArguments())
 	})
 	core.BindWithInput(&commands.Update, runtime, func(in CommonServiceItemUpdateInput) (CommonServiceItemAPI, error) {
 		if factory == nil {
 			return nil, core.ErrAPIFactoryNotSet
 		}
-		return factory(in.ProviderClass)
+		return factory(in.FactoryArguments())
 	})
 	core.BindWithInput(&commands.Delete, runtime, func(in CommonServiceItemDeleteInput) (CommonServiceItemAPI, error) {
 		if factory == nil {
@@ -123,58 +122,6 @@ func (in CommonServiceItemReadInput) Request() (core.NoRequest, error) {
 // Call は API を呼び出します。
 func (in CommonServiceItemReadInput) Call(ctx context.Context, api CommonServiceItemAPI, _ core.NoRequest) (any, error) {
 	return api.Read(ctx, in.ID)
-}
-
-// CommonServiceItemCreateInput は Create の入力です。
-type CommonServiceItemCreateInput struct {
-	ProviderClass               string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
-	core.PlainCustomRequestFlag "set:\"request_help=CommonServiceItem の作成に使う JSON を直接または @path.json で指定します。Settings は種別ごとに異なります。通知先 (saknoticedestination) はメールアドレスや Webhook URL を保護するため @path.json で指定してください。Provider.Class と ServiceClass は自動設定します。\""
-}
-
-// Request は入力を検証して API リクエストを組み立てます。
-func (in CommonServiceItemCreateInput) Request() (*v1.PostCommonServiceItemRequest, error) {
-	flagsSet := false
-	request := &v1.PostCommonServiceItemRequest{}
-	adjust := func(input string) (string, error) { return SetCreateRequestProviderInput(&in, input) }
-	decoded, err := in.DecodeAdjustedRequest(adjust, DecodeRequest, request, flagsSet)
-	if err != nil {
-		return nil, err
-	}
-	if !decoded {
-		return nil, fmt.Errorf("--request が必要です")
-	}
-	return request, nil
-}
-
-// Call は API を呼び出します。
-func (in CommonServiceItemCreateInput) Call(ctx context.Context, api CommonServiceItemAPI, request *v1.PostCommonServiceItemRequest) (any, error) {
-	return api.Create(ctx, *request)
-}
-
-// CommonServiceItemUpdateInput は Update の入力です。
-type CommonServiceItemUpdateInput struct {
-	ProviderClass               string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
-	ID                          string "arg:\"\" name:\"id\" help:\"更新するリソース ID。\""
-	core.PlainCustomRequestFlag "set:\"request_help=CommonServiceItem の更新に使う JSON を直接または @path.json で指定します。Name、Description、Tags、Icon は必須です。値を維持する項目は参照結果から再指定してください。Settings を指定する場合は種別の設定全体を指定し、通知先 (saknoticedestination) は Webhook URL 等を保護するため @path.json を使ってください。\""
-}
-
-// Request は入力を検証して API リクエストを組み立てます。
-func (in CommonServiceItemUpdateInput) Request() (*v1.PutCommonServiceItemRequest, error) {
-	flagsSet := false
-	request := &v1.PutCommonServiceItemRequest{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
-	if err != nil {
-		return nil, err
-	}
-	if !decoded {
-		return nil, fmt.Errorf("--request が必要です")
-	}
-	return request, nil
-}
-
-// Call は API を呼び出します。
-func (in CommonServiceItemUpdateInput) Call(ctx context.Context, api CommonServiceItemAPI, request *v1.PutCommonServiceItemRequest) (any, error) {
-	return api.Update(ctx, in.ID, *request)
 }
 
 // CommonServiceItemDeleteInput は Delete の入力です。

@@ -41,6 +41,5 @@
     }
   ],
   "wiring_target": "AppRunAPI.Traffic",
-  "sdk_factory": "apprunapi.NewTrafficAPI",
-  "decoder": "apprunapi.DecodeRequest"
+  "sdk_factory": "apprunapi.NewTrafficAPI"
 }

@@ -86,6 +86,5 @@
     }
   ],
   "wiring_target": "IAMAPI.User2FA",
-  "sdk_factory": "iamapi.NewUser2FAAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewUser2FAAPI"
 }

@@ -191,14 +191,6 @@ func TestValidateWiring(t *testing.T) {
 			},
 			wantErr: "factory_arguments cannot be combined with client_factory",
 		},
-		{
-			name: "decoder resolves via config imports",
-			change: func(c *Config) {
-				c.WiringTarget = "EventbusAPI.Example"
-				c.SDKFactory = "exampleapi.NewExampleAPI"
-				c.Decoder = "exampleapi.DecodeRequest"
-			},
-		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

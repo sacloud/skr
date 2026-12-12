@@ -128,6 +128,5 @@
     }
   ],
   "wiring_target": "IAMAPI.SCIM",
-  "sdk_factory": "iamapi.NewSCIMAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewSCIMAPI"
 }

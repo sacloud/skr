@@ -53,33 +53,9 @@
       "help": "IAM フォルダを作成します。親フォルダを指定する場合は --parent-id を指定してください。",
       "method": "Create",
       "request_type": "folder.CreateParams",
-      "request_input": "plain",
       "request_by_value": true,
-      "request_help": "フォルダ名、説明、任意の親フォルダ ID を含む JSON。直接指定するか @path.json で読み込みます。",
       "response_type": "*v1.Folder",
-      "flags": [
-        {
-          "name": "name",
-          "field": "Name",
-          "type": "string",
-          "help": "必須: フォルダ名。",
-          "required": true
-        },
-        {
-          "name": "description",
-          "field": "Description",
-          "type": "string",
-          "help": "任意: フォルダの説明。",
-          "pointer": true
-        },
-        {
-          "name": "parent-id",
-          "field": "ParentID",
-          "type": "int",
-          "help": "任意: 親フォルダ ID。",
-          "pointer": true
-        }
-      ],
+      "handwritten_input": true,
       "command_name": "create-folder"
     },
     {
@@ -167,6 +143,5 @@
     }
   ],
   "wiring_target": "IAMAPI.Folder",
-  "sdk_factory": "iamapi.NewFolderAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewFolderAPI"
 }

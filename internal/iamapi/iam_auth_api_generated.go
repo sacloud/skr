@@ -56,11 +56,11 @@ func (in AuthReadPasswordPolicyInput) Call(ctx context.Context, api AuthAPI, _ c
 
 // AuthUpdatePasswordPolicyInput は UpdatePasswordPolicy の入力です。
 type AuthUpdatePasswordPolicyInput struct {
-	core.PlainCustomRequestFlag "set:\"request_help=パスワードポリシー全体の JSON。直接指定するか @path.json で読み込みます。組織全体の設定を変更するため、更新前に read-password-policy で確認してください。--request と個別フラグは併用できません。\""
-	MinLength                   *int  "name:\"min-length\" help:\"必須: パスワードの最小文字数。\""
-	RequireUppercase            *bool "name:\"require-uppercase\" help:\"必須: 大文字を必須にします。\""
-	RequireLowercase            *bool "name:\"require-lowercase\" help:\"必須: 小文字を必須にします。\""
-	RequireSymbols              *bool "name:\"require-symbols\" help:\"必須: 記号を必須にします。\""
+	core.PlainRequestFlag "set:\"request_help=パスワードポリシー全体の JSON。直接指定するか @path.json で読み込みます。組織全体の設定を変更するため、更新前に read-password-policy で確認してください。--request と個別フラグは併用できません。\""
+	MinLength             *int  "name:\"min-length\" help:\"必須: パスワードの最小文字数。\""
+	RequireUppercase      *bool "name:\"require-uppercase\" help:\"必須: 大文字を必須にします。\""
+	RequireLowercase      *bool "name:\"require-lowercase\" help:\"必須: 小文字を必須にします。\""
+	RequireSymbols        *bool "name:\"require-symbols\" help:\"必須: 記号を必須にします。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -71,7 +71,7 @@ func (in AuthUpdatePasswordPolicyInput) Request() (*v1.PasswordPolicy, error) {
 	flagsSet = flagsSet || in.RequireLowercase != nil
 	flagsSet = flagsSet || in.RequireSymbols != nil
 	request := &v1.PasswordPolicy{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}
@@ -129,14 +129,14 @@ func (in AuthReadAuthConditionsInput) Call(ctx context.Context, api AuthAPI, _ c
 
 // AuthUpdateAuthConditionsInput は UpdateAuthConditions の入力です。
 type AuthUpdateAuthConditionsInput struct {
-	core.PlainCustomRequestFlag "set:\"request_help=認証条件全体の JSON。直接指定するか @path.json で読み込みます。組織全体のログイン条件を変更するため、更新前に read-organization-auth-conditions で確認してください。\""
+	core.PlainRequestFlag "set:\"request_help=認証条件全体の JSON。直接指定するか @path.json で読み込みます。組織全体のログイン条件を変更するため、更新前に read-organization-auth-conditions で確認してください。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
 func (in AuthUpdateAuthConditionsInput) Request() (*v1.AuthConditions, error) {
 	flagsSet := false
 	request := &v1.AuthConditions{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}

@@ -85,7 +85,7 @@ func TestCommonServiceItemCommandsUseSDKRequestAndResponse(t *testing.T) {
 
 	requestJSON := `{"CommonServiceItem":{"Name":"test-group","Settings":{"Destinations":["123456789012"]}}}`
 	createCommand := CommonServiceItemCreateInput{ProviderClass: "saknoticegroup"}
-	createCommand.PlainCustomRequestFlag.Request = &requestJSON
+	createCommand.PlainRequestFlag.Request = &requestJSON
 	createOutput := callInput(t, createCommand, simplenotification.NewGroupOp(apiClient))
 	item, ok := createBody["CommonServiceItem"].(map[string]any)
 	if !ok {
@@ -243,7 +243,7 @@ func TestCommonServiceItemUpdateSettingsThroughSDK(t *testing.T) {
 			}
 			input := `{"CommonServiceItem":{"Name":"updated-group","Description":"kept description","Tags":["kept-tag"],"Icon":null` + test.settings + `}}`
 			command := CommonServiceItemUpdateInput{ID: "123456789013", ProviderClass: "saknoticegroup"}
-			command.PlainCustomRequestFlag.Request = &input
+			command.PlainRequestFlag.Request = &input
 			output := callInput(t, command, simplenotification.NewGroupOp(apiClient))
 			wantItem := map[string]any{
 				"Name": "updated-group", "Description": "kept description", "Tags": []any{"kept-tag"}, "Icon": nil,
@@ -300,7 +300,7 @@ func TestCommonServiceItemCreateThroughDestinationOpSetsServiceClass(t *testing.
 	require.NoError(t, os.WriteFile(requestFile, []byte(requestJSON), 0o600))
 	requestInput := "@" + requestFile
 	command := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
-	command.PlainCustomRequestFlag.Request = &requestInput
+	command.PlainRequestFlag.Request = &requestInput
 	output := callInput(t, command, destinationAdapter{simplenotification.NewDestinationOp(apiClient)})
 	item, ok := createBody["CommonServiceItem"].(map[string]any)
 	require.True(t, ok, "create body has no CommonServiceItem: %#v", createBody)

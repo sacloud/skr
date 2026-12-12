@@ -67,12 +67,12 @@ func (c Config) validateWiring(mode Mode) error {
 		return fmt.Errorf("wiring must be %q", "handwritten")
 	}
 	if c.Wiring == "handwritten" {
-		if c.WiringTarget != "" || c.SDKFactory != "" || c.ClientFactory != "" || c.Decoder != "" {
-			return fmt.Errorf("wiring handwritten cannot be combined with wiring_target, sdk_factory, client_factory, or decoder")
+		if c.WiringTarget != "" || c.SDKFactory != "" || c.ClientFactory != "" {
+			return fmt.Errorf("wiring handwritten cannot be combined with wiring_target, sdk_factory, or client_factory")
 		}
 		return nil
 	}
-	if c.WiringTarget == "" && c.SDKFactory == "" && c.ClientFactory == "" && c.Decoder == "" {
+	if c.WiringTarget == "" && c.SDKFactory == "" && c.ClientFactory == "" {
 		// 配線フィールドが未指定の場合は配線対象外です (コマンド生成のみで使う設定)
 		return nil
 	}
@@ -88,11 +88,6 @@ func (c Config) validateWiring(mode Mode) error {
 		}
 		if len(c.FactoryArguments) > 0 {
 			return fmt.Errorf("factory_arguments cannot be combined with client_factory")
-		}
-	}
-	if c.Decoder != "" {
-		if err := validateWiringExpression(c.Decoder, "decoder", c, mode); err != nil {
-			return err
 		}
 	}
 	return nil

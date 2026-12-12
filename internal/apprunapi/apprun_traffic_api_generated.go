@@ -48,15 +48,15 @@ func (in TrafficListInput) Call(ctx context.Context, api TrafficAPI, _ core.NoRe
 
 // TrafficUpdateInput は Update の入力です。
 type TrafficUpdateInput struct {
-	ApplicationID               string "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
-	core.PlainCustomRequestFlag "set:\"request_help=UpdateTrafficBody JSON 配列。各要素は is_latest_version と percent、または version_name と percent の組です。percent はトラフィック分散割合です。最新バージョンに分散する場合は is_latest_version を指定します。直接指定、@path.json、または -（標準入力）に対応します。\""
+	ApplicationID         string "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
+	core.PlainRequestFlag "set:\"request_help=UpdateTrafficBody JSON 配列。各要素は is_latest_version と percent、または version_name と percent の組です。percent はトラフィック分散割合です。最新バージョンに分散する場合は is_latest_version を指定します。直接指定、@path.json、または -（標準入力）に対応します。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
 func (in TrafficUpdateInput) Request() (*v1.UpdateTrafficBody, error) {
 	flagsSet := false
 	request := &v1.UpdateTrafficBody{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}

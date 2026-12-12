@@ -5,7 +5,6 @@ package iamapi
 
 import (
 	"context"
-	"fmt"
 
 	project "github.com/sacloud/sacloud-sdk-go/api/iam/apis/project"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
@@ -78,61 +77,6 @@ func (in ProjectListInput) Request() (*project.ListParams, error) {
 // Call は API を呼び出します。
 func (in ProjectListInput) Call(ctx context.Context, api ProjectAPI, request *project.ListParams) (any, error) {
 	return api.List(ctx, *request)
-}
-
-// ProjectCreateInput は Create の入力です。
-type ProjectCreateInput struct {
-	core.PlainCustomRequestFlag "set:\"request_help=プロジェクトコード、名前、説明を含む JSON。直接指定するか @path.json で読み込みます。コード、名前、説明は必須です。\""
-	Code                        *string "name:\"code\" help:\"必須: プロジェクトコード。\""
-	Name                        *string "name:\"name\" help:\"必須: プロジェクト名。\""
-	Description                 *string "name:\"description\" help:\"必須: プロジェクトの説明。\""
-	ParentFolderID              *int    "name:\"parent-folder-id\" help:\"任意: 親フォルダ ID。\""
-}
-
-// Request は入力を検証して API リクエストを組み立てます。
-func (in ProjectCreateInput) Request() (*project.CreateParams, error) {
-	flagsSet := false
-	flagsSet = flagsSet || in.Code != nil
-	flagsSet = flagsSet || in.Name != nil
-	flagsSet = flagsSet || in.Description != nil
-	flagsSet = flagsSet || in.ParentFolderID != nil
-	request := &project.CreateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
-	if err != nil {
-		return nil, err
-	}
-	if !decoded {
-		if !flagsSet {
-			return nil, fmt.Errorf("--request または個別フラグが必要です")
-		}
-		if in.Code == nil {
-			return nil, fmt.Errorf("--code が必要です")
-		}
-		if in.Code != nil {
-			request.Code = *in.Code
-		}
-		if in.Name == nil {
-			return nil, fmt.Errorf("--name が必要です")
-		}
-		if in.Name != nil {
-			request.Name = *in.Name
-		}
-		if in.Description == nil {
-			return nil, fmt.Errorf("--description が必要です")
-		}
-		if in.Description != nil {
-			request.Description = *in.Description
-		}
-		if in.ParentFolderID != nil {
-			request.ParentFolderID = in.ParentFolderID
-		}
-	}
-	return request, nil
-}
-
-// Call は API を呼び出します。
-func (in ProjectCreateInput) Call(ctx context.Context, api ProjectAPI, request *project.CreateParams) (any, error) {
-	return api.Create(ctx, *request)
 }
 
 // ProjectReadInput は Read の入力です。

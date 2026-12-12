@@ -18,9 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
-	"strings"
 
 	"github.com/sacloud/sacloud-sdk-go/api/eventbus"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
@@ -109,14 +107,10 @@ func SetUpdateRequestProviderInput(command *CommonServiceItemUpdateInput, input 
 // setRequestProviderInput は入力 JSON の CommonServiceItem.Provider を指定した種別で上書きします。
 // リクエスト JSON に種別を複写させる代わりに、--provider-class の値を API のリクエストに反映します。
 func setRequestProviderInput(input string, providerClass v1.ProviderClass) (string, error) {
-	data, err := requestInput(input)
-	if err != nil {
-		return "", err
-	}
 	// CommonServiceItem 以外のフィールドも保持し、未知のフィールドの検査をデコードに任せます
 	var request map[string]json.RawMessage
-	if err := json.Unmarshal(data, &request); err != nil {
-		return "", fmt.Errorf("decode request JSON: %w", err)
+	if err := core.DecodeRequest(input, &request); err != nil {
+		return "", err
 	}
 	var item map[string]json.RawMessage
 	if err := json.Unmarshal(request["CommonServiceItem"], &item); err != nil {
@@ -139,30 +133,11 @@ func setRequestProviderInput(input string, providerClass v1.ProviderClass) (stri
 	if err != nil {
 		return "", fmt.Errorf("encode CommonServiceItem: %w", err)
 	}
-	data, err = json.Marshal(request)
+	data, err := json.Marshal(request)
 	if err != nil {
 		return "", fmt.Errorf("encode request JSON: %w", err)
 	}
 	return string(data), nil
-}
-
-// requestInput は --request の入力を読み込みます。@path はファイル、- は標準入力から読み込みます。
-func requestInput(input string) ([]byte, error) {
-	if input == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("read request from standard input: %w", err)
-		}
-		return data, nil
-	}
-	if strings.HasPrefix(input, "@") {
-		data, err := os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return nil, fmt.Errorf("read request file: %w", err)
-		}
-		return data, nil
-	}
-	return []byte(input), nil
 }
 
 // selectCommonServiceItemOp は種別に対応する SDK 操作を選択します。クライアントは

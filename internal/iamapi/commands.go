@@ -15,21 +15,12 @@
 package iamapi
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"os"
-	"strings"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iam"
-	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/folder"
 	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/group"
-	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/organization"
-	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/project"
-	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/projectapikey"
 	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/user"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
@@ -384,133 +375,4 @@ func readTextInput(path, flag string) (string, error) {
 		return "", err
 	}
 	return string(data), nil
-}
-
-// decodeStrictRequest は未知のフィールドと末尾の余分なデータを拒否して JSON をデコードします。
-// json タグを持たない SDK params 型への明示変換で使います (ADR 0085)。
-func decodeStrictRequest(data []byte, destination any) error {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(destination); err != nil {
-		return fmt.Errorf("decode request JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return fmt.Errorf("decode request JSON: unexpected data after JSON object")
-	}
-	return nil
-}
-
-// DecodeRequest は --request の JSON をデコードし、@path.json 形式もサポートします。
-func DecodeRequest(input string, destination any) error {
-	var data []byte
-	if strings.HasPrefix(input, "@") {
-		var err error
-		data, err = os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return fmt.Errorf("read request file: %w", err)
-		}
-	} else {
-		data = []byte(input)
-	}
-	switch request := destination.(type) {
-	case *folder.CreateParams:
-		// folder.CreateParams は json タグを持たないため、API の wire 名タグ付き中間構造体で
-		// 明示変換します。未知のフィールドは拒否し、SDK が params 型にフィールドを追加した
-		// ときの追従漏れをエラーとして顕在化させます (ADR 0085)。
-		var apiRequest struct {
-			Name        string  `json:"name"`
-			Description *string `json:"description"`
-			ParentID    *int    `json:"parent_id"`
-		}
-		if err := decodeStrictRequest(data, &apiRequest); err != nil {
-			return err
-		}
-		*request = folder.CreateParams{
-			Name:        apiRequest.Name,
-			Description: apiRequest.Description,
-			ParentID:    apiRequest.ParentID,
-		}
-		return nil
-	case *project.CreateParams:
-		// project.CreateParams も folder.CreateParams と同じ理由で明示変換します (ADR 0085)。
-		var apiRequest struct {
-			Code           string `json:"code"`
-			Name           string `json:"name"`
-			Description    string `json:"description"`
-			ParentFolderID *int   `json:"parent_folder_id"`
-		}
-		if err := decodeStrictRequest(data, &apiRequest); err != nil {
-			return err
-		}
-		*request = project.CreateParams{
-			Code:           apiRequest.Code,
-			Name:           apiRequest.Name,
-			Description:    apiRequest.Description,
-			ParentFolderID: apiRequest.ParentFolderID,
-		}
-		return nil
-	case *organization.GetServicePolicyParams:
-		var apiRequest struct {
-			IsActive *bool                                 `json:"is_active"`
-			IsDryRun *bool                                 `json:"is_dry_run"`
-			Name     *string                               `json:"name"`
-			Code     *string                               `json:"code"`
-			Type     *v1.ReadOrganizationServicePolicyType `json:"type"`
-		}
-		if err := json.Unmarshal(data, &apiRequest); err != nil {
-			return fmt.Errorf("decode request JSON: %w", err)
-		}
-		*request = organization.GetServicePolicyParams{
-			IsActive: apiRequest.IsActive,
-			IsDryRun: apiRequest.IsDryRun,
-			Name:     apiRequest.Name,
-			Code:     apiRequest.Code,
-			Type:     apiRequest.Type,
-		}
-		return nil
-	case *projectapikey.CreateParams:
-		var apiRequest struct {
-			ProjectID        int      `json:"project_id"`
-			Name             string   `json:"name"`
-			Description      string   `json:"description"`
-			ServerResourceID *string  `json:"server_resource_id"`
-			IamRoles         []string `json:"iam_roles"`
-			Zone             *string  `json:"zone_id"`
-		}
-		if err := json.Unmarshal(data, &apiRequest); err != nil {
-			return fmt.Errorf("decode request JSON: %w", err)
-		}
-		*request = projectapikey.CreateParams{
-			ProjectID:        apiRequest.ProjectID,
-			Name:             apiRequest.Name,
-			Description:      apiRequest.Description,
-			ServerResourceID: apiRequest.ServerResourceID,
-			IamRoles:         apiRequest.IamRoles,
-			Zone:             apiRequest.Zone,
-		}
-		return nil
-	case *projectapikey.UpdateParams:
-		var apiRequest struct {
-			Name             string   `json:"name"`
-			Description      string   `json:"description"`
-			ServerResourceID *string  `json:"server_resource_id"`
-			IamRoles         []string `json:"iam_roles"`
-			Zone             *string  `json:"zone_id"`
-		}
-		if err := json.Unmarshal(data, &apiRequest); err != nil {
-			return fmt.Errorf("decode request JSON: %w", err)
-		}
-		*request = projectapikey.UpdateParams{
-			Name:             apiRequest.Name,
-			Description:      apiRequest.Description,
-			ServerResourceID: apiRequest.ServerResourceID,
-			IamRoles:         apiRequest.IamRoles,
-			Zone:             apiRequest.Zone,
-		}
-		return nil
-	}
-	if err := json.Unmarshal(data, destination); err != nil {
-		return fmt.Errorf("decode request JSON: %w", err)
-	}
-	return nil
 }

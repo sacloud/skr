@@ -26,6 +26,5 @@
     }
   ],
   "wiring_target": "IAMAPI.IDPolicy",
-  "sdk_factory": "iamapi.NewIDPolicyAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewIDPolicyAPI"
 }

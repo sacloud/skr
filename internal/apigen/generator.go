@@ -59,9 +59,6 @@ type Config struct {
 	// ClientFactory は共有クライアントを生成する式です (IaaS: "iaasclient.New")。指定すると 2 段階の
 	// factory クロージャを生成します。
 	ClientFactory string `json:"client_factory,omitempty"`
-	// Decoder は --request のデコードに使うドメイン固有の decoder の式です (例: "eventbusapi.DecodeRequest")。
-	// 生成する入力の型が、同じ package の decoder を直接呼び出します。省略時は共有のデコード処理を使います。
-	Decoder string `json:"decoder,omitempty"`
 	// Wiring は配線対象から外す設定を明示します (例: "handwritten")。指定した設定は配線生成から除外され、
 	// internal/cli の手書き init が接続を担当します。
 	Wiring string `json:"wiring,omitempty"`
@@ -155,8 +152,6 @@ type resolvedOperation struct {
 	RequestGoType string
 	// RequestFlagType は埋め込む --request フラグの型です (core の PlainRequestFlag など)。
 	RequestFlagType string
-	// DecoderExpr は設定の decoder を、生成先 package から呼び出す式にしたものです。未指定は空です。
-	DecoderExpr string
 }
 
 // resolvedConfig は生成型名を導出した設定を表します。テンプレートは導出後の型名を参照します。
@@ -215,14 +210,7 @@ func (c Config) resolve(mode Mode) resolvedConfig {
 		if operation.HandwrittenInput && operation.HandwrittenRequestType != "" {
 			resolved.RequestGoType = operation.HandwrittenRequestType
 		}
-		if c.Decoder != "" {
-			// 独自のデコード処理は生成先と同じ package に置くため、package の修飾を外して呼び出します
-			resolved.DecoderExpr = strings.TrimPrefix(c.Decoder, c.Package+".")
-			resolved.RequestFlagType = "PlainCustomRequestFlag"
-			if operation.RequestInput == requestInputProtected {
-				resolved.RequestFlagType = "ProtectedCustomRequestFlag"
-			}
-		} else if operation.RequestInput == requestInputProtected {
+		if operation.RequestInput == requestInputProtected {
 			resolved.RequestFlagType = "ProtectedRequestFlag"
 		}
 		operations = append(operations, resolved)
@@ -387,15 +375,15 @@ func (in {{.InputType}}) Request() ({{.RequestGoType}}, error) {
 {{- end }}
 	request := &{{.RequestType}}{}
 {{- if and .RequestOptional (not .Flags) (not .RepeatedFlags) (not .RequestTransform) (not .RequestInputTransform) }}
-	if _, err := in.DecodeRequest({{if .DecoderExpr}}{{.DecoderExpr}}, {{end}}request, flagsSet); err != nil {
+	if _, err := in.DecodeRequest(request, flagsSet); err != nil {
 		return nil, err
 	}
 {{- else }}
 {{- if .RequestInputTransform }}
 	adjust := func(input string) (string, error) { return {{.RequestInputTransform}}(&in, input) }
-	decoded, err := in.DecodeAdjustedRequest(adjust, {{if .DecoderExpr}}{{.DecoderExpr}}, {{end}}request, flagsSet)
+	decoded, err := in.DecodeAdjustedRequest(adjust, request, flagsSet)
 {{- else }}
-	decoded, err := in.DecodeRequest({{if .DecoderExpr}}{{.DecoderExpr}}, {{end}}request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 {{- end }}
 	if err != nil {
 		return nil, err
@@ -716,7 +704,7 @@ func (c Config) Validate(mode Mode) error {
 		// 入力の型のメソッドと、埋め込む --request フラグが持つ名前は、フィールド名に使えません
 		fields := map[string]bool{
 			"Request": true, "Call": true,
-			"PlainRequestFlag": true, "ProtectedRequestFlag": true, "PlainCustomRequestFlag": true, "ProtectedCustomRequestFlag": true, "NoRequestJSON": true,
+			"PlainRequestFlag": true, "ProtectedRequestFlag": true, "NoRequestJSON": true,
 			"AllowUnknownFields": true, "DecodeRequest": true, "DecodeAdjustedRequest": true,
 		}
 		for _, argument := range c.FactoryArguments {
