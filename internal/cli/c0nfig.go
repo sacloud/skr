@@ -91,10 +91,10 @@ func newProfileStore() (profileStore, error) {
 }
 
 func (c *cli) initConfig() {
-	core.Bind(&c.Config.Show, rawOutputRuntime(), newProfileStore)
-	core.Bind(&c.Config.Create, rawOutputRuntime(), newProfileStore)
-	core.Bind(&c.Config.Edit, rawOutputRuntime(), newProfileStore)
-	core.Bind(&c.Config.Use, rawOutputRuntime(), newProfileStore)
+	core.Bind(&c.Config.Show, apiRuntime(), newProfileStore)
+	core.Bind(&c.Config.Create, apiRuntime(), newProfileStore)
+	core.Bind(&c.Config.Edit, apiRuntime(), newProfileStore)
+	core.Bind(&c.Config.Use, apiRuntime(), newProfileStore)
 }
 
 // showInput は、プロファイルの内容を表示する入力です。

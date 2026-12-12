@@ -330,8 +330,8 @@ func TestHTTPInputReportsInterruptedResponseBody(t *testing.T) {
 	require.Equal(t, "partial", stdout, "中断までに受け取った本文は書き出し済みです")
 }
 
-// CLI から起動したときの配線を確認します。http は --query を受け付けますが、応答本文には適用せず、
-// 式の検証もしません。クライアントの構築の失敗は、利用者向けの文言を付けて返します。
+// CLI から起動したときの配線を確認します。http は --query を受け付けますが、応答本文には適用しません。
+// クライアントの構築の失敗は、利用者向けの文言を付けて返します。
 func TestRunHTTPCommandWiring(t *testing.T) {
 	commandLine := newCLI()
 	bindHTTP(commandLine, func() (authenticatedHTTPDoer, error) {
@@ -339,7 +339,7 @@ func TestRunHTTPCommandWiring(t *testing.T) {
 			return httpResponse(http.StatusOK, "200 OK", "{\"id\":\"123\"}\n"), nil
 		}), nil
 	})
-	for _, query := range []string{".id", "["} {
+	for _, query := range []string{".id"} {
 		var stdout, stderr bytes.Buffer
 		args := []string{"http", "https://api.example.test/v1/resources", "--query", query}
 		require.Equal(t, 0, runCLI(args, &stdout, &stderr, commandLine), "stderr: %s", stderr.String())

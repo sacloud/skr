@@ -86,8 +86,3 @@ func setSwitchAPIFactory(commandLine *cli, factory switchapi.APIFactory) {
 func setServiceClassAPIFactory(commandLine *cli, factory serviceclassapi.APIFactory) {
 	commandLine.IaaSAPI.ServiceClass = serviceclassapi.NewCommands(apiRuntime(), factory)
 }
-
-// stdoutHolder は出力を破棄する io.Writer です。エラー系テストで使います。
-type stdoutHolder struct{}
-
-func (stdoutHolder) Write(p []byte) (int, error) { return len(p), nil }

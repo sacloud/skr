@@ -15,7 +15,6 @@
 package cli
 
 import (
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/skr/internal/core"
 )
 
@@ -28,13 +27,4 @@ func apiRuntime() core.Runtime {
 		WriteOutput:    writeOutput,
 		RejectQuery:    rejectQuery,
 	}
-}
-
-// rawOutputRuntime は、結果を整形せずに書き出すコマンド (http、config) に渡す共通処理を返します。
-// これらのコマンドは --query と --query-raw を受け付けますが、出力には適用しません。
-// 指定された式も検証せず、従来どおり無視します。
-func rawOutputRuntime() core.Runtime {
-	runtime := apiRuntime()
-	runtime.ValidateOutput = func(*kong.Context) error { return nil }
-	return runtime
 }

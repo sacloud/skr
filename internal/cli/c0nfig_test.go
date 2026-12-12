@@ -584,8 +584,8 @@ func TestCurrentServicePrincipalKeyKID(t *testing.T) {
 }
 
 // CLI から起動したときの配線を確認します。SAKURA_PROFILE_DIR のプロファイルを操作し、結果を標準出力へ、
-// エラーを標準エラーへ書き出します。これらのコマンドは --query を受け付けますが、出力には適用せず、
-// 式の検証もしません。端末ではない入出力では対話入力をしません。
+// エラーを標準エラーへ書き出します。これらのコマンドは --query を受け付けますが、出力には適用しません。
+// 端末ではない入出力では対話入力をしません。
 func TestRunConfigCommandsWiring(t *testing.T) {
 	profileDir := t.TempDir()
 	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
@@ -601,7 +601,7 @@ func TestRunConfigCommandsWiring(t *testing.T) {
 	}
 
 	stdout, stderr := runConfig(0, "create", "prod",
-		"--service-principal-id", "spid-123", "--service-principal-key-id", "kid-456", "--private-key-file", keyPath, "--query", "[")
+		"--service-principal-id", "spid-123", "--service-principal-key-id", "kid-456", "--private-key-file", keyPath, "--query", ".")
 	profile, err := profileOp.Read("prod")
 	require.NoError(t, err)
 	require.Equal(t, fmt.Sprintf("Profile %q created: %s\n", "prod", (&saclient.Profile{Name: "prod"}).Pathname()), stdout)

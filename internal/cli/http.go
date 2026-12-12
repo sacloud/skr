@@ -71,7 +71,7 @@ func (c *cli) initHTTP() {
 // bindHTTP は、http コマンドに共通処理と認証付きクライアントの構築関数を設定します。
 // テストでは、差し替えたクライアントの構築関数を渡します。
 func bindHTTP(c *cli, factory authenticatedHTTPDoerFactory) {
-	core.Bind(&c.HTTP, rawOutputRuntime(), func() (authenticatedHTTPDoer, error) {
+	core.Bind(&c.HTTP, apiRuntime(), func() (authenticatedHTTPDoer, error) {
 		doer, err := factory()
 		if err != nil {
 			return nil, fmt.Errorf("initialize authenticated HTTP client: %w", err)
