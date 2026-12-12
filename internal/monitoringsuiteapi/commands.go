@@ -17,126 +17,106 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"time"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/skr/internal/core"
 )
 
-// AlertProjectListHistoriesCommand はアラート履歴の一覧表示コマンドです。
-// 絞り込み条件が多く SDK の params 型を直接扱うため手書きにしています。
-type AlertProjectListHistoriesCommand struct {
+// AlertProjectListHistoriesInput は ListHistories の入力です。
+// SDK の params 型が配列の絞り込みを持つため、個別フラグから API の引数を組み立てます。
+type AlertProjectListHistoriesInput struct {
+	core.NoRequestJSON
 	ProjectID string     `arg:"" name:"project-id" help:"アラートプロジェクトのリソース ID。"`
 	Count     *int       `name:"count" help:"任意: 1 回の取得件数。"`
 	From      *int       `name:"from" help:"任意: 取得開始位置 (0 開始)。"`
 	Open      *bool      `name:"open" help:"任意: 未解決アラートのみを取得します。"`
 	Severity  *string    `name:"severity" help:"任意: 重要度で絞り込みます。critical、warning のいずれか。"`
 	StartsAt  *time.Time `name:"starts-at" help:"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。"`
-
-	factory AlertProjectAPIFactory
-	runtime core.Runtime
 }
 
-func (c *AlertProjectListHistoriesCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListHistories(context.Background(), c.ProjectID, c.Count, c.From, c.Open, c.Severity, c.StartsAt)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は、API リクエストを持たない操作のため空の値を返します。
+func (in AlertProjectListHistoriesInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-// NotificationTargetCreateCommand は通知先の作成コマンドです。
-// SDK の params 型が通知先 URL をパース済みの値で保持するため手書きにしています。
-type NotificationTargetCreateCommand struct {
-	ProjectID   string  `arg:"" name:"project-id" help:"アラートプロジェクトのリソース ID。"`
-	Request     *string `name:"request" help:"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。"`
-	ServiceType *string `name:"service-type" help:"必須: サービス種別。SAKURA_SIMPLE_NOTICE。"`
-	URL         *string `name:"url" help:"必須: 通知先 URL。"`
-	Description *string `name:"description" help:"任意: 説明。"`
-
-	factory NotificationTargetAPIFactory
-	runtime core.Runtime
+// Call はアラート履歴を一覧で取得します。
+func (in AlertProjectListHistoriesInput) Call(ctx context.Context, api AlertProjectAPI, _ core.NoRequest) (any, error) {
+	return api.ListHistories(ctx, in.ProjectID, in.Count, in.From, in.Open, in.Severity, in.StartsAt)
 }
 
-// notificationTargetCreateRequest は --request の入力を受ける中間型です。
-// 通知先 URL は SDK の params 型ではパース済みの値を保持するため、そのままデコードできません。
-type notificationTargetCreateRequest struct {
+// NotificationTargetCreateInput は Create の入力です。
+// --request は、従来どおり JSON の直接指定も受け付けます。
+type NotificationTargetCreateInput struct {
+	core.PlainRequestFlag `set:"request_help=ServiceType と URL は必須です。Description は任意です。例: {\"ServiceType\":\"SAKURA_SIMPLE_NOTICE\",\"URL\":\"https://example.test/hook\"}"`
+	ProjectID             string  `arg:"" name:"project-id" help:"アラートプロジェクトのリソース ID。"`
+	ServiceType           *string `name:"service-type" help:"必須: サービス種別。SAKURA_SIMPLE_NOTICE。"`
+	URL                   *string `name:"url" help:"必須: 通知先 URL。"`
+	Description           *string `name:"description" help:"任意: 説明。"`
+}
+
+// NotificationTargetCreateRequest は通知先の作成内容です。
+// 通知先 URL は SDK の params 型ではパース済みの値を保持するため、文字列のまま受け取り、API 呼び出しの直前に検証します。
+type NotificationTargetCreateRequest struct {
+	ServiceType string
+	URL         string
+	Description *string
+}
+
+// notificationTargetCreateJSON は --request の JSON を受け取る中間型です。
+type notificationTargetCreateJSON struct {
 	ServiceType *string `json:"ServiceType"`
 	URL         *string `json:"URL"`
 	Description *string `json:"Description"`
 }
 
-func (c *NotificationTargetCreateCommand) Run(ctx *kong.Context) error {
-	flagsSet := c.ServiceType != nil || c.URL != nil || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
+// Request は、--request の JSON または個別フラグから通知先の作成内容を組み立てます。
+func (in NotificationTargetCreateInput) Request() (NotificationTargetCreateRequest, error) {
+	flagsSet := in.ServiceType != nil || in.URL != nil || in.Description != nil
+	var fromJSON notificationTargetCreateJSON
+	decoded, err := in.DecodeRequest(&fromJSON, flagsSet)
+	if err != nil {
+		return NotificationTargetCreateRequest{}, err
 	}
-	var serviceType, rawURL string
-	var description *string
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
+	if decoded {
+		if fromJSON.ServiceType == nil {
+			return NotificationTargetCreateRequest{}, fmt.Errorf("ServiceType は必須です")
 		}
-		req := &notificationTargetCreateRequest{}
-		if err := c.runtime.DecodeRequest(*c.Request, req); err != nil {
-			return err
+		if fromJSON.URL == nil {
+			return NotificationTargetCreateRequest{}, fmt.Errorf("URL は必須です")
 		}
-		if req.ServiceType == nil {
-			return fmt.Errorf("ServiceType は必須です")
-		}
-		if req.URL == nil {
-			return fmt.Errorf("URL は必須です")
-		}
-		serviceType = *req.ServiceType
-		rawURL = *req.URL
-		description = req.Description
-	} else {
-		if c.ServiceType == nil {
-			return fmt.Errorf("--service-type が必要です")
-		}
-		if c.URL == nil {
-			return fmt.Errorf("--url が必要です")
-		}
-		serviceType = *c.ServiceType
-		rawURL = *c.URL
-		description = c.Description
+		return NotificationTargetCreateRequest{
+			ServiceType: *fromJSON.ServiceType,
+			URL:         *fromJSON.URL,
+			Description: fromJSON.Description,
+		}, nil
 	}
+	if in.ServiceType == nil {
+		return NotificationTargetCreateRequest{}, fmt.Errorf("--service-type が必要です")
+	}
+	if in.URL == nil {
+		return NotificationTargetCreateRequest{}, fmt.Errorf("--url が必要です")
+	}
+	return NotificationTargetCreateRequest{
+		ServiceType: *in.ServiceType,
+		URL:         *in.URL,
+		Description: in.Description,
+	}, nil
+}
 
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+// Call は通知先を作成します。URL の形式は API 実装側で検証します。
+func (in NotificationTargetCreateInput) Call(ctx context.Context, api NotificationTargetAPI, request NotificationTargetCreateRequest) (any, error) {
+	return api.Create(ctx, in.ProjectID, request.ServiceType, request.URL, request.Description)
+}
+
+// parseNotificationTargetURL は通知先 URL がスキームとホストを含む形式かを検証して解析します。
+func parseNotificationTargetURL(rawURL string) (*url.URL, error) {
+	parsed, err := url.Parse(rawURL)
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("--url: %w", err)
 	}
-	result, err := op.Create(context.Background(), c.ProjectID, serviceType, rawURL, description)
-	if err != nil {
-		return err
+	if parsed.Scheme == "" || parsed.Host == "" {
+		return nil, fmt.Errorf("--url: スキームとホストを含む URL を指定してください")
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return parsed, nil
 }
