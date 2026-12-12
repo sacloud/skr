@@ -61,7 +61,7 @@ func TestIaaSRequestBodyValidationIsDelegated(t *testing.T) {
 			} else if operation.RequestValidator != "" {
 				t.Fatalf("%s %s still configures a body validator", resource.name, operation.Name)
 			}
-			if operation.Handwritten || operation.HandwrittenInput {
+			if operation.HandwrittenInput {
 				continue
 			}
 			t.Run(resource.name+"/"+operation.Name, func(t *testing.T) {

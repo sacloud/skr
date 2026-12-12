@@ -32,13 +32,13 @@ func TestGenerate(t *testing.T) {
 		},
 		Operations: []Operation{
 			{
-				Name:         "Find",
-				CommandName:  "find",
-				Help:         "Find `switches`.",
-				Method:       "FindWithContext",
-				RequestType:  "swytch.FindRequest",
-				ResponseType: "[]string",
-				Handwritten:  true,
+				Name:             "Find",
+				CommandName:      "find",
+				Help:             "Find `switches`.",
+				Method:           "FindWithContext",
+				RequestType:      "swytch.FindRequest",
+				ResponseType:     "[]string",
+				HandwrittenInput: true,
 			},
 			{
 				Name:        "Search",
@@ -91,15 +91,14 @@ func TestGenerate(t *testing.T) {
 		"request.Tags = *in.Tags",
 		"return nil, api.DeleteWithContext(ctx, request)",
 		"if err := ValidateDeleteRequest(request); err != nil",
-		"FindCommand",
+		"core.Command[API, *swytch.FindRequest, FindInput]",
 		`name:\"find\"`,
-		"commands.Find.runtime = runtime",
-		"commands.Find.factory = factory",
+		"core.Bind(&commands.Find, runtime, factory)",
 		"return api.SearchWithContext(ctx, request)",
 	} {
 		require.Contains(t, string(source), want, "generated source does not contain %q", want)
 	}
-	require.NotContains(t, string(source), "type FindCommand struct", "handwritten operation command was generated")
+	require.NotContains(t, string(source), "type FindInput struct", "handwritten input type was generated")
 	require.NotContains(t, string(source), "ValidateDeleteRequest func(",
 		"request validator is configured through Runtime instead of called directly")
 	require.NotContains(t, string(source), "runtime.ValidateDeleteRequest",
@@ -203,21 +202,6 @@ func TestValidateOperationCommandNames(t *testing.T) {
 	require.Contains(t, err.Error(), "command_name must be kebab-case")
 }
 
-func TestGenerateHandwrittenRequestValidator(t *testing.T) {
-	config := Config{
-		Package: "exampleapi", Resource: "Example",
-		Operations: []Operation{{
-			Name: "Boot", Help: "起動します。",
-			Method: "Boot", RequestType: "BootRequest", RequestValidator: "ValidateBootRequest", Handwritten: true,
-		}},
-	}
-	source, err := Generate(config, ModeIaaS)
-	require.NoError(t, err)
-	text := string(source)
-	require.Contains(t, text, "Boot BootCommand")
-	require.NotContains(t, text, "type BootCommand struct", "handwritten operation command was generated")
-}
-
 func TestGenerateFileOnlyRequestInput(t *testing.T) {
 	config := Config{
 		Package: "exampleapi", Resource: "Example",
@@ -312,7 +296,10 @@ func TestValidateZoneSetting(t *testing.T) {
 	}{
 		{name: "valid"},
 		{name: "no request", change: func(c *Config) { c.Operations[0].RequestType = "" }, want: "requires a generated request operation"},
-		{name: "handwritten", change: func(c *Config) { c.Operations[0].Handwritten = true }, want: "requires a generated request operation"},
+		{name: "handwritten_input", change: func(c *Config) {
+			c.Operations[0].HandwrittenInput = true
+			c.Operations[0].RequestInput = ""
+		}, want: "requires a generated request operation"},
 		{name: "import collision", change: func(c *Config) { c.Imports = map[string]string{"zones": "example.test/zones"} }, want: "reserved import alias"},
 		{name: "validator collision", change: func(c *Config) { c.Operations[0].RequestValidator = "zones" }, want: "conflicts with an import alias"},
 		{name: "type alias collision", change: func(c *Config) { c.Imports = map[string]string{"Commands": "example.test/commands"} }, want: `generated type "Commands" conflicts with an import alias`},
@@ -434,8 +421,8 @@ func TestValidateNoRequestFlagConstraints(t *testing.T) {
 			wantErr: "no_request_flag requires request_type",
 		},
 		{
-			name:    "handwritten と併用",
-			mutate:  func(c *Config) { c.Operations[0].Handwritten = true },
+			name:    "handwritten_input と併用",
+			mutate:  func(c *Config) { c.Operations[0].HandwrittenInput = true },
 			wantErr: "no_request_flag cannot be combined with handwritten",
 		},
 		{
@@ -446,7 +433,6 @@ func TestValidateNoRequestFlagConstraints(t *testing.T) {
 		{
 			name: "request_input_transform と併用",
 			mutate: func(c *Config) {
-				c.Operations[0].Handwritten = true
 				c.Operations[0].RequestInputTransform = "AdjustRequest"
 			},
 			wantErr: "no_request_flag cannot be combined with request_input_transform",
@@ -542,12 +528,12 @@ func TestGenerateHandwrittenOnlyOperationsOmitFmtImport(t *testing.T) {
 			"zone": "github.com/sacloud/sacloud-sdk-go/service/iaas/zone",
 		},
 		Operations: []Operation{{
-			Name:         "Find",
-			Help:         "ゾーン一覧を取得します。",
-			Method:       "FindWithContext",
-			RequestType:  "zone.FindRequest",
-			ResponseType: "[]*iaas.Zone",
-			Handwritten:  true,
+			Name:             "Find",
+			Help:             "ゾーン一覧を取得します。",
+			Method:           "FindWithContext",
+			RequestType:      "zone.FindRequest",
+			ResponseType:     "[]*iaas.Zone",
+			HandwrittenInput: true,
 		}},
 	}
 
@@ -789,11 +775,11 @@ func TestResolveProducesDistinctGeneratedTypeNames(t *testing.T) {
 			RequestType: "ListParams", RequestInput: "plain",
 		},
 		{
-			Name:        "UpdateSecret",
-			Help:        "秘密情報を更新します。",
-			Method:      "UpdateSecret",
-			RequestType: "UpdateSecretRequest",
-			Handwritten: true,
+			Name:             "UpdateSecret",
+			Help:             "秘密情報を更新します。",
+			Method:           "UpdateSecret",
+			RequestType:      "UpdateSecretRequest",
+			HandwrittenInput: true,
 		},
 	}
 	for _, test := range []struct {
@@ -821,8 +807,8 @@ func TestResolveProducesDistinctGeneratedTypeNames(t *testing.T) {
 				resolved.APIType,
 				resolved.FactoryType,
 				"New" + resolved.CommandsType,
-				resolved.Operations[0].CommandType,
-				resolved.Operations[1].CommandType,
+				resolved.Operations[0].InputType,
+				resolved.Operations[1].InputType,
 			} {
 				require.False(t, seen[name], "generated type name %q is duplicated", name)
 				seen[name] = true
@@ -1080,14 +1066,12 @@ func TestHandwrittenInputOperation(t *testing.T) {
 	}
 	require.NotContains(t, text, "type FindInput struct", "handwritten input type was generated")
 	require.NotContains(t, text, "func (in EncryptInput)", "handwritten input method was generated")
-	require.NotContains(t, text, "commands.Find.runtime", "old wiring was generated")
 
 	for _, test := range []struct {
 		name   string
 		change func(*Config)
 		want   string
 	}{
-		{name: "handwritten と併用", change: func(c *Config) { c.Operations[0].Handwritten = true }, want: "handwritten cannot be combined with handwritten_input"},
 		{name: "request_input は書けない", change: func(c *Config) { c.Operations[0].RequestInput = "plain" }, want: "request_input"},
 		{name: "handwritten_request_type は 1 つの型の式に限る", change: func(c *Config) { c.Operations[1].HandwrittenRequestType = "string, string" }, want: "handwritten_request_type"},
 		{name: "handwritten_request_type は単独で書けない", change: func(c *Config) {

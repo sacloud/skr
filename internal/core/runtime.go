@@ -26,8 +26,6 @@ import (
 // Runtime は、コマンドが CLI から受け取る共通処理です。
 // すべてのコマンド package が同じ型を使い、internal/cli が値を 1 か所で組み立てます。
 type Runtime struct {
-	// DecodeRequest は --request の値 (インライン JSON、@path、-) を destination へデコードします。
-	DecodeRequest func(input string, destination any) error
 	// ValidateOutput は API を呼び出す前に、出力の指定 (--query など) を検証します。
 	ValidateOutput func(ctx *kong.Context) error
 	// WriteOutput は結果を出力します。
@@ -37,20 +35,6 @@ type Runtime struct {
 	RejectQuery func(ctx *kong.Context) error
 	// Stdin は、Console の読み込み元です。nil の場合は標準入力を使います。テストで差し替えます。
 	Stdin io.Reader
-}
-
-// WithDecodeRequest は、DecodeRequest をドメイン固有の decoder に差し替えた Runtime を返します。
-func (r Runtime) WithDecodeRequest(decode func(input string, destination any) error) Runtime {
-	r.DecodeRequest = decode
-	return r
-}
-
-// Decode は --request の値を destination へデコードします。
-func (r Runtime) Decode(input string, destination any) error {
-	if r.DecodeRequest == nil {
-		return fmt.Errorf("API リクエスト処理が設定されていません")
-	}
-	return r.DecodeRequest(input, destination)
 }
 
 // PrepareOutput は API を呼び出す前に出力の指定を検証します。

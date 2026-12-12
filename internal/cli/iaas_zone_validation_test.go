@@ -50,7 +50,7 @@ func TestIaaSCommonZoneValidation(t *testing.T) {
 		require.NoError(t, err, "decode %s config", resource.name)
 		for _, operation := range config.Operations {
 			// handwritten_input の操作は入力の型の Request でゾーンを検証し、その単体テストで確認します。
-			if operation.Handwritten || operation.HandwrittenInput {
+			if operation.HandwrittenInput {
 				continue
 			}
 			if !operation.ValidateZone {
