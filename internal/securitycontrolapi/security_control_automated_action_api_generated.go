@@ -13,8 +13,8 @@ import (
 type AutomatedActionCommands struct {
 	List   core.Command[AutomatedActionAPI, *v1.ListAutomatedActionsParams, AutomatedActionListInput] "cmd:\"\" name:\"list-automated-actions\" help:\"自動アクションの一覧を取得します。--page-size、--next、--prev でページングできます。\""
 	Read   core.Command[AutomatedActionAPI, core.NoRequest, AutomatedActionReadInput]                 "cmd:\"\" name:\"read-automated-action\" help:\"自動アクション ID を指定してアクション設定を読み取ります。automatedActionId、name、action、executionCondition、isEnabled を出力します。\""
-	Create AutomatedActionCreateCommand                                                               "cmd:\"\" name:\"create-automated-action\" help:\"自動アクションを作成します。--request または個別フラグで入力します。アクションの実行先は simpleNotification (--notification-group-id) または workflows (--workflow-id) のどちらか一方で選択します。個別フラグでは name、execution-condition、is-enabled、service-principal-id が必須です。作成可能なアクション数は read-activation の automatedActionLimit で確認できます。\""
-	Update AutomatedActionUpdateCommand                                                               "cmd:\"\" name:\"update-automated-action\" help:\"自動アクション ID を指定してアクション設定を置き換えます。--request または個別フラグで入力します。name、action、executionCondition、isEnabled は自動アクション全体を置き換えるため、維持したい項目は参照結果から再指定してください。\""
+	Create core.Command[AutomatedActionAPI, *v1.AutomatedActionInput, AutomatedActionCreateInput]     "cmd:\"\" name:\"create-automated-action\" help:\"自動アクションを作成します。--request または個別フラグで入力します。アクションの実行先は simpleNotification (--notification-group-id) または workflows (--workflow-id) のどちらか一方で選択します。個別フラグでは name、execution-condition、is-enabled、service-principal-id が必須です。作成可能なアクション数は read-activation の automatedActionLimit で確認できます。\""
+	Update core.Command[AutomatedActionAPI, *v1.AutomatedActionInput, AutomatedActionUpdateInput]     "cmd:\"\" name:\"update-automated-action\" help:\"自動アクション ID を指定してアクション設定を置き換えます。--request または個別フラグで入力します。name、action、executionCondition、isEnabled は自動アクション全体を置き換えるため、維持したい項目は参照結果から再指定してください。\""
 	Delete core.Command[AutomatedActionAPI, core.NoRequest, AutomatedActionDeleteInput]               "cmd:\"\" name:\"delete-automated-action\" help:\"自動アクション ID を指定してアクションを削除します。削除前に対象 ID を確認してください。\""
 }
 
@@ -32,10 +32,8 @@ func NewAutomatedActionCommands(runtime core.Runtime, factory AutomatedActionAPI
 	var commands AutomatedActionCommands
 	core.Bind(&commands.List, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }

@@ -13,7 +13,7 @@ import (
 type EvaluationRuleCommands struct {
 	List   core.Command[EvaluationRuleAPI, *v1.ListEvaluationRulesParams, EvaluationRuleListInput] "cmd:\"\" name:\"list-evaluation-rules\" help:\"評価ルールの一覧を取得します。--page-size、--next、--prev でページングできます。\""
 	Read   core.Command[EvaluationRuleAPI, core.NoRequest, EvaluationRuleReadInput]                "cmd:\"\" name:\"read-evaluation-rule\" help:\"評価ルール ID を指定してルール設定を読み取ります。rule、description、iamRolesRequired、isEnabled を出力します。\""
-	Update EvaluationRuleUpdateCommand                                                             "cmd:\"\" name:\"update-evaluation-rule\" help:\"評価ルール ID を指定してルール設定を更新します。--request または個別フラグで入力します。--service-principal-id と --targets はルールのパラメータを構成し、--is-enabled はルールの有効状態です。--request では API の rule (evaluationRuleId と parameter) と isEnabled を含む JSON を指定します。\""
+	Update core.Command[EvaluationRuleAPI, *v1.EvaluationRuleInput, EvaluationRuleUpdateInput]     "cmd:\"\" name:\"update-evaluation-rule\" help:\"評価ルール ID を指定してルール設定を更新します。--request または個別フラグで入力します。--service-principal-id と --targets はルールのパラメータを構成し、--is-enabled はルールの有効状態です。--request では API の rule (evaluationRuleId と parameter) と isEnabled を含む JSON を指定します。\""
 }
 
 type EvaluationRuleAPI interface {
@@ -28,8 +28,7 @@ func NewEvaluationRuleCommands(runtime core.Runtime, factory EvaluationRuleAPIFa
 	var commands EvaluationRuleCommands
 	core.Bind(&commands.List, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
+	core.Bind(&commands.Update, runtime, factory)
 	return commands
 }
 
