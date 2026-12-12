@@ -48,11 +48,11 @@ func (in AlertProjectListHistoriesInput) Call(ctx context.Context, api AlertProj
 // NotificationTargetCreateInput は Create の入力です。
 // --request は、従来どおり JSON の直接指定も受け付けます。
 type NotificationTargetCreateInput struct {
-	core.PlainCustomRequestFlag `set:"request_help=ServiceType と URL は必須です。API リクエストにないフィールドを含む JSON はエラーにします。Description は任意です。例: {\"ServiceType\":\"SAKURA_SIMPLE_NOTICE\",\"URL\":\"https://example.test/hook\"}"`
-	ProjectID                   string  `arg:"" name:"project-id" help:"アラートプロジェクトのリソース ID。"`
-	ServiceType                 *string `name:"service-type" help:"必須: サービス種別。SAKURA_SIMPLE_NOTICE。"`
-	URL                         *string `name:"url" help:"必須: 通知先 URL。"`
-	Description                 *string `name:"description" help:"任意: 説明。"`
+	core.PlainRequestFlag `set:"request_help=ServiceType と URL は必須です。Description は任意です。例: {\"ServiceType\":\"SAKURA_SIMPLE_NOTICE\",\"URL\":\"https://example.test/hook\"}"`
+	ProjectID             string  `arg:"" name:"project-id" help:"アラートプロジェクトのリソース ID。"`
+	ServiceType           *string `name:"service-type" help:"必須: サービス種別。SAKURA_SIMPLE_NOTICE。"`
+	URL                   *string `name:"url" help:"必須: 通知先 URL。"`
+	Description           *string `name:"description" help:"任意: 説明。"`
 }
 
 // NotificationTargetCreateRequest は通知先の作成内容です。
@@ -74,7 +74,7 @@ type notificationTargetCreateJSON struct {
 func (in NotificationTargetCreateInput) Request() (NotificationTargetCreateRequest, error) {
 	flagsSet := in.ServiceType != nil || in.URL != nil || in.Description != nil
 	var fromJSON notificationTargetCreateJSON
-	decoded, err := in.DecodeRequest(core.DecodeStrictRequest, &fromJSON, flagsSet)
+	decoded, err := in.DecodeRequest(&fromJSON, flagsSet)
 	if err != nil {
 		return NotificationTargetCreateRequest{}, err
 	}
