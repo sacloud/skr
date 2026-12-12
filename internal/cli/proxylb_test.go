@@ -340,14 +340,14 @@ func TestProxyLBJSONInputAndMutualExclusion(t *testing.T) {
 	code, stderr := run("proxylb-api", "create", "--request",
 		`{"Name":"json-proxylb","Plan":100,"Region":"tk1","HealthCheck":{"Protocol":"http","DelayLoop":10,"Path":"/"},"BindPorts":[{"ProxyMode":"http","Port":80}]}`)
 	require.EqualValues(t, 1, code, "inline JSON create code=%d stderr=%q", code, stderr)
-	require.Contains(t, stderr, "--request は @path.json または -", "missing expected text in %q", stderr)
+	require.Contains(t, stderr, "--request は @path (ファイル) または - (標準入力)", "missing expected text in %q", stderr)
 	// エラーには指定した値を含めない
 	require.NotContains(t, stderr, "json-proxylb", "error must not echo the request value")
 	require.Nil(t, api.createRequest, "inline JSON must not reach the API")
 
 	code, stderr = run("proxylb-api", "update", "--request", `{"ID":123}`)
 	require.EqualValues(t, 1, code, "inline JSON update code=%d stderr=%q", code, stderr)
-	require.Contains(t, stderr, "--request は @path.json または -", "missing expected text in %q", stderr)
+	require.Contains(t, stderr, "--request は @path (ファイル) または - (標準入力)", "missing expected text in %q", stderr)
 	require.Nil(t, api.updateRequest, "inline JSON must not reach the API")
 
 	dir := t.TempDir()
@@ -391,7 +391,7 @@ func TestProxyLBJSONInputAndMutualExclusion(t *testing.T) {
 	// 保護したファイルまたは標準入力のみを受け付けます
 	code, stderr = run("proxylb-api", "set-certificates", "--request", `{"PrimaryCerts":{}}`, "--primary-cert", "@cert.pem")
 	require.EqualValues(t, 1, code, "code=%d stderr=%q", code, stderr)
-	require.Contains(t, stderr, "--request は @path.json または -", "missing expected text in %q", stderr)
+	require.Contains(t, stderr, "--request は @path (ファイル) または - (標準入力)", "missing expected text in %q", stderr)
 
 	certsPath := filepath.Join(dir, "certs.json")
 	certPath := filepath.Join(dir, "cert.pem")

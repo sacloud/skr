@@ -56,7 +56,7 @@ API は証明書一式を置き換えるため、追加証明書だけの差し�
 
 ## テストとライブ E2E
 
-`internal/proxylbapi/` の単体テストで構造化入力の正常系・異常系と SDK リクエスト変換を確認します。`internal/cli/` のテストでは全コマンド経路、JSON／フラグ相互排他、API エラー伝播、ヘルプ、証明書入力の保護、SDK が生成する API リクエスト本文を確認します。sakumock v0.13.0 に CommonServiceItem 系の ProxyLB mock は含まれないため、CLI の domain API interface と SDK `APICaller` のテスト double を使います。
+各コマンドは、入力の型 (`FindInput` など) と共通の実行処理 `core.Command` で構成します ([ADR 0109](../adr/0109-command-contract.md))。`internal/proxylbapi/` の単体テストは、入力の型に値を設定して `Request` と `Call` を直接呼び出し、構造化入力の正常系・異常系と `--request` の秘密情報制約を確認します。`internal/cli/` のテストでは全コマンド経路、JSON／フラグ相互排他、API エラー伝播、ヘルプ、証明書入力の保護、SDK が生成する API リクエスト本文を確認します。sakumock v0.13.0 に CommonServiceItem 系の ProxyLB mock は含まれないため、CLI の domain API interface と SDK `APICaller` のテスト double を使います。
 
 `test/e2e/proxylb/` は testing.T ベースのシナリオテストです（[ADR 0062](../adr/0062-e2e-testing-t-based-scenario.md)）。`SKR_E2E=1` を設定して `go test` を実行すると `skr-e2e` プロファイルでライブ実行し、通常の `go test` では実行環境を変更しません。Server と Disk の作成・起動・SSH 待機・削除と後片付けは `test/e2e/internal/helper` の server 共有処理を使い、ProxyLB 固有の確認は `test/e2e/proxylb/` に置きます。
 
