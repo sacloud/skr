@@ -95,7 +95,7 @@
         }
       ],
       "response_type": "*v1.CheckDestinationStatusResponse",
-      "handwritten": true,
+      "handwritten_input": true,
       "interface_exclude": true,
       "command_name": "check-notification-destination-status"
     },
@@ -103,7 +103,8 @@
       "name": "SendMessage",
       "help": "通知先グループにメッセージを送信します。応答は受付結果であり、通知先への到達を保証しません。メッセージ送信は通知先グループ専用の操作のため --provider-class は不要です。",
       "method": "SendMessage",
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "*v1.SendNotificationRequest",
       "interface_exclude": true,
       "command_name": "send-notification"
     },
@@ -111,7 +112,8 @@
       "name": "Reorder",
       "help": "ルーティング設定の順序を変更します。順序変更はルーティング設定専用の操作のため --provider-class は不要です。",
       "method": "Reorder",
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "*v1.ReorderNotificationRoutingRequest",
       "interface_exclude": true,
       "command_name": "reorder-notification-routing"
     },
@@ -119,7 +121,7 @@
       "name": "ListSource",
       "help": "ルーティング設定に利用できる通知元を一覧表示します。通知元の一覧はルーティング設定専用の操作のため --provider-class は不要です。",
       "method": "ListSource",
-      "handwritten": true,
+      "handwritten_input": true,
       "interface_exclude": true,
       "command_name": "list-notification-sources"
     }

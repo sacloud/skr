@@ -17,7 +17,7 @@
 ## パッケージと生成
 
 CommonServiceItem 操作と通知履歴の操作は、それぞれ `api/commands/simple-notification.json` と `api/commands/simple-notification-history.json` で明示します。
-`make generate` から `internal/simplenotificationapi/` に生成します。専用操作 4 つは手書きコマンドとして同じパッケージに配置し、共通操作の factory を種別を固定して呼び出します。リソース固有の SDK 接続、リクエスト補完、通知先入力の保護処理も同じパッケージに配置します。
+`make generate` から `internal/simplenotificationapi/` に生成します。専用操作 4 つは設定で `handwritten_input` を指定し、入力の型だけを同じパッケージに手書きします。各入力の型は種別を固定して `FactoryArguments` を返し、共通操作の factory を呼び出します。リソース固有の SDK 接続、リクエスト補完、通知先入力の保護処理も同じパッケージに配置します。
 パッケージは CommonServiceItem と履歴の constructor (`NewCommonServiceItemAPI`、`NewHistoryAPI`) を公開し、通知先のエラー保護 adapter は factory の中に隠蔽します。`internal/cli/` の配線は `make generate` から生成します。
 
 生成コードを直接編集せず、設定を変更して再生成します。コマンドと配線の生成コードが設定と一致することは、`internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。手書き処理と SDK 呼び出しは `internal/simplenotificationapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。

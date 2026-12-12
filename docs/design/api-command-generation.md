@@ -131,7 +131,7 @@ $ make generate
 
 `request_transform`、`request_input_transform` の関数は、第 1 引数に入力の型へのポインタを受け取ります。
 
-入力の処理を生成できない操作 (ファイルから読み込む値、列挙値への変換など) には `handwritten_input: true` を指定します。生成器は親コマンドの `core.Command` のフィールド、API interface のメソッド、依存の注入を出力し、入力の型 `<操作名>Input` は出力しません。入力の型は、生成コードと同じ package に手書きで置き、`Request` と `Call`、`--request` の扱いの宣言を実装します。`Request` が返す型は、既定では `request_type` へのポインター、`request_type` がなければ `core.NoRequest` です。それ以外の型を返す場合は `handwritten_request_type` に Go の型の式を書きます。`--request` を生成しないため、`request_input` は書けません。構成は `internal/kmsapi` に合わせます ([ADR 0114](../adr/0114-handwritten-input-in-generated-commands.md))。
+入力の処理を生成できない操作 (ファイルから読み込む値、列挙値への変換など) には `handwritten_input: true` を指定します。生成器は親コマンドの `core.Command` のフィールド、API interface のメソッド、依存の注入を出力し、入力の型 `<操作名>Input` は出力しません。入力の型は、生成コードと同じ package に手書きで置き、`Request` と `Call`、`--request` の扱いの宣言を実装します。`Request` が返す型は、既定では `request_type` へのポインター、`request_type` がなければ `core.NoRequest` です。それ以外の型を返す場合は `handwritten_request_type` に Go の型の式を書きます。`--request` を生成しないため、`request_input` は書けません。`factory_arguments` を持つ設定では、手書きの入力の型に `FactoryArguments` メソッドを実装し、factory の引数と同じ型の並びを返します。種別を固定する操作は、フラグを持たずに固定の値を返します。構成は `internal/kmsapi` に合わせます ([ADR 0114](../adr/0114-handwritten-input-in-generated-commands.md))。
 
 `handwritten` の操作は、`handwritten_input` へ載せ替えるまで従来の `<操作名>Command` と `Run` を手書きで持ちます。
 

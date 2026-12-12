@@ -129,77 +129,70 @@ func (api secretUpdaterAPI) UpdateSecret(ctx context.Context, id string, request
 	return api.updateSecret(ctx, id, request)
 }
 
-func TestUpdateSecretCommand(t *testing.T) {
+func TestUpdateSecretInput(t *testing.T) {
 	const content = `{"APIKey":"test-only-secret"}`
 	for _, source := range []string{writeRequestFile(t, content), "-"} {
 		t.Run(source, func(t *testing.T) {
 			if source == "-" {
 				setStdin(t, content, false)
 			}
+			input := CommonServiceItemUpdateSecretInput{ID: "process-id", SecretFile: source}
+			require.Equal(t, string(v1.ProviderClassEventbusprocessconfiguration), input.FactoryArguments())
+
+			request, err := input.Request()
+			require.NoError(t, err)
+			data, err := json.Marshal(request)
+			require.NoError(t, err)
+			assertJSONEqual(t, data, []byte(`{"Secret":`+content+`}`))
+
 			called := false
-			command := CommonServiceItemUpdateSecretCommand{
-				ID: "process-id", SecretFile: source,
-				factory: func(providerClass string) (CommonServiceItemAPI, error) {
-					if providerClass != string(v1.ProviderClassEventbusprocessconfiguration) {
-						t.Fatalf("factory providerClass = %q, want %q", providerClass, v1.ProviderClassEventbusprocessconfiguration)
-					}
-					return secretUpdaterAPI{updateSecret: func(ctx context.Context, id string, request v1.SetSecretRequest) error {
-						called = true
-						if ctx == nil || id != "process-id" {
-							t.Fatalf("UpdateSecret context = %v, ID = %q", ctx, id)
-						}
-						data, err := json.Marshal(request)
-						if err != nil {
-							t.Fatal(err)
-						}
-						assertJSONEqual(t, data, []byte(`{"Secret":`+content+`}`))
-						return nil
-					}}, nil
-				},
-			}
-			if err := command.Run(nil); err != nil {
-				t.Fatal(err)
-			}
-			if !called {
-				t.Fatal("UpdateSecret was not called")
+			api := secretUpdaterAPI{updateSecret: func(ctx context.Context, id string, request v1.SetSecretRequest) error {
+				called = true
+				require.Equal(t, "process-id", id)
+				return nil
+			}}
+			result, err := input.Call(t.Context(), api, request)
+			require.NoError(t, err)
+			require.Nil(t, result)
+			require.True(t, called, "UpdateSecret was not called")
+		})
+	}
+}
+
+func TestUpdateSecretInputRequestErrors(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		input string
+		want  string
+		cause error
+	}{
+		{"read", filepath.Join(t.TempDir(), "missing"), "read secret file", os.ErrNotExist},
+		{"decode", writeRequestFile(t, `{"APIKey":"test-only-secret"`), "decode request JSON", nil},
+		{"type", writeRequestFile(t, `{"APIKey":{"value":"test-only-secret"}}`), "decode request JSON", nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := CommonServiceItemUpdateSecretInput{ID: "id", SecretFile: test.input}.Request()
+			require.ErrorContains(t, err, test.want)
+			require.NotContains(t, err.Error(), "test-only-secret")
+			if test.cause != nil {
+				require.ErrorIs(t, err, test.cause)
 			}
 		})
 	}
 }
 
-func TestUpdateSecretCommandErrors(t *testing.T) {
+func TestUpdateSecretInputCallErrors(t *testing.T) {
 	sentinel := errors.New("operation failed")
-	for _, test := range []struct {
-		name    string
-		input   string
-		factory CommonServiceItemAPIFactory
-		want    string
-		wrapped error
-	}{
-		{"read", filepath.Join(t.TempDir(), "missing"), nil, "read secret file", os.ErrNotExist},
-		{"decode", writeRequestFile(t, `{"APIKey":"test-only-secret"`), nil, "decode request JSON", nil},
-		{"type", writeRequestFile(t, `{"APIKey":{"value":"test-only-secret"}}`), nil, "decode request JSON", nil},
-		{"missing factory", writeRequestFile(t, `{"APIKey":"test-only-secret"}`), nil, "API クライアント", nil},
-		{"factory", writeRequestFile(t, `{"APIKey":"test-only-secret"}`), func(string) (CommonServiceItemAPI, error) { return nil, sentinel }, "", sentinel},
-		{"unsupported operation", writeRequestFile(t, `{"APIKey":"test-only-secret"}`), func(string) (CommonServiceItemAPI, error) {
-			// シークレット更新をサポートしない操作 (schedule、trigger 相当) を返します
-			return &unsupportedSecretUpdaterAPI{}, nil
-		}, "シークレットの更新は実行設定", nil},
-		{"API", writeRequestFile(t, `{"APIKey":"test-only-secret"}`), func(string) (CommonServiceItemAPI, error) {
-			return secretUpdaterAPI{updateSecret: func(context.Context, string, v1.SetSecretRequest) error { return sentinel }}, nil
-		}, "", sentinel},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			command := CommonServiceItemUpdateSecretCommand{ID: "id", SecretFile: test.input, factory: test.factory}
-			err := command.Run(nil)
-			if err == nil || !strings.Contains(err.Error(), test.want) || strings.Contains(err.Error(), "test-only-secret") {
-				t.Fatalf("error = %v, want safe error containing %q", err, test.want)
-			}
-			if test.wrapped != nil && !errors.Is(err, test.wrapped) {
-				t.Fatalf("error = %v, want wrapped %v", err, test.wrapped)
-			}
-		})
-	}
+	t.Run("unsupported operation", func(t *testing.T) {
+		// シークレット更新をサポートしない操作 (schedule、trigger 相当) を渡します
+		_, err := CommonServiceItemUpdateSecretInput{ID: "id"}.Call(t.Context(), &unsupportedSecretUpdaterAPI{}, &v1.SetSecretRequest{})
+		require.ErrorContains(t, err, "シークレットの更新は実行設定")
+	})
+	t.Run("API", func(t *testing.T) {
+		api := secretUpdaterAPI{updateSecret: func(context.Context, string, v1.SetSecretRequest) error { return sentinel }}
+		_, err := CommonServiceItemUpdateSecretInput{ID: "id"}.Call(t.Context(), api, &v1.SetSecretRequest{})
+		require.ErrorIs(t, err, sentinel)
+	})
 }
 
 func TestCommonServiceItemInputsSetProviderFromFlag(t *testing.T) {
