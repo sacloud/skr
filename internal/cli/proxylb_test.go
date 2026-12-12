@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -155,7 +156,7 @@ func TestProxyLBCommandOperations(t *testing.T) {
 		t.Fatalf("find output = %s", listed)
 	}
 	if api.findRequest == nil || len(api.findRequest.Names) != 1 || api.findRequest.Names[0] != "test-proxylb" ||
-		!reflectStrings(api.findRequest.Tags, []string{"web", "production"}) ||
+		!slices.Equal(api.findRequest.Tags, []string{"web", "production"}) ||
 		api.findRequest.Count != 10 || api.findRequest.From != 5 {
 		t.Fatalf("find request = %+v", api.findRequest)
 	}
@@ -176,7 +177,7 @@ func TestProxyLBCommandOperations(t *testing.T) {
 	require.NoError(t, err2)
 	if api.createRequest == nil || api.createRequest.Name != "test-proxylb" ||
 		api.createRequest.Plan != types.EProxyLBPlan(100) || api.createRequest.Region != types.EProxyLBRegion("is1") ||
-		api.createRequest.Description != "desc" || !reflectStrings(api.createRequest.Tags, []string{"web"}) ||
+		api.createRequest.Description != "desc" || !slices.Equal(api.createRequest.Tags, []string{"web"}) ||
 		api.createRequest.HealthCheck == nil || api.createRequest.HealthCheck.Protocol != types.EProxyLBHealthCheckProtocol("http") ||
 		api.createRequest.HealthCheck.DelayLoop != 10 || api.createRequest.HealthCheck.Path != "/health" ||
 		api.createRequest.SorryServer == nil || api.createRequest.SorryServer.IPAddress != "192.0.2.99" ||
@@ -273,7 +274,7 @@ func TestProxyLBCommandOperations(t *testing.T) {
 	runJSON("proxylb-api", "find", "--request", `{"Names":["json-proxylb"],"Tags":["web"],"Count":3,"From":2}`)
 	require.NotNil(t, jsonAPI.findRequest, "find request = %+v", jsonAPI.findRequest)
 	require.Equal(t, []string{"json-proxylb"}, jsonAPI.findRequest.Names, "unexpected value")
-	require.True(t, reflectStrings(jsonAPI.findRequest.Tags, []string{"web"}), "unexpected value")
+	require.True(t, slices.Equal(jsonAPI.findRequest.Tags, []string{"web"}), "unexpected value")
 	require.Equal(t, 3, jsonAPI.findRequest.Count, "unexpected value")
 	require.Equal(t, 2, jsonAPI.findRequest.From, "unexpected value")
 

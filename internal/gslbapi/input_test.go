@@ -77,7 +77,7 @@ func TestParseDestinationServer(t *testing.T) {
 }
 
 func TestCreateRequestFromFlags(t *testing.T) {
-	command := &CreateCommand{
+	command := &CreateInput{
 		Name:                    stringPointer("test-gslb"),
 		Description:             stringPointer("description"),
 		Tags:                    &[]string{"e2e", "managed"},
@@ -132,7 +132,7 @@ func TestBuildHealthCheckRequiresProtocolAndKnownValue(t *testing.T) {
 }
 
 func TestUpdateRequestFromFlagsPreservesUnspecifiedFields(t *testing.T) {
-	command := &UpdateCommand{
+	command := &UpdateInput{
 		ID:       int64Pointer(42),
 		Weighted: boolPointer(false),
 	}
@@ -157,7 +157,7 @@ func boolPointer(value bool) *bool       { return &value }
 func TestUpdateHealthCheckReplacesWholeSetting(t *testing.T) {
 	for _, preserve := range []bool{false, true} {
 		t.Run(fmt.Sprint(preserve), func(t *testing.T) {
-			command := &UpdateCommand{
+			command := &UpdateInput{
 				ID: int64Pointer(42), HealthCheckProtocol: stringPointer("http"),
 				HealthCheckPath: stringPointer("/ready"),
 			}
