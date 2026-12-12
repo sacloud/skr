@@ -19,7 +19,7 @@ skr simplemq receive --queue-name NAME --api-key-file FILE|- [--count N] [--wait
 | --- | --- |
 | `internal/simplemq/send.go` | 入力を 1 件ずつ返す分割 (`Contents`) と、Base64 エンコードを伴う逐次送信 (`Send`) |
 | `internal/simplemq/receive.go` | 受信の繰り返し、Base64 デコード、削除 (`Receive`) |
-| `internal/simplemq/commands.go` | kong のコマンド定義、入力の検証、出力 |
+| `internal/simplemq/commands.go` | コマンドの入力の型、入力の検証、逐次出力 |
 | `internal/cli/simplemq_highlevel.go` | Runtime と API クライアント構築処理の接続 |
 
 service 層の関数は `MessageAPI` interface (`Send`、`Receive`、`Delete`) を受け取ります。CLI では `simplemqapi.NewMessageAPI` が返すクライアントを渡すため、API キーの読み込み (ファイル、標準入力、前後の空白の除去、空の拒否) は低レベルコマンドと同じ処理です。
@@ -63,8 +63,7 @@ service 層の関数は `MessageAPI` interface (`Send`、`Receive`、`Delete`) �
 
 ## 検証
 
-- `internal/simplemq` の単体テスト: 分割、Base64、受信の繰り返し (時計と待機を差し替え)、途中の失敗、入力の相互排他と必須項目。
-- `internal/cli` の `TestSimpleMQSendReceiveWithSakumock`: strict モードの sakumock と実際の SDK を通します。高レベルと低レベルの相互運用、`--count`、`--delete`、`--wait-timeout`、`--query-raw`、認証エラーを確認します。Base64 の文字以外を含む本文は送信前の検証で拒否されるため、エンコードせずに送信するとテストが失敗します。
+- `internal/simplemq` の単体テスト: 分割、Base64、受信の繰り返し (時計と待機を差し替え)、途中の失敗、入力の相互排他と必須項目。コマンドの入力は、入力の型に値を設定して `Request` と `Call` を直接呼び出します。逐次出力と、失敗時に途中までの結果を出力することは、差し替えた `core.Console` で確認します。
 - チュートリアル [simplemq-api.md](../manual/tutorials/simplemq-api.md) の harness: 送受信の手順を sakumock に対して実行します。
 
 ## ライブ E2E

@@ -16,6 +16,7 @@ package core
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
@@ -80,6 +81,11 @@ func (c *Command[A, Req, Op]) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
+	if _, ok := any(c.Input).(interface{ textOutput() }); ok && c.runtime.RejectQuery != nil {
+		if err := c.runtime.RejectQuery(ctx); err != nil {
+			return err
+		}
+	}
 	if err := c.runtime.PrepareOutput(ctx); err != nil {
 		return err
 	}
@@ -95,7 +101,7 @@ func (c *Command[A, Req, Op]) Run(ctx *kong.Context) error {
 	defer stop()
 	// キャンセル後はシグナルの既定の動作に戻し、2 回目の割り込みでプロセスを終了できるようにします
 	context.AfterFunc(callCtx, stop)
-	result, err := c.Input.Call(callCtx, api, request)
+	result, err := c.Input.Call(WithConsole(callCtx, c.console(callCtx, ctx)), api, request)
 	if err != nil {
 		return err
 	}
@@ -107,4 +113,29 @@ func (c *Command[A, Req, Op]) Run(ctx *kong.Context) error {
 		return err
 	}
 	return c.runtime.Output(ctx, result)
+}
+
+// console は、Call に渡す Console を組み立てます。
+func (c *Command[A, Req, Op]) console(callCtx context.Context, ctx *kong.Context) Console {
+	stdin := c.runtime.Stdin
+	stdinIsTerminal := false
+	if stdin == nil {
+		stdin = os.Stdin
+		stdinIsTerminal = isTerminal(os.Stdin)
+	}
+	stdoutIsTerminal := false
+	var stderr io.Writer = io.Discard
+	if ctx.Kong != nil {
+		if file, ok := ctx.Stdout.(*os.File); ok && file == os.Stdout {
+			stdoutIsTerminal = isTerminal(os.Stdout)
+		}
+		stderr = ctx.Stderr
+	}
+	return Console{
+		Stdin:            newCancelableReader(callCtx, stdin),
+		Stderr:           stderr,
+		StdinIsTerminal:  stdinIsTerminal,
+		StdoutIsTerminal: stdoutIsTerminal,
+		Emit:             func(value any) error { return c.runtime.Output(ctx, value) },
+	}
 }

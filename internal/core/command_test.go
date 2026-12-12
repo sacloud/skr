@@ -17,9 +17,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/kong"
 	"github.com/stretchr/testify/require"
@@ -327,4 +331,88 @@ func TestProtectedCustomRequestFlagRejectsInlineJSON(t *testing.T) {
 		return "", nil
 	}, decode, &destination, false)
 	require.ErrorContains(t, err, "@path")
+}
+
+// consoleOperation は、Console を使う操作です。確認を読み、案内を書き、結果を 1 件ずつ出力します。
+type consoleOperation struct {
+	NoRequestJSON
+	TextOutput
+}
+
+func (consoleOperation) Request() (NoRequest, error) { return NoRequest{}, nil }
+
+func (consoleOperation) Call(ctx context.Context, _ string, _ NoRequest) (any, error) {
+	console := ConsoleFrom(ctx)
+	answer, err := io.ReadAll(console.Stdin)
+	if err != nil {
+		return nil, err
+	}
+	_, _ = fmt.Fprint(console.Stderr, "notice")
+	if err := console.Emit("first:" + string(answer)); err != nil {
+		return nil, err
+	}
+	if err := console.Emit("second"); err != nil {
+		return nil, err
+	}
+	return nil, errors.New("failed after emit")
+}
+
+func TestCommandRunProvidesConsole(t *testing.T) {
+	var emitted []any
+	var stderr bytes.Buffer
+	var command Command[string, NoRequest, consoleOperation]
+	Bind(&command, Runtime{
+		ValidateOutput: func(*kong.Context) error { return nil },
+		WriteOutput:    func(_ *kong.Context, value any) error { emitted = append(emitted, value); return nil },
+		Stdin:          strings.NewReader("y"),
+	}, func() (string, error) { return "api", nil })
+	err := command.Run(&kong.Context{Kong: &kong.Kong{Stdout: io.Discard, Stderr: &stderr}})
+	// 途中で失敗しても、それまでに Emit した結果は出力済みです
+	require.ErrorContains(t, err, "failed after emit")
+	require.Equal(t, []any{"first:y", "second"}, emitted)
+	require.Equal(t, "notice", stderr.String())
+}
+
+func TestCommandRunRejectsQueryForTextOutput(t *testing.T) {
+	wantErr := errors.New("query is not supported")
+	var command Command[string, NoRequest, consoleOperation]
+	called := false
+	Bind(&command, Runtime{
+		ValidateOutput: func(*kong.Context) error { return nil },
+		WriteOutput:    func(*kong.Context, any) error { return nil },
+		RejectQuery:    func(*kong.Context) error { return wantErr },
+	}, func() (string, error) { called = true; return "api", nil })
+	require.ErrorIs(t, command.Run(&kong.Context{}), wantErr)
+	require.False(t, called, "API クライアントを構築する前に拒否します")
+}
+
+func TestConsoleFromDefaultsAreInert(t *testing.T) {
+	console := ConsoleFrom(t.Context())
+	data, err := io.ReadAll(console.Stdin)
+	require.NoError(t, err)
+	require.Empty(t, data)
+	_, err = console.Stderr.Write([]byte("x"))
+	require.NoError(t, err)
+	require.NoError(t, console.Emit("x"))
+	require.False(t, console.StdinIsTerminal)
+}
+
+func TestCancelableReaderStopsOnCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	blocked, writer := io.Pipe()
+	t.Cleanup(func() { _ = writer.Close() })
+	reader := newCancelableReader(ctx, blocked)
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		cancel()
+	}()
+	// 入力が届かないまま待っていても、キャンセルで読み込みを打ち切ります
+	_, err := reader.Read(make([]byte, 8))
+	require.ErrorIs(t, err, context.Canceled)
+}
+
+func TestCancelableReaderReadsThrough(t *testing.T) {
+	data, err := io.ReadAll(newCancelableReader(t.Context(), strings.NewReader("hello world")))
+	require.NoError(t, err)
+	require.Equal(t, "hello world", string(data))
 }

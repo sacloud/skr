@@ -18,6 +18,7 @@ package core
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/alecthomas/kong"
 )
@@ -31,6 +32,11 @@ type Runtime struct {
 	ValidateOutput func(ctx *kong.Context) error
 	// WriteOutput は結果を出力します。
 	WriteOutput func(ctx *kong.Context, value any) error
+	// RejectQuery は、--query と --query-raw が指定されていればエラーを返します。
+	// 結果を JSON ではないテキストで出力する操作 (TextOutput) で使います。nil の場合は検査しません。
+	RejectQuery func(ctx *kong.Context) error
+	// Stdin は、Console の読み込み元です。nil の場合は標準入力を使います。テストで差し替えます。
+	Stdin io.Reader
 }
 
 // WithDecodeRequest は、DecodeRequest をドメイン固有の decoder に差し替えた Runtime を返します。
