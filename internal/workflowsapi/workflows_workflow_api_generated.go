@@ -14,7 +14,7 @@ import (
 type WorkflowCommands struct {
 	List        core.Command[WorkflowAPI, *v1.ListWorkflowsParams, WorkflowListInput]          "cmd:\"\" name:\"list-workflows\" help:\"ワークフローを一覧表示します。名前による絞り込み、公開状態の絞り込み、ページングができます。\""
 	ListSuggest core.Command[WorkflowAPI, *v1.ListSuggestionsParams, WorkflowListSuggestInput] "cmd:\"\" name:\"list-suggestions\" help:\"ワークフロー名の候補と使用状況を検索します。--name に指定した文字列に一致する名前の候補と、各名前を持つワークフローの数を返します。\""
-	Create      WorkflowCreateCommand                                                          "cmd:\"\" name:\"create-workflow\" help:\"Runbook (YAML) からワークフローを作成します。--runbook-file で Runbook ファイルを指定します。\""
+	Create      core.Command[WorkflowAPI, *v1.CreateWorkflowReq, WorkflowCreateInput]          "cmd:\"\" name:\"create-workflow\" help:\"Runbook (YAML) からワークフローを作成します。--runbook-file で Runbook ファイルを指定します。\""
 	Read        core.Command[WorkflowAPI, core.NoRequest, WorkflowReadInput]                   "cmd:\"\" name:\"read-workflow\" help:\"ID を指定してワークフローを読み取ります。\""
 	Update      core.Command[WorkflowAPI, *v1.PatchWorkflowReq, WorkflowUpdateInput]           "cmd:\"\" name:\"patch-workflow\" help:\"ワークフローを部分更新します。指定した項目だけをリクエストに含めます。--tags を省略した場合は Tags をリクエストに含めません。既存のタグを維持・変更する場合は --request JSON で現在値を指定してください。\""
 	Delete      core.Command[WorkflowAPI, core.NoRequest, WorkflowDeleteInput]                 "cmd:\"\" name:\"delete-workflow\" help:\"ID を指定してワークフローを削除します。削除前に対象 ID を確認してください。\""
@@ -35,8 +35,7 @@ func NewWorkflowCommands(runtime core.Runtime, factory WorkflowAPIFactory) Workf
 	var commands WorkflowCommands
 	core.Bind(&commands.List, runtime, factory)
 	core.Bind(&commands.ListSuggest, runtime, factory)
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
 	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)

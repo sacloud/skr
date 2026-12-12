@@ -11,12 +11,12 @@ import (
 )
 
 type WorkflowExecutionCommands struct {
-	Create      WorkflowExecutionCreateCommand                                                   "cmd:\"\" name:\"create-execution\" help:\"ワークフローを実行します。対象リビジョンを --revision-id または --revision-alias で指定できます。どちらも未指定のときは最新リビジョンが実行されます。実行にはワークフローの公開設定が必要です。\""
-	List        WorkflowExecutionListCommand                                                     "cmd:\"\" name:\"list-executions\" help:\"ワークフローの実行を一覧表示します。ページングと並び順を指定できます。\""
-	Read        core.Command[WorkflowExecutionAPI, core.NoRequest, WorkflowExecutionReadInput]   "cmd:\"\" name:\"read-execution\" help:\"ID を指定して実行を読み取ります。実行状態、結果、エラーの内容を含みます。\""
-	Cancel      core.Command[WorkflowExecutionAPI, core.NoRequest, WorkflowExecutionCancelInput] "cmd:\"\" name:\"cancel-execution\" help:\"実行中のワークフロー実行をキャンセル要求します。実行がキャンセルされると Status が Canceled になります。\""
-	Delete      core.Command[WorkflowExecutionAPI, core.NoRequest, WorkflowExecutionDeleteInput] "cmd:\"\" name:\"delete-execution\" help:\"ID を指定して実行記録を削除します。削除前に対象 ID を確認してください。\""
-	ListHistory WorkflowExecutionListHistoryCommand                                              "cmd:\"\" name:\"list-execution-histories\" help:\"実行のステップ履歴を一覧表示します。各ステップの開始・終了時刻と状態を確認できます。\""
+	Create      core.Command[WorkflowExecutionAPI, *v1.OptCreateExecutionReq, WorkflowExecutionCreateInput]             "cmd:\"\" name:\"create-execution\" help:\"ワークフローを実行します。対象リビジョンを --revision-id または --revision-alias で指定できます。どちらも未指定のときは最新リビジョンが実行されます。実行にはワークフローの公開設定が必要です。\""
+	List        core.Command[WorkflowExecutionAPI, *v1.ListExecutionsParams, WorkflowExecutionListInput]                "cmd:\"\" name:\"list-executions\" help:\"ワークフローの実行を一覧表示します。ページングと並び順を指定できます。\""
+	Read        core.Command[WorkflowExecutionAPI, core.NoRequest, WorkflowExecutionReadInput]                          "cmd:\"\" name:\"read-execution\" help:\"ID を指定して実行を読み取ります。実行状態、結果、エラーの内容を含みます。\""
+	Cancel      core.Command[WorkflowExecutionAPI, core.NoRequest, WorkflowExecutionCancelInput]                        "cmd:\"\" name:\"cancel-execution\" help:\"実行中のワークフロー実行をキャンセル要求します。実行がキャンセルされると Status が Canceled になります。\""
+	Delete      core.Command[WorkflowExecutionAPI, core.NoRequest, WorkflowExecutionDeleteInput]                        "cmd:\"\" name:\"delete-execution\" help:\"ID を指定して実行記録を削除します。削除前に対象 ID を確認してください。\""
+	ListHistory core.Command[WorkflowExecutionAPI, *v1.ListExecutionHistoriesParams, WorkflowExecutionListHistoryInput] "cmd:\"\" name:\"list-execution-histories\" help:\"実行のステップ履歴を一覧表示します。各ステップの開始・終了時刻と状態を確認できます。\""
 }
 
 type WorkflowExecutionAPI interface {
@@ -32,15 +32,12 @@ type WorkflowExecutionAPIFactory func() (WorkflowExecutionAPI, error)
 
 func NewWorkflowExecutionCommands(runtime core.Runtime, factory WorkflowExecutionAPIFactory) WorkflowExecutionCommands {
 	var commands WorkflowExecutionCommands
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.List.runtime = runtime
-	commands.List.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.List, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
 	core.Bind(&commands.Cancel, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
-	commands.ListHistory.runtime = runtime
-	commands.ListHistory.factory = factory
+	core.Bind(&commands.ListHistory, runtime, factory)
 	return commands
 }
 

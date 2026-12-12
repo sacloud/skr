@@ -12,8 +12,8 @@ import (
 )
 
 type WorkflowRevisionCommands struct {
-	Create      WorkflowRevisionCreateCommand                                                                   "cmd:\"\" name:\"create-revision\" help:\"ワークフローに新しい Runbook (YAML) リビジョンを登録します。--runbook-file で Runbook ファイルを指定します。\""
-	List        WorkflowRevisionListCommand                                                                     "cmd:\"\" name:\"list-revisions\" help:\"ワークフローのリビジョンを一覧表示します。公開状態の絞り込みとページングができます。\""
+	Create      core.Command[WorkflowRevisionAPI, *v1.CreateRevisionReq, WorkflowRevisionCreateInput]           "cmd:\"\" name:\"create-revision\" help:\"ワークフローに新しい Runbook (YAML) リビジョンを登録します。--runbook-file で Runbook ファイルを指定します。\""
+	List        core.Command[WorkflowRevisionAPI, *v1.ListRevisionsParams, WorkflowRevisionListInput]           "cmd:\"\" name:\"list-revisions\" help:\"ワークフローのリビジョンを一覧表示します。公開状態の絞り込みとページングができます。\""
 	Read        core.Command[WorkflowRevisionAPI, core.NoRequest, WorkflowRevisionReadInput]                    "cmd:\"\" name:\"read-revision\" help:\"リビジョン番号を指定してリビジョンを読み取ります。Runbook の内容を含みます。\""
 	UpdateAlias core.Command[WorkflowRevisionAPI, *v1.UpdateRevisionAliasReq, WorkflowRevisionUpdateAliasInput] "cmd:\"\" name:\"update-revision-alias\" help:\"リビジョンにエイリアスを設定します。実行時に --revision-alias でこのエイリアスを指定できます。\""
 	DeleteAlias core.Command[WorkflowRevisionAPI, core.NoRequest, WorkflowRevisionDeleteAliasInput]             "cmd:\"\" name:\"delete-revision-alias\" help:\"リビジョンのエイリアスを削除します。リビジョン自体は削除されません。\""
@@ -31,10 +31,8 @@ type WorkflowRevisionAPIFactory func() (WorkflowRevisionAPI, error)
 
 func NewWorkflowRevisionCommands(runtime core.Runtime, factory WorkflowRevisionAPIFactory) WorkflowRevisionCommands {
 	var commands WorkflowRevisionCommands
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.List.runtime = runtime
-	commands.List.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.List, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
 	core.Bind(&commands.UpdateAlias, runtime, factory)
 	core.Bind(&commands.DeleteAlias, runtime, factory)
