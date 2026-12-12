@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 func TestReadRunbookFile(t *testing.T) {
@@ -312,7 +313,7 @@ func TestWorkflowCreateInputRequest(t *testing.T) {
 	t.Run("request file keeps ServicePrincipalId", func(t *testing.T) {
 		path := writeTestFile(t, `{"Name":"sp-wf","Runbook":"steps: {}","Publish":false,"Logging":false,"ServicePrincipalId":"123456789012"}`)
 		var input WorkflowCreateInput
-		input.PlainRequestFlag.Request = atPath(path)
+		input.ProtectedRequestFlag.Request = atPath(path)
 		request, err := input.Request()
 		require.NoError(t, err)
 		require.Equal(t, "sp-wf", request.Name)
@@ -323,7 +324,7 @@ func TestWorkflowCreateInputRequest(t *testing.T) {
 	t.Run("request file with flags", func(t *testing.T) {
 		path := writeTestFile(t, `{"Name":"wf"}`)
 		input := WorkflowCreateInput{Name: new("wf")}
-		input.PlainRequestFlag.Request = atPath(path)
+		input.ProtectedRequestFlag.Request = atPath(path)
 		_, err := input.Request()
 		require.ErrorContains(t, err, "--request と個別フラグは併用できません")
 	})
@@ -331,7 +332,7 @@ func TestWorkflowCreateInputRequest(t *testing.T) {
 	t.Run("unknown field is rejected unless allowed", func(t *testing.T) {
 		path := writeTestFile(t, `{"Name":"wf","Runbook":"steps: {}","Publish":false,"Logging":false,"Runbok":"typo"}`)
 		var input WorkflowCreateInput
-		input.PlainRequestFlag.Request = atPath(path)
+		input.ProtectedRequestFlag.Request = atPath(path)
 		_, err := input.Request()
 		require.Error(t, err)
 
@@ -424,7 +425,7 @@ func TestWorkflowExecutionCreateInputRequest(t *testing.T) {
 	t.Run("request file", func(t *testing.T) {
 		path := writeTestFile(t, `{"RevisionId":2,"Name":"run"}`)
 		var input WorkflowExecutionCreateInput
-		input.PlainRequestFlag.Request = atPath(path)
+		input.ProtectedRequestFlag.Request = atPath(path)
 		input.WorkflowID = "wf-1"
 		request, err := input.Request()
 		require.NoError(t, err)
@@ -463,4 +464,31 @@ func TestWorkflowExecutionListHistoryInputRequest(t *testing.T) {
 
 	_, err = WorkflowExecutionListHistoryInput{WorkflowID: "wf-1", ExecutionID: "exec-1", SortOrder: new("ascending")}.Request()
 	require.ErrorContains(t, err, "--sort-order には asc または desc")
+}
+
+// Runbook と実行時の引数には認証情報を書けるため、--request の JSON の直接指定を拒否します。
+// エラーメッセージには入力の値を含めません。
+func TestCreateInputsRejectInlineRequest(t *testing.T) {
+	inline := core.ProtectedRequestFlag{Request: new(`{"Name":"wf","Runbook":"token: inline-secret","Args":"inline-secret"}`)}
+	requests := map[string]func() error{
+		"create-workflow": func() error {
+			_, err := WorkflowCreateInput{ProtectedRequestFlag: inline}.Request()
+			return err
+		},
+		"create-revision": func() error {
+			_, err := WorkflowRevisionCreateInput{ProtectedRequestFlag: inline}.Request()
+			return err
+		},
+		"create-execution": func() error {
+			_, err := WorkflowExecutionCreateInput{ProtectedRequestFlag: inline}.Request()
+			return err
+		},
+	}
+	for name, request := range requests {
+		t.Run(name, func(t *testing.T) {
+			err := request()
+			require.ErrorContains(t, err, "@path")
+			require.NotContains(t, err.Error(), "inline-secret")
+		})
+	}
 }
