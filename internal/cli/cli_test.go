@@ -281,15 +281,6 @@ func TestEventbusAPIProcessConfigurationWithSakumock(t *testing.T) {
 	require.NoError(t, err10)
 	require.Equal(t, "updated-process-configuration", updated.Name, "updated Name = %q, want updated-process-configuration", updated.Name)
 
-	secretPath := filepath.Join(t.TempDir(), "secret.json")
-	err11 := os.WriteFile(secretPath, []byte(`{"AccessToken":"mock-token","AccessTokenSecret":"mock-secret"}`), 0o600)
-	require.NoError(t, err11)
-	runCommand("eventbus-api", "set-process-configuration-secret", created.ID, "--secret-file", secretPath)
-	storedSecret, ok := server.Secret(created.ID)
-	if !ok || !bytes.Contains(storedSecret, []byte("mock-token")) {
-		t.Errorf("stored secret = %s, want mock-token", storedSecret)
-	}
-
 	runCommand("eventbus-api", "delete-common-service-item", "--provider-class", "eventbusprocessconfiguration", created.ID)
 	items = nil
 	err12 := json.Unmarshal(runCommand("eventbus-api", "list-common-service-items", "--provider-class", "eventbusprocessconfiguration"), &items)

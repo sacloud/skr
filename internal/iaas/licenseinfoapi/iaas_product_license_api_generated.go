@@ -10,7 +10,7 @@ import (
 )
 
 type Commands struct {
-	Find FindCommand "cmd:\"\" help:\"ライセンス情報を検索します。API 応答の Total、From、Count、LicenseInfo を含む JSON を出力します。名称や利用条件を確認できます。\""
+	Find core.Command[API, *FindRequest, FindInput] "cmd:\"\" help:\"ライセンス情報を検索します。API 応答の Total、From、Count、LicenseInfo を含む JSON を出力します。名称や利用条件を確認できます。\""
 }
 
 type API interface {
@@ -21,7 +21,6 @@ type APIFactory func() (API, error)
 
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.Find.runtime = runtime
-	commands.Find.factory = factory
+	core.Bind(&commands.Find, runtime, factory)
 	return commands
 }

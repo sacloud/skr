@@ -25,7 +25,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	simplenotification "github.com/sacloud/sacloud-sdk-go/api/simple-notification"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
 	"github.com/sacloud/skr/internal/core"
@@ -111,24 +110,7 @@ func TestCommonServiceItemCommandsUseSDKRequestAndResponse(t *testing.T) {
 	}
 
 	message := "test notification"
-	var sendOutput any
-	sendCommand := CommonServiceItemSendMessageCommand{
-		ID:      "123456789013",
-		Message: &message,
-		runtime: core.Runtime{
-			ValidateOutput: func(*kong.Context) error { return nil },
-			WriteOutput: func(_ *kong.Context, value any) error {
-				sendOutput = value
-				return nil
-			},
-		},
-		factory: func(string) (CommonServiceItemAPI, error) {
-			return simplenotification.NewGroupOp(apiClient), nil
-		},
-	}
-	if err := sendCommand.Run(&kong.Context{}); err != nil {
-		t.Fatal(err)
-	}
+	sendOutput := callInput(t, CommonServiceItemSendMessageInput{ID: "123456789013", Message: &message}, simplenotification.NewGroupOp(apiClient))
 	response, ok := sendOutput.(*v1.SendNotificationResponse)
 	if !ok || !response.IsOk {
 		t.Fatalf("send output = %#v, want successful response", sendOutput)
@@ -185,41 +167,20 @@ func TestSendMessageAndReorderViaRequestJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runtime := core.Runtime{
-		DecodeRequest:  DecodeRequest,
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput:    func(*kong.Context, any) error { return nil },
-	}
-
 	// send-notification: --request 経路。Message は個別フラグと同じ wire 名で指定する
 	sendRequest := `{"Message":"json notification"}`
-	sendCommand := CommonServiceItemSendMessageCommand{
-		ID:      "123456789013",
-		Request: &sendRequest,
-		runtime: runtime,
-		factory: func(string) (CommonServiceItemAPI, error) {
-			return simplenotification.NewGroupOp(apiClient), nil
-		},
-	}
-	if err := sendCommand.Run(&kong.Context{}); err != nil {
-		t.Fatal(err)
-	}
+	sendInput := CommonServiceItemSendMessageInput{ID: "123456789013"}
+	sendInput.PlainRequestFlag.Request = &sendRequest
+	callInput(t, sendInput, simplenotification.NewGroupOp(apiClient))
 	if !reflect.DeepEqual(sendBody, map[string]any{"Message": "json notification"}) {
 		t.Errorf("send body via --request = %#v", sendBody)
 	}
 
 	// reorder-notification-routing: --request 経路のみの操作
 	reorderRequest := `{"Orders":[{"RoutingID":"123456789014","PriorityRank":1}]}`
-	reorderCommand := CommonServiceItemReorderCommand{
-		Request: &reorderRequest,
-		runtime: runtime,
-		factory: func(string) (CommonServiceItemAPI, error) {
-			return simplenotification.NewRoutingOp(apiClient), nil
-		},
-	}
-	if err := reorderCommand.Run(&kong.Context{}); err != nil {
-		t.Fatal(err)
-	}
+	reorderInput := CommonServiceItemReorderInput{}
+	reorderInput.PlainRequestFlag.Request = &reorderRequest
+	callInput(t, reorderInput, simplenotification.NewRoutingOp(apiClient))
 	if !reflect.DeepEqual(reorderBody, map[string]any{
 		"Orders": []any{map[string]any{"RoutingID": "123456789014", "PriorityRank": float64(1)}},
 	}) {

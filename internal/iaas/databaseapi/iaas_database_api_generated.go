@@ -17,8 +17,8 @@ import (
 type Commands struct {
 	Find             core.Command[API, *FindRequest, FindInput]                         "cmd:\"\" help:\"データベースアプライアンスを指定したゾーンで検索して出力します。例: skr iaas-api database find --zone tk1v --name example\""
 	Read             core.Command[API, *ReadRequest, ReadInput]                         "cmd:\"\" help:\"データベースアプライアンスを読み取って出力します。例: skr iaas-api database read --zone ZONE --id 123456789012\""
-	Create           CreateCommand                                                      "cmd:\"\" help:\"データベースアプライアンスを作成して出力します。基本項目はフラグ、複雑な値は --request JSON で指定します。例: skr iaas-api database create --zone tk1v --name example --plan-id 10 --switch-id 123456789012 --ip-address 192.168.0.11 --network-mask-len 24 --database-type mariadb --username dbuser --password @db-password.txt\""
-	Update           UpdateCommand                                                      "cmd:\"\" help:\"データベースアプライアンスの設定を更新します。送信した内容で設定が置き換わるため、保持したい項目も含めて指定してください。ゾーンと ID はフラグ、更新内容は --request JSON で指定します。例: skr iaas-api database update --zone tk1v --id 123456789012 --request @db-update.json\""
+	Create           core.Command[API, *iaas.DatabaseCreateRequest, CreateInput]        "cmd:\"\" help:\"データベースアプライアンスを作成して出力します。基本項目はフラグ、複雑な値は --request JSON で指定します。例: skr iaas-api database create --zone tk1v --name example --plan-id 10 --switch-id 123456789012 --ip-address 192.168.0.11 --network-mask-len 24 --database-type mariadb --username dbuser --password @db-password.txt\""
+	Update           core.Command[API, *iaas.DatabaseUpdateRequest, UpdateInput]        "cmd:\"\" help:\"データベースアプライアンスの設定を更新します。送信した内容で設定が置き換わるため、保持したい項目も含めて指定してください。ゾーンと ID はフラグ、更新内容は --request JSON で指定します。例: skr iaas-api database update --zone tk1v --id 123456789012 --request @db-update.json\""
 	Delete           core.Command[API, *DeleteRequest, DeleteInput]                     "cmd:\"\" help:\"データベースアプライアンスを削除します。成功時は出力しません。例: skr iaas-api database delete --zone ZONE --id 123456789012\""
 	Boot             core.Command[API, *BootRequest, BootInput]                         "cmd:\"\" help:\"データベースアプライアンスを起動します。成功時は出力しません。例: skr iaas-api database boot --zone ZONE --id 123456789012\""
 	Shutdown         core.Command[API, *ShutdownRequest, ShutdownInput]                 "cmd:\"\" help:\"データベースアプライアンスをシャットダウンします。成功時は出力しません。例: skr iaas-api database shutdown --zone ZONE --id 123456789012\""
@@ -52,10 +52,8 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
 	core.Bind(&commands.Find, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
 	core.Bind(&commands.Boot, runtime, factory)
 	core.Bind(&commands.Shutdown, runtime, factory)

@@ -16,61 +16,39 @@ package iconapi
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/skr/internal/core"
 )
 
-type FindCommand struct {
-	Request *string `name:"request" help:"FindRequest JSON を直接または @path.json で指定します。Names、Tags、Scope、Sort は JSON で指定します。--count、--from とは併用できません。"`
-	Count   *int    `name:"count" help:"任意: 取得件数。"`
-	From    *int    `name:"from" help:"任意: 取得開始位置。"`
-	factory APIFactory
-	runtime core.Runtime
+// FindInput は Find の入力です。
+type FindInput struct {
+	core.PlainRequestFlag `set:"request_help=FindRequest JSON を直接または @path.json で指定します。Names、Tags、Scope、Sort は JSON で指定します。--count、--from とは併用できません。"`
+	Count                 *int `name:"count" help:"任意: 取得件数。"`
+	From                  *int `name:"from" help:"任意: 取得開始位置。"`
 }
 
-func (c *FindCommand) Run(ctx *kong.Context) error {
-	if c.Request != nil && (c.Count != nil || c.From != nil) {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-
+// Request は、--request の JSON または個別フラグから検索リクエストを組み立てます。
+// どちらも指定しない場合は、条件を持たない一覧取得のリクエストになります。
+func (in FindInput) Request() (*FindRequest, error) {
 	request := &FindRequest{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		if c.Count != nil {
-			request.Count = *c.Count
-		}
-		if c.From != nil {
-			request.From = *c.From
-		}
+	flagsSet := in.Count != nil || in.From != nil
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
 	}
+	if decoded {
+		return request, nil
+	}
+	if in.Count != nil {
+		request.Count = *in.Count
+	}
+	if in.From != nil {
+		request.From = *in.From
+	}
+	return request, nil
+}
 
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	api, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := api.FindWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Call はアイコンを検索します。
+func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (any, error) {
+	return api.FindWithContext(ctx, request)
 }

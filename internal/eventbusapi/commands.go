@@ -22,7 +22,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/eventbus"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
 	"github.com/sacloud/skr/internal/core"
@@ -35,14 +34,12 @@ type Commands struct {
 	CommonServiceItem CommonServiceItemCommands `embed:""`
 }
 
-// CommonServiceItemUpdateSecretCommand は実行設定のシークレットを更新します。
-// シークレット更新は実行設定専用の操作のため --provider-class を付けず、
-// 種別を eventbusprocessconfiguration に固定します。
-type CommonServiceItemUpdateSecretCommand struct {
+// CommonServiceItemUpdateSecretInput は UpdateSecret の入力です。シークレット更新は実行設定専用の操作のため
+// --provider-class を持たず、種別を eventbusprocessconfiguration に固定します。
+type CommonServiceItemUpdateSecretInput struct {
 	ID         string `arg:"" help:"シークレットを更新する実行設定 ID。"`
 	SecretFile string `name:"secret-file" required:"" help:"Secret オブジェクトの JSON ファイル。- の場合は標準入力から読み込みます。SimpleMQ: {\"APIKey\":\"...\"}。API キー認証: {\"AccessToken\":\"...\",\"AccessTokenSecret\":\"...\"}。"`
-	factory    CommonServiceItemAPIFactory
-	runtime    core.Runtime
+	core.NoRequestJSON
 }
 
 // commonServiceItemSecretUpdater はシークレット更新をサポートする API 操作が実装するメソッドです。
@@ -51,28 +48,34 @@ type commonServiceItemSecretUpdater interface {
 	UpdateSecret(context.Context, string, v1.SetSecretRequest) error
 }
 
-func (c *CommonServiceItemUpdateSecretCommand) Run(_ *kong.Context) error {
+// FactoryArguments は API クライアントを構築する種別を返します。
+func (in CommonServiceItemUpdateSecretInput) FactoryArguments() string {
+	return string(v1.ProviderClassEventbusprocessconfiguration)
+}
+
+// Request は --secret-file の内容を読み込み、シークレットの更新リクエストを組み立てます。
+func (in CommonServiceItemUpdateSecretInput) Request() (*v1.SetSecretRequest, error) {
+	data, err := readSecretFile(in.SecretFile)
+	if err != nil {
+		return nil, err
+	}
 	var secret v1.SetSecretRequestSecret
-	data, err := readSecretFile(c.SecretFile)
-	if err != nil {
-		return err
-	}
 	if err := json.Unmarshal(data, &secret); err != nil {
-		return fmt.Errorf("decode request JSON: %w", err)
+		return nil, fmt.Errorf("decode request JSON: %w", err)
 	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(string(v1.ProviderClassEventbusprocessconfiguration))
-	if err != nil {
-		return err
-	}
-	secretOp, ok := op.(commonServiceItemSecretUpdater)
+	return &v1.SetSecretRequest{Secret: secret}, nil
+}
+
+// Call は実行設定のシークレットを更新します。
+func (in CommonServiceItemUpdateSecretInput) Call(ctx context.Context, api CommonServiceItemAPI, request *v1.SetSecretRequest) (any, error) {
+	secretOp, ok := api.(commonServiceItemSecretUpdater)
 	if !ok {
-		return fmt.Errorf("シークレットの更新は実行設定 (eventbusprocessconfiguration) に対してのみ実行できます")
+		return nil, fmt.Errorf("シークレットの更新は実行設定 (eventbusprocessconfiguration) に対してのみ実行できます")
 	}
-	request := v1.SetSecretRequest{Secret: secret}
-	return secretOp.UpdateSecret(context.Background(), c.ID, request)
+	if err := secretOp.UpdateSecret(ctx, in.ID, *request); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // NewCommonServiceItemAPI は --provider-class で指定された種別に対応する API 操作を返します。

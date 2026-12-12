@@ -20,7 +20,7 @@ type AlertProjectCommands struct {
 	Read          core.Command[AlertProjectAPI, core.NoRequest, AlertProjectReadInput]                              "cmd:\"\" name:\"read-alert-project\" help:\"ID を指定してアラートプロジェクトを読み取ります。\""
 	Update        core.Command[AlertProjectAPI, *monitoringsuite.AlertProjectUpdateParams, AlertProjectUpdateInput] "cmd:\"\" name:\"patch-alert-project\" help:\"アラートプロジェクトを部分更新します。指定した項目だけをリクエストに含めます。\""
 	Delete        core.Command[AlertProjectAPI, core.NoRequest, AlertProjectDeleteInput]                            "cmd:\"\" name:\"delete-alert-project\" help:\"ID を指定してアラートプロジェクトを削除します。削除前に対象 ID を確認してください。\""
-	ListHistories AlertProjectListHistoriesCommand                                                                  "cmd:\"\" name:\"list-alert-project-histories\" help:\"アラートプロジェクトのアラート履歴を一覧表示します。状態や重要度、発生日時で絞り込めます。\""
+	ListHistories core.Command[AlertProjectAPI, core.NoRequest, AlertProjectListHistoriesInput]                     "cmd:\"\" name:\"list-alert-project-histories\" help:\"アラートプロジェクトのアラート履歴を一覧表示します。状態や重要度、発生日時で絞り込めます。\""
 	ReadHistory   core.Command[AlertProjectAPI, core.NoRequest, AlertProjectReadHistoryInput]                       "cmd:\"\" name:\"read-alert-project-history\" help:\"アラート履歴を 1 件読み取ります。\""
 }
 
@@ -43,8 +43,7 @@ func NewAlertProjectCommands(runtime core.Runtime, factory AlertProjectAPIFactor
 	core.Bind(&commands.Read, runtime, factory)
 	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
-	commands.ListHistories.runtime = runtime
-	commands.ListHistories.factory = factory
+	core.Bind(&commands.ListHistories, runtime, factory)
 	core.Bind(&commands.ReadHistory, runtime, factory)
 	return commands
 }

@@ -35,7 +35,8 @@
       "request_type": "queue.CreateQueueRequest",
       "request_by_value": true,
       "response_type": "*queue.CommonServiceItem",
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "queue.CreateQueueRequest",
       "command_name": "create-queue"
     },
     {
@@ -53,7 +54,8 @@
           "help": "設定を変更するキュー ID。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "queue.ConfigQueueRequest",
       "command_name": "update-queue"
     },
     {
@@ -83,7 +85,7 @@
           "help": "メッセージ数を取得するキュー ID。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "read-message-count"
     },
     {
@@ -99,7 +101,7 @@
           "help": "キーを発行するキュー ID。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "rotate-api-key"
     },
     {

@@ -22,14 +22,14 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/tk1b/api/se
 
 操作は `api/commands/` 配下の 3 つの設定ファイルで明示し、`make generate` から `internal/securitycontrolapi/` に生成します。設定ファイルは `security-control-activation.json`、`security-control-evaluation-rule.json`、`security-control-automated-action.json` です。生成するのは `activation` の全操作と、`list-evaluation-rules`、`read-evaluation-rule`、`list-automated-actions`、`read-automated-action`、`delete-automated-action` です。API interface、factory、Runtime も生成対象です。`internal/cli/` の配線は `make generate` から生成します。
 
-次の操作は手書きで `internal/securitycontrolapi/commands.go` に実装します。
+次の操作は設定で `handwritten_input: true` を指定し、入力の型 (`<操作名>Input`) だけを `internal/securitycontrolapi/commands.go` に手書きします。
 
-- `update-evaluation-rule`: `--service-principal-id` と `--targets` は API リクエストのフィールドに直接対応せず、SDK の入力補完 (`SetupEvaluationRuleInput`) が組み立てる補助入力のため。個別フラグ経路では SDK の入力補完を呼びます。`--request` JSON 経路では union をそのままデコードします。
-- `create-automated-action` / `update-automated-action`: アクションの実行先 (`action.actionType`) を `--notification-group-id` か `--workflow-id` のどちらか一方から一意に組み立てるため。実行先ごとのパラメータと相互排他を CLI で検証します。
+- `update-evaluation-rule` (`EvaluationRuleUpdateInput`): `--service-principal-id` と `--targets` は API リクエストのフィールドに直接対応せず、SDK の入力補完 (`SetupEvaluationRuleInput`) が組み立てる補助入力のため。個別フラグ経路では SDK の入力補完を呼びます。`--request` は評価ルールのパラメータに秘密情報を含まないため `core.PlainRequestFlag` で受け付けます。
+- `create-automated-action` / `update-automated-action` (`AutomatedActionCreateInput` / `AutomatedActionUpdateInput`): アクションの実行先 (`action.actionType`) を `--notification-group-id` か `--workflow-id` のどちらか一方から一意に組み立てるため。実行先ごとのパラメータと相互排他を CLI で検証します。ワークフローの実行引数に秘密情報を含められるため、`--request` は `core.ProtectedRequestFlag` で JSON の直接指定を拒否し、`--args` は `@path` か `-` だけを受け付けます。
 
 手書き操作でも API interface、factory、`Commands` 型のフィールドは生成コードと共有し、Runtime は共有の型 `core.Runtime` を使います。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
 
-生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/securitycontrolapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
+生成コードを直接編集せず、設定を変更して再生成します。入力の型の `Request` と `Call` は `internal/securitycontrolapi/commands_test.go` で、入力の値を設定して直接呼び出して確認します。CLI から起動するテストは置きません。
 
 ## 入力
 
@@ -54,7 +54,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/tk1b/api/se
 
 ## テスト
 
-sakumock v0.13.0 にはセキュリティコントロールのモックサーバーがないため、CLI と SDK の統合テストは `httptest.NewServer` によるエンドポイント差し替えで実装します (`internal/cli/securitycontrol_test.go`)。差し替えには `SAKURA_ENDPOINTS_SECURITY_CONTROL` 環境変数を使います。手書き処理の単体テストは `internal/securitycontrolapi/commands_test.go` で、SDK interface の差し替えstubを使います。テストでは、作成系 API が 201 を返すこと、応答の必須フィールド (`iamRolesRequired`、`createdAt` など) を含めることを確認します。
+手書き処理の単体テストは `internal/securitycontrolapi/commands_test.go` で、SDK interface の差し替えstubを使います。CLI 全体を起動して `httptest.NewServer` でエンドポイントを差し替えるテストは置きません。エンドポイントは `SAKURA_ENDPOINTS_SECURITY_CONTROL` 環境変数で上書きできます。
 
 ## ライブ E2E
 

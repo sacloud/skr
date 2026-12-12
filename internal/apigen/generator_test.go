@@ -1103,3 +1103,22 @@ func TestHandwrittenInputOperation(t *testing.T) {
 		})
 	}
 }
+
+// TestHandwrittenInputWithFactoryArguments は、factory_arguments を持つ設定で、
+// 手書きの入力の型から factory の引数を受け取る配線を確認します。
+func TestHandwrittenInputWithFactoryArguments(t *testing.T) {
+	base := `{"package":"exampleapi","resource":"Example","factory_arguments":[{"name":"class","field":"Class","type":"string","required":true,"help":"種別。"}],"operations":[
+		{"name":"Read","help":"読み取ります。","method":"Read","response_type":"string"},
+		{"name":"Send","help":"送信します。","method":"Send","handwritten_input":true}
+	]}`
+	config, err := DecodeConfig([]byte(base), ModeIaaS)
+	require.NoError(t, err)
+	source, err := Generate(config, ModeIaaS)
+	require.NoError(t, err)
+	_, err = parser.ParseFile(token.NewFileSet(), "generated.go", source, parser.AllErrors)
+	require.NoError(t, err, "generated source does not parse")
+	text := string(source)
+	// 生成する入力の型はフラグの値を渡し、手書きの入力の型はメソッドで引数を返します
+	require.Contains(t, text, "return factory(in.Class)")
+	require.Contains(t, text, "return factory(in.FactoryArguments())")
+}

@@ -89,7 +89,7 @@
       "method": "UpdateSecret",
       "request_type": "v1.SetSecretRequest",
       "request_by_value": true,
-      "handwritten": true,
+      "handwritten_input": true,
       "interface_exclude": true,
       "arguments": [
         {

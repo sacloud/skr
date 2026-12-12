@@ -100,6 +100,9 @@ type Operation struct {
 	// 入力の型は、生成コードと同じ package に Request と Call を実装して置きます。
 	// handwritten (コマンド構造体と Run を手書きにする従来の指定) とは併用できません。
 	HandwrittenInput bool `json:"handwritten_input,omitempty"`
+	// factory_arguments を持つ設定では、手書きの入力の型に FactoryArguments メソッドを実装します。
+	// 戻り値は factory の引数と同じ型の並びで、生成コードが factory(in.FactoryArguments()) として呼び出します。
+	// 種別を固定する操作は、フラグを持たずに固定の値を返します。
 	// HandwrittenRequestType は、handwritten_input の操作で Request が返す型を Go の型の式で指定します
 	// (例: "*kms.CreateParams"、"encryptRequest")。省略時は request_type へのポインター、
 	// request_type もなければ core.NoRequest です。
@@ -305,7 +308,11 @@ func New{{.CommandsType}}(runtime core.Runtime, factory {{.FactoryType}}) {{.Com
 		if factory == nil {
 			return nil, core.ErrAPIFactoryNotSet
 		}
+{{- if .HandwrittenInput }}
+		return factory(in.FactoryArguments())
+{{- else }}
 		return factory({{range $.FactoryArguments}}in.{{.Field}}, {{end}})
+{{- end }}
 	})
 {{- else }}
 	core.Bind(&commands.{{.Name}}, runtime, factory)
