@@ -14,7 +14,7 @@ import (
 type ApplianceCommands struct {
 	List            core.Command[ApplianceAPI, core.NoRequest, ApplianceListInput]                                           "cmd:\"\" name:\"list-service-endpoint-gateways\" help:\"サービスエンドポイントゲートウェイを一覧表示します。\""
 	Read            core.Command[ApplianceAPI, core.NoRequest, ApplianceReadInput]                                           "cmd:\"\" name:\"read-service-endpoint-gateway\" help:\"ID を指定してサービスエンドポイントゲートウェイを読み取ります。\""
-	Create          ApplianceCreateCommand                                                                                   "cmd:\"\" name:\"create-service-endpoint-gateway\" help:\"スイッチにサービスエンドポイントゲートウェイを作成します。サービスエンドポイントゲートウェイはスイッチ単体でのみ利用でき、ルータ＋スイッチでは作成できません。1 つのスイッチに対して複数のサービスエンドポイントゲートウェイを作成することはできません。作成には接続先スイッチ ID とゲートウェイに割り当てるサブネットマスク長が必要です。--request は Appliance.Remark に Switch.ID、Network.NetworkMaskLen、Servers[].IPAddress を指定する JSON を受け付け、Class と Plan は自動設定されます。--request と個別フラグは併用できません。\""
+	Create          core.Command[ApplianceAPI, *v1.ModelsApplianceCreateServiceEndpointGatewayRequest, ApplianceCreateInput] "cmd:\"\" name:\"create-service-endpoint-gateway\" help:\"スイッチにサービスエンドポイントゲートウェイを作成します。サービスエンドポイントゲートウェイはスイッチ単体でのみ利用でき、ルータ＋スイッチでは作成できません。1 つのスイッチに対して複数のサービスエンドポイントゲートウェイを作成することはできません。作成には接続先スイッチ ID とゲートウェイに割り当てるサブネットマスク長が必要です。--request は Appliance.Remark に Switch.ID、Network.NetworkMaskLen、Servers[].IPAddress を指定する JSON を受け付け、Class と Plan は自動設定されます。--request と個別フラグは併用できません。\""
 	Update          core.Command[ApplianceAPI, *v1.ModelsApplianceUpdateServiceEndpointGatewayRequest, ApplianceUpdateInput] "cmd:\"\" name:\"update-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの接続先マネージドサービス設定を更新します。Settings は全体置換です。既存の設定を維持したい項目は JSON に再指定してください。EnabledServices には接続先マネージドサービスを Type と Config で指定します (Type: ObjectStorage、ContainerRegistry、MonitoringSuite、AppRunDedicatedControlPlane など)。MonitoringSuite と DNSForwarding の Enabled は True または False です。設定の反映は apply-service-endpoint-gateway-config で行います。\""
 	Apply           core.Command[ApplianceAPI, core.NoRequest, ApplianceApplyInput]                                          "cmd:\"\" name:\"apply-service-endpoint-gateway-config\" help:\"update で変更した設定をサービスエンドポイントゲートウェイへ反映します。接続先マネージドサービスの変更時、ゲートウェイ経由の通信が一時的に中断することがあります。\""
 	Delete          core.Command[ApplianceAPI, core.NoRequest, ApplianceDeleteInput]                                         "cmd:\"\" name:\"delete-service-endpoint-gateway\" help:\"ID を指定してサービスエンドポイントゲートウェイを削除します。削除前に対象 ID を確認してください。\""
@@ -45,8 +45,7 @@ func NewApplianceCommands(runtime core.Runtime, factory ApplianceAPIFactory) App
 	var commands ApplianceCommands
 	core.Bind(&commands.List, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
 	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Apply, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
