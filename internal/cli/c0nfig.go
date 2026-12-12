@@ -15,14 +15,17 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 
 	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/common/saclient"
+	"github.com/sacloud/skr/internal/core"
 	"golang.org/x/term"
 )
 
@@ -68,36 +71,65 @@ func isConfigListTerminal(stdout io.Writer) bool {
 	return term.IsTerminal(int(stdoutFile.Fd())) && term.IsTerminal(int(os.Stdin.Fd()))
 }
 
-type showCommand struct {
+// profileStore は、プロファイルの保存先です。
+// config の show、create、edit、use が外部に依存するのはこの保存先だけで、テストでは差し替えます。
+type profileStore interface {
+	GetCurrentName() (string, error)
+	SetCurrentName(name string) error
+	Read(name string) (*saclient.Profile, error)
+	Create(profile *saclient.Profile) error
+	Update(profile *saclient.Profile) (*saclient.Profile, error)
+}
+
+// newProfileStore は、環境変数で決まるプロファイルディレクトリを保存先として返します。
+func newProfileStore() (profileStore, error) {
+	profileOp, err := saclient.NewProfileOp(os.Environ())
+	if err != nil {
+		return nil, err
+	}
+	return profileOp, nil
+}
+
+func (c *cli) initConfig() {
+	core.Bind(&c.Config.Show, rawOutputRuntime(), newProfileStore)
+	core.Bind(&c.Config.Create, rawOutputRuntime(), newProfileStore)
+	core.Bind(&c.Config.Edit, rawOutputRuntime(), newProfileStore)
+	core.Bind(&c.Config.Use, rawOutputRuntime(), newProfileStore)
+}
+
+// showInput は、プロファイルの内容を表示する入力です。
+type showInput struct {
+	core.NoRequestJSON
 	Name string `arg:"" optional:"" help:"Profile name to show. Defaults to the current profile."`
 }
 
-func (c *showCommand) Run(ctx *kong.Context) error {
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	if err != nil {
-		return err
-	}
+// Request は検証する入力を持たないため、何もしません。
+func (c showInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
 
+// Call は、秘密情報を伏せたプロファイルの内容を JSON で返します。
+// 出力の整形は通さないため、--query と --query-raw は適用されません。
+func (c showInput) Call(_ context.Context, store profileStore, _ core.NoRequest) (any, error) {
 	name := c.Name
 	if name == "" {
-		name, err = profileOp.GetCurrentName()
+		current, err := store.GetCurrentName()
 		if err != nil {
-			return err
+			return nil, err
 		}
+		name = current
 	}
 
-	profile, err := profileOp.Read(name)
+	profile, err := store.Read(name)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	data, err := json.MarshalIndent(maskSensitiveAttributes(profile.Attributes), "", "  ")
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	_, err = fmt.Fprintln(ctx.Stdout, string(data))
-	return err
+	return core.RawOutput(append(data, '\n')), nil
 }
 
 var sensitiveProfileAttributes = []string{"AccessToken", "AccessTokenSecret", "PrivateKey", "PrivateKeyPEMPath"}
@@ -120,37 +152,36 @@ func maskSensitiveAttributes(attrs map[string]any) map[string]any {
 }
 
 func isSensitiveAttribute(key string) bool {
-	for _, s := range sensitiveProfileAttributes {
-		if key == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(sensitiveProfileAttributes, key)
 }
 
-type useCommand struct {
+// useInput は、現在のプロファイルを切り替える入力です。
+type useInput struct {
+	core.NoRequestJSON
 	Name string `arg:"" optional:"" help:"Profile name to set as current. Defaults to the current profile."`
 }
 
-func (c *useCommand) Run(ctx *kong.Context) error {
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	if err != nil {
-		return err
-	}
+// Request は、指定されたプロファイル名を検証します。
+func (c useInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, validateOptionalProfileName(c.Name)
+}
 
+// Call は、現在のプロファイルを切り替えます。成功時は何も出力しません。
+func (c useInput) Call(_ context.Context, store profileStore, _ core.NoRequest) (any, error) {
 	name := c.Name
 	if name == "" {
-		name, err = profileOp.GetCurrentName()
+		current, err := store.GetCurrentName()
 		if err != nil {
-			return err
+			return nil, err
 		}
+		name = current
 	}
 	if err := validateProfileName(name); err != nil {
-		return err
+		return nil, err
 	}
 
-	if err := profileOp.SetCurrentName(name); err != nil {
-		return fmt.Errorf("set current profile %q: %w", name, err)
+	if err := store.SetCurrentName(name); err != nil {
+		return nil, fmt.Errorf("set current profile %q: %w", name, err)
 	}
-	return nil
+	return nil, nil
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/sacloud/skr/internal/apprundedicated"
 	"github.com/sacloud/skr/internal/apprundedicatedapi"
 	"github.com/sacloud/skr/internal/containerregistryapi"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/sacloud/skr/internal/dnsapi"
 	"github.com/sacloud/skr/internal/eventbus"
 	"github.com/sacloud/skr/internal/eventbusapi"
@@ -87,12 +88,12 @@ type cli struct {
 }
 
 type configCommand struct {
-	Current currentCommand `cmd:"" help:"現在のプロファイル名を表示します。"`
-	List    listCommand    `cmd:"" help:"プロファイルの一覧を表示します。"`
-	Show    showCommand    `cmd:"" help:"プロファイルの内容を表示します。"`
-	Create  createCommand  `cmd:"" help:"コントロールパネルで作成したサービスプリンシパルキーを含む profile を新規作成します。"`
-	Edit    editCommand    `cmd:"" help:"既存 profile のサービスプリンシパルキー認証情報を編集します。"`
-	Use     useCommand     `cmd:"" help:"現在のプロファイルを切り替えます。"`
+	Current currentCommand                                          `cmd:"" help:"現在のプロファイル名を表示します。"`
+	List    listCommand                                             `cmd:"" help:"プロファイルの一覧を表示します。"`
+	Show    core.Command[profileStore, core.NoRequest, showInput]   `cmd:"" help:"プロファイルの内容を表示します。"`
+	Create  core.Command[profileStore, core.NoRequest, createInput] `cmd:"" help:"コントロールパネルで作成したサービスプリンシパルキーを含む profile を新規作成します。"`
+	Edit    core.Command[profileStore, core.NoRequest, editInput]   `cmd:"" help:"既存 profile のサービスプリンシパルキー認証情報を編集します。"`
+	Use     core.Command[profileStore, core.NoRequest, useInput]    `cmd:"" help:"現在のプロファイルを切り替えます。"`
 }
 
 type versionCommand struct{}
@@ -160,6 +161,7 @@ func newCLI() *cli {
 	result.initSimpleMQMessage()
 	result.initSimpleMQ()
 	result.initHTTP()
+	result.initConfig()
 	return result
 }
 
