@@ -316,11 +316,13 @@ func TestInitInputCall(t *testing.T) {
 	})
 
 	t.Run("既存のファイルは上書きしません", func(t *testing.T) {
-		before, err := os.ReadFile(path) // #nosec G304 -- テストが自分で書き出したパスを読み戻します。
-		require.NoError(t, err)
+		path := t.TempDir() + "/existing.json"
+		before := []byte("existing")
+		require.NoError(t, os.WriteFile(path, before, 0o600))
+		input := InitInput{Cluster: testCluster, Application: testApplication, OutputFile: path}
 		ctx, stderr := consoleContext("", false)
 
-		_, err = input.Call(ctx, svc, core.NoRequest{})
+		_, err := input.Call(ctx, svc, core.NoRequest{})
 
 		require.ErrorContains(t, err, "既に存在します")
 		require.Empty(t, stderr.String())
