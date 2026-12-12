@@ -104,7 +104,7 @@ func SetUpdateRequestProviderInput(command *CommonServiceItemUpdateInput, input 
 	return setRequestProviderInput(input, v1.ProviderClass(command.ProviderClass))
 }
 
-// setRequestProviderInput は入力 JSON の CommonServiceItem.Provider を指定した種別で上書きします。
+// setRequestProviderInput は入力 JSON の CommonServiceItem.Provider の Class を指定した種別で上書きします。
 // リクエスト JSON に種別を複写させる代わりに、--provider-class の値を API のリクエストに反映します。
 func setRequestProviderInput(input string, providerClass v1.ProviderClass) (string, error) {
 	// CommonServiceItem 以外のフィールドも保持し、未知のフィールドの検査をデコードに任せます
@@ -119,9 +119,8 @@ func setRequestProviderInput(input string, providerClass v1.ProviderClass) (stri
 	if item == nil {
 		return "", fmt.Errorf("decode CommonServiceItem: expected JSON object")
 	}
-	provider, err := json.Marshal(struct {
-		Class v1.ProviderClass `json:"Class"`
-	}{Class: providerClass})
+	// Class だけを設定します。Provider の他の項目は残し、後続の未知フィールドの検査に委ねます。
+	provider, err := core.SetJSONObjectField(item["Provider"], "Class", providerClass)
 	if err != nil {
 		return "", fmt.Errorf("encode EventBus provider: %w", err)
 	}

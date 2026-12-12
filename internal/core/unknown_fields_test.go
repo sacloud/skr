@@ -144,3 +144,17 @@ func TestDecodeStrictRequestDetectsUnknownFieldsOfUnmarshalOnlyStruct(t *testing
 		require.Equal(t, "v", request.Nested.Value)
 	})
 }
+
+func TestSetJSONObjectField(t *testing.T) {
+	// 他のキーは残します
+	got, err := SetJSONObjectField(json.RawMessage(`{"Class":"old","Other":1}`), "Class", "new")
+	require.NoError(t, err)
+	require.JSONEq(t, `{"Class":"new","Other":1}`, string(got))
+
+	// 未指定、null、オブジェクト以外は、キーだけを持つオブジェクトにします
+	for _, object := range []string{"", "null", `"text"`, "[1]"} {
+		got, err := SetJSONObjectField(json.RawMessage(object), "Class", "new")
+		require.NoError(t, err)
+		require.JSONEq(t, `{"Class":"new"}`, string(got))
+	}
+}

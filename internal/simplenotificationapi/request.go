@@ -258,13 +258,12 @@ func serviceClassFor(class v1.CommonServiceItemProviderClass) string {
 	}
 }
 
-// setRequestItemProvider は CommonServiceItem の Provider を指定した種別で上書きし、
+// setRequestItemProvider は CommonServiceItem の Provider の Class を指定した種別で上書きし、
 // ServiceClass も設定します。リクエスト JSON に種別を複写させる代わりに、
 // --provider-class の値を API のリクエストに反映します。
 func setRequestItemProvider(item map[string]json.RawMessage, class v1.CommonServiceItemProviderClass, serviceClass string) error {
-	provider, err := json.Marshal(struct {
-		Class v1.CommonServiceItemProviderClass `json:"Class"`
-	}{Class: class})
+	// Class だけを設定します。Provider の他の項目は残し、後続の未知フィールドの検査に委ねます。
+	provider, err := core.SetJSONObjectField(item["Provider"], "Class", class)
 	if err != nil {
 		return fmt.Errorf("encode notification provider: %w", err)
 	}

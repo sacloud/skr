@@ -437,6 +437,15 @@ func TestDestinationInputsReportUnknownFieldsByName(t *testing.T) {
 	require.Equal(t, "destination", request.CommonServiceItem.Name)
 }
 
+func TestCreateInputReportsUnknownFieldInsideProvider(t *testing.T) {
+	// Provider の Class を --provider-class で上書きしても、他の未知の項目は検査の対象に残します。
+	body := `{"CommonServiceItem":{"Name":"group","Description":"","Tags":[],"Icon":null,"Settings":{"Destinations":[]},"Provider":{"Class":"saknoticegroup","Clas":"typo"}}}`
+	create := CommonServiceItemCreateInput{ProviderClass: "saknoticegroup"}
+	create.PlainRequestFlag.Request = &body
+	_, err := create.Request()
+	require.ErrorContains(t, err, "--allow-unknown-fields")
+}
+
 func TestResourceSpecificInputsFixProviderClass(t *testing.T) {
 	require.Equal(t, string(v1.CommonServiceItemProviderClassSaknoticedestination), CommonServiceItemReadStatusInput{}.FactoryArguments())
 	require.Equal(t, string(v1.CommonServiceItemProviderClassSaknoticegroup), CommonServiceItemSendMessageInput{}.FactoryArguments())

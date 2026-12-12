@@ -206,3 +206,23 @@ type NoRequestJSON struct{}
 func (NoRequestJSON) requestInput()        {}
 func (PlainRequestFlag) requestInput()     {}
 func (ProtectedRequestFlag) requestInput() {}
+
+// SetJSONObjectField は、JSON オブジェクト object の key に value を設定した JSON を返します。
+// フラグの値を --request の JSON に反映する前処理で使います。object の他のキーは残すため、
+// 後続のデコードで未知のフィールドとして検査されます。
+// object が未指定、null、またはオブジェクト以外の場合は、key だけを持つオブジェクトを返します。
+func SetJSONObjectField(object json.RawMessage, key string, value any) (json.RawMessage, error) {
+	fields := map[string]json.RawMessage{}
+	if len(object) > 0 {
+		var existing map[string]json.RawMessage
+		if err := json.Unmarshal(object, &existing); err == nil && existing != nil {
+			fields = existing
+		}
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, fmt.Errorf("encode %s: %w", key, err)
+	}
+	fields[key] = encoded
+	return json.Marshal(fields)
+}
