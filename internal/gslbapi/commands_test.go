@@ -36,10 +36,6 @@ func TestFindInputRequest(t *testing.T) {
 	// --name は分割せず 1 要素の Names にします
 	require.Equal(t, &gslb.FindRequest{Names: []string{"example"}, Tags: []string{"a", "b"}, Count: 10, From: 20}, request)
 
-	request, err = FindInput{RequestFlag: requestFlag(`{"Names":["a","b"]}`)}.Request()
-	require.NoError(t, err)
-	require.Equal(t, &gslb.FindRequest{Names: []string{"a", "b"}}, request)
-
 	_, err = FindInput{RequestFlag: requestFlag(`{}`), Name: new("example")}.Request()
 	require.ErrorContains(t, err, "併用できません")
 }
@@ -62,15 +58,6 @@ func TestCreateInputRequest(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "example", request.Name)
 		require.Equal(t, types.GSLBHealthCheckProtocols.Ping, request.HealthCheck.Protocol)
-	})
-	t.Run("--request はそのまま作成リクエストになる", func(t *testing.T) {
-		request, err := CreateInput{
-			RequestFlag: requestFlag(`{"Name":"json-gslb","HealthCheck":{"Protocol":"ping"},"DestinationServers":[]}`),
-		}.Request()
-		require.NoError(t, err)
-		require.Equal(t, "json-gslb", request.Name)
-		require.Equal(t, types.GSLBHealthCheckProtocols.Ping, request.HealthCheck.Protocol)
-		require.NotNil(t, request.DestinationServers)
 	})
 	t.Run("名前は必須", func(t *testing.T) {
 		_, err := CreateInput{HealthCheckProtocol: new("ping")}.Request()

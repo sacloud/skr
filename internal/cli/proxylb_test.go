@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -155,11 +154,11 @@ func TestProxyLBCommandOperations(t *testing.T) {
 	if len(projection) != 1 || string(projection[0]["Name"]) != `"test-proxylb"` {
 		t.Fatalf("find output = %s", listed)
 	}
-	if api.findRequest == nil || len(api.findRequest.Names) != 1 || api.findRequest.Names[0] != "test-proxylb" ||
-		!slices.Equal(api.findRequest.Tags, []string{"web", "production"}) ||
-		api.findRequest.Count != 10 || api.findRequest.From != 5 {
-		t.Fatalf("find request = %+v", api.findRequest)
-	}
+	require.NotNil(t, api.findRequest)
+	require.Equal(t, []string{"test-proxylb"}, api.findRequest.Names)
+	require.Equal(t, []string{"web", "production"}, api.findRequest.Tags)
+	require.Equal(t, 10, api.findRequest.Count)
+	require.Equal(t, 5, api.findRequest.From)
 
 	created := run("proxylb-api", "create", "--name", "test-proxylb", "--plan", "100", "--region", "is1",
 		"--description", "desc", "--tags", "web", "--icon-id", "9",
@@ -175,9 +174,11 @@ func TestProxyLBCommandOperations(t *testing.T) {
 	var createResult iaas.ProxyLB
 	err2 := json.Unmarshal(created, &createResult)
 	require.NoError(t, err2)
-	if api.createRequest == nil || api.createRequest.Name != "test-proxylb" ||
+	require.NotNil(t, api.createRequest)
+	require.Equal(t, types.Tags{"web"}, api.createRequest.Tags)
+	if api.createRequest.Name != "test-proxylb" ||
 		api.createRequest.Plan != types.EProxyLBPlan(100) || api.createRequest.Region != types.EProxyLBRegion("is1") ||
-		api.createRequest.Description != "desc" || !slices.Equal(api.createRequest.Tags, []string{"web"}) ||
+		api.createRequest.Description != "desc" ||
 		api.createRequest.HealthCheck == nil || api.createRequest.HealthCheck.Protocol != types.EProxyLBHealthCheckProtocol("http") ||
 		api.createRequest.HealthCheck.DelayLoop != 10 || api.createRequest.HealthCheck.Path != "/health" ||
 		api.createRequest.SorryServer == nil || api.createRequest.SorryServer.IPAddress != "192.0.2.99" ||
@@ -274,7 +275,7 @@ func TestProxyLBCommandOperations(t *testing.T) {
 	runJSON("proxylb-api", "find", "--request", `{"Names":["json-proxylb"],"Tags":["web"],"Count":3,"From":2}`)
 	require.NotNil(t, jsonAPI.findRequest, "find request = %+v", jsonAPI.findRequest)
 	require.Equal(t, []string{"json-proxylb"}, jsonAPI.findRequest.Names, "unexpected value")
-	require.True(t, slices.Equal(jsonAPI.findRequest.Tags, []string{"web"}), "unexpected value")
+	require.Equal(t, []string{"web"}, jsonAPI.findRequest.Tags, "unexpected value")
 	require.Equal(t, 3, jsonAPI.findRequest.Count, "unexpected value")
 	require.Equal(t, 2, jsonAPI.findRequest.From, "unexpected value")
 

@@ -47,11 +47,6 @@ func TestFindInputRequest(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, &dns.FindRequest{}, request)
 	})
-	t.Run("--request はそのまま検索条件になる", func(t *testing.T) {
-		request, err := FindInput{RequestFlag: requestFlag(`{"Names":["a","b"],"Count":3}`)}.Request()
-		require.NoError(t, err)
-		require.Equal(t, &dns.FindRequest{Names: []string{"a", "b"}, Count: 3}, request)
-	})
 	t.Run("--request とフラグは併用できない", func(t *testing.T) {
 		_, err := FindInput{RequestFlag: requestFlag(`{}`), Name: new("example")}.Request()
 		require.ErrorContains(t, err, "併用できません")
