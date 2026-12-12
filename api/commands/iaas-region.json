@@ -13,7 +13,7 @@
       "request_type": "FindRequest",
       "response_type": "[]*iaas.Region",
       "request_help": "任意: FindRequest JSON を直接または @path.json で指定します。Names と Sort は JSON、Count と From は個別フラグで指定できます。省略時は一覧を取得します。--request と個別フラグは併用できません。",
-      "handwritten": true
+      "handwritten_input": true
     },
     {
       "name": "Read",

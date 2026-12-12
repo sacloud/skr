@@ -23,8 +23,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alecthomas/kong"
-	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -216,52 +214,53 @@ func (a *bootTestAPI) BootWithContext(_ context.Context, request *BootRequest) e
 	return nil
 }
 
-func TestBootCommandOptionalUserData(t *testing.T) {
+func TestBootInputRequestOptionalUserData(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "user-data.yaml")
 	data := "#cloud-config\nhostname: example\n"
-	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(path, []byte(data), 0o600))
 	for _, test := range []struct {
 		name      string
-		args      []string
+		userData  *string
 		want      string
 		wantError bool
 	}{
 		{name: "omitted"},
-		{name: "file", args: []string{"--user-data", "@" + path}, want: data},
-		{name: "explicit empty", args: []string{"--user-data", ""}, wantError: true},
-		{name: "inline", args: []string{"--user-data", "secret-value"}, wantError: true},
-		{name: "missing file", args: []string{"--user-data", "@" + path + ".missing"}, wantError: true},
+		{name: "file", userData: new("@" + path), want: data},
+		{name: "explicit empty", userData: new(""), wantError: true},
+		{name: "inline", userData: new("secret-value"), wantError: true},
+		{name: "missing file", userData: new("@" + path + ".missing"), wantError: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			command := BootCommand{}
-			parser, err := kong.New(&command)
-			if err != nil {
-				t.Fatal(err)
-			}
-			ctx, err := parser.Parse(append([]string{"--zone", "is1b", "--id", "123"}, test.args...))
-			if err != nil {
-				t.Fatal(err)
-			}
-			api := &bootTestAPI{}
-			command.factory = func() (API, error) { return api, nil }
-			command.runtime = core.Runtime{}
-			err = command.Run(ctx)
-			if (err != nil) != test.wantError {
-				t.Fatalf("error = %v, wantError = %v", err, test.wantError)
-			}
+			request, err := BootInput{Zone: "is1b", ID: 123, UserData: test.userData}.Request()
 			if test.wantError {
-				if api.request != nil || strings.Contains(err.Error(), "secret-value") {
-					t.Fatalf("invalid input reached API or was echoed: %v", err)
-				}
+				require.Error(t, err)
+				require.NotContains(t, err.Error(), "secret-value")
 				return
 			}
-			if api.request == nil || api.request.Zone != "is1b" || api.request.ID != 123 || api.request.UserData != test.want {
-				t.Fatalf("unexpected Boot request: %+v", api.request)
-			}
+			require.NoError(t, err)
+			require.Equal(t, "is1b", request.Zone)
+			require.EqualValues(t, 123, request.ID)
+			require.Equal(t, test.want, request.UserData)
 		})
 	}
+}
+
+func TestBootInputRequestValidatesZone(t *testing.T) {
+	for _, zone := range []string{"", "all"} {
+		t.Run(zone, func(t *testing.T) {
+			_, err := BootInput{Zone: zone, ID: 123}.Request()
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestBootInputCallPassesRequestToAPI(t *testing.T) {
+	api := &bootTestAPI{}
+	request := &BootRequest{Zone: "is1b", ID: 123}
+	result, err := BootInput{}.Call(context.Background(), api, request)
+	require.NoError(t, err)
+	require.Nil(t, result)
+	require.Same(t, request, api.request)
 }
 
 func TestReadUserData(t *testing.T) {
