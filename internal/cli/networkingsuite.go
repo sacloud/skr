@@ -20,11 +20,7 @@ import (
 )
 
 func (c *cli) initNetworkingSuiteAPI() {
-	c.NetworkingSuiteAPI = networkingsuiteapi.NewCommands(networkingsuiteapi.Runtime{
-		NewClient: func() (*v1.Client, error) {
-			return networkingsuiteapi.NewClient(c.Trace)
-		},
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
+	c.NetworkingSuiteAPI = networkingsuiteapi.NewCommands(apiRuntime(), func() (*v1.Client, error) {
+		return networkingsuiteapi.NewClient(c.Trace)
 	})
 }
