@@ -71,7 +71,7 @@ func DecodeRequest(input string, destination any) error {
 
 // DecodeStrictRequest は DecodeRequest と同じ形式の値を読み込み、
 // destination の型にないフィールドをエラーにします。
-// 独自の JSON デコードを実装する型の内側には、この検査は及びません。
+// 独自の JSON デコードを実装する型の内側は、デコードした値を書き出し直して入力と比べることで検査します。
 func DecodeStrictRequest(input string, destination any) error {
 	data, err := readRequest(input)
 	if err != nil {
@@ -87,6 +87,13 @@ func DecodeStrictRequest(input string, destination any) error {
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
 		return fmt.Errorf("decode request JSON: JSON の後ろに余分なデータがあります")
+	}
+	unknown, err := unknownFields(data, destination)
+	if err != nil {
+		return fmt.Errorf("decode request JSON: %w", err)
+	}
+	if len(unknown) > 0 {
+		return fmt.Errorf("decode request JSON: API リクエストにないフィールド %s が含まれています。無視する場合は --allow-unknown-fields を指定してください", strings.Join(unknown, ", "))
 	}
 	return nil
 }
