@@ -103,7 +103,7 @@ func validateWiringTarget(target string) error {
 	if target == "" {
 		return fmt.Errorf("wiring_target is required for generated wiring")
 	}
-	for _, segment := range strings.Split(target, ".") {
+	for segment := range strings.SplitSeq(target, ".") {
 		if !token.IsIdentifier(segment) || token.Lookup(segment).IsKeyword() {
 			return fmt.Errorf("wiring_target segment %q must be a valid Go identifier", segment)
 		}
@@ -139,9 +139,7 @@ type wiringCommandSpec struct {
 	Pkg          string
 	CommandsType string
 	APIType      string
-	// Runtime は共有の Runtime を返す式です。ドメイン固有の decoder を使う設定では decoder を差し替えます。
-	Runtime string
-	Factory string
+	Factory      string
 }
 
 type templateWiringConfig struct {
@@ -169,7 +167,7 @@ import (
 
 func (c *cli) {{ .InitFunc }}() {
 {{- range .Commands }}
-	c.{{ .Target }} = {{ .Pkg }}.New{{ .CommandsType }}({{ .Runtime }}, {{ .Factory }})
+	c.{{ .Target }} = {{ .Pkg }}.New{{ .CommandsType }}(apiRuntime(), {{ .Factory }})
 {{- end }}
 }
 `
@@ -271,10 +269,6 @@ func buildWiringCommand(config Config, mode Mode, imports map[string]importSpec)
 		Pkg:          pkg,
 		CommandsType: commandsType,
 		APIType:      apiType,
-		Runtime:      "apiRuntime()",
-	}
-	if config.Decoder != "" {
-		spec.Runtime = "apiRuntime().WithDecodeRequest(" + config.Decoder + ")"
 	}
 	switch {
 	case len(config.FactoryArguments) > 0:
@@ -298,11 +292,6 @@ func buildWiringCommand(config Config, mode Mode, imports map[string]importSpec)
 	}
 	if err := addWiringExpressionImport(imports, config.SDKFactory, config, mode); err != nil {
 		return wiringCommandSpec{}, err
-	}
-	if config.Decoder != "" {
-		if err := addWiringExpressionImport(imports, config.Decoder, config, mode); err != nil {
-			return wiringCommandSpec{}, err
-		}
 	}
 	return spec, nil
 }

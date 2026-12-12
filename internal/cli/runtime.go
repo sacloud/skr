@@ -22,7 +22,6 @@ import (
 // 生成した配線、手書きの配線、テストのすべてが、この関数で Runtime を組み立てます。
 func apiRuntime() core.Runtime {
 	return core.Runtime{
-		DecodeRequest:  decodeRequest,
 		ValidateOutput: validateOutput,
 		WriteOutput:    writeOutput,
 		RejectQuery:    rejectQuery,

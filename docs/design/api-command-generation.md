@@ -80,9 +80,9 @@ EventBus のコマンドも `api/commands/eventbus.json` から `internal/eventb
 
 リクエストを持つ操作では `--request` にインライン JSON または `@path.json` を指定できます。個別フラグを設定した場合は `--request` と併用できません。JSON 経路では個別フラグの必須指定を要求せず、フラグ経路では必須フラグと、少なくとも 1 つのフラグの指定を確認してから SDK を呼び出します。ゾーン必須の操作では、`--request` と個別フラグの両方が省略された実行に対して `--zone` の指定を促すメッセージを返します。検索条件なしの実行 (`--zone` のみ) は有効なため、条件フラグの不足ではなくゾーンの指定を最初に伝えます。IaaS API のトップレベル `Tags` 配列は例外として `--tags` でも指定できますが、JSON 経路での `Tags` 配列も引き続き利用でき、両経路を混在させることはできません。その他の配列、map、union、nullable 値、秘密情報など生成器の単純な型で表現しない入力は `--request` に残します。
 
-`--request` は API の request body を表す引数です ([ADR 0085](../adr/0085-request-flag-scope.md))。query params や path params をマッピングする用途には生成しません。query params を受ける list 操作では個別フラグに入力を統一し、`no_request_flag: true` を指定して `--request` の生成を抑制します。`request_type` は SDK 呼び出しの型として必要なため残し、設定検証で `handwritten`、`request_input`、`request_input_transform`、フラグなし操作との併用を拒否します。`no_request_flag` を指定した操作は、フラグからリクエスト型を構築するだけの `Run` を生成し、JSON デコード経路と相互排他チェックを生成しません。IaaS の find は GET にリクエストボディを付けて送る API 形式のため、`FindRequest` JSON は body として維持します。
+`--request` は API の request body を表す引数です ([ADR 0085](../adr/0085-request-flag-scope.md))。query params や path params をマッピングする用途には生成しません。query params を受ける list 操作では個別フラグに入力を統一し、`no_request_flag: true` を指定して `--request` の生成を抑制します。`request_type` は SDK 呼び出しの型として必要なため残し、設定検証で `handwritten_input`、`request_input`、`request_input_transform`、フラグなし操作との併用を拒否します。`no_request_flag` を指定した操作は、フラグからリクエスト型を構築するだけの `Run` を生成し、JSON デコード経路と相互排他チェックを生成しません。IaaS の find は GET にリクエストボディを付けて送る API 形式のため、`FindRequest` JSON は body として維持します。
 
-`--request` を生成する操作には、`request_input` を必ず指定します。秘密情報を含む可能性があり、インライン JSON を引数として受け付けない操作には `request_input: protected` を、含まないことを確認した操作には `request_input: plain` を指定します。`request_input` を指定できるのは、`--request` を生成する操作だけです。`request_type` のない操作、`handwritten` の操作、`no_request_flag` の操作に指定すると、設定検証でエラーになります。
+`--request` を生成する操作には、`request_input` を必ず指定します。秘密情報を含む可能性があり、インライン JSON を引数として受け付けない操作には `request_input: protected` を、含まないことを確認した操作には `request_input: plain` を指定します。`request_input` を指定できるのは、`--request` を生成する操作だけです。`request_type` のない操作、`handwritten_input` の操作、`no_request_flag` の操作に指定すると、設定検証でエラーになります。
 
 `protected` の操作は `--request` を必須とし、入力値として `@path` または `-`（標準入力）だけを受け付けます。`request_optional`、`flags`、`repeated_flags` との併用は設定検証で拒否します。`plain` の操作にこの制約はなく、個別フラグと組み合わせられます。
 
@@ -133,15 +133,13 @@ $ make generate
 
 入力の処理を生成できない操作 (ファイルから読み込む値、列挙値への変換など) には `handwritten_input: true` を指定します。生成器は親コマンドの `core.Command` のフィールド、API interface のメソッド、依存の注入を出力し、入力の型 `<操作名>Input` は出力しません。入力の型は、生成コードと同じ package に手書きで置き、`Request` と `Call`、`--request` の扱いの宣言を実装します。`Request` が返す型は、既定では `request_type` へのポインター、`request_type` がなければ `core.NoRequest` です。それ以外の型を返す場合は `handwritten_request_type` に Go の型の式を書きます。`--request` を生成しないため、`request_input` は書けません。`factory_arguments` を持つ設定では、手書きの入力の型に `FactoryArguments` メソッドを実装し、factory の引数と同じ型の並びを返します。種別を固定する操作は、フラグを持たずに固定の値を返します。構成は `internal/kmsapi` に合わせます ([ADR 0114](../adr/0114-handwritten-input-in-generated-commands.md))。
 
-`handwritten` の操作は、`handwritten_input` へ載せ替えるまで従来の `<操作名>Command` と `Run` を手書きで持ちます。
-
 生成した操作の確認は、入力の型に値を設定して `Request` を直接呼び出します。生成器が出力する共通処理は `internal/apigen` と `internal/core` のテストで確認し、設定ごとのテストは、手書きの変換・検証・decoder に限ります。
 
 ## internal/cli 配下の配線コード
 
 [ADR 0068](../adr/0068-generate-cli-wiring.md) に従い、`cmd/apigen` は同じ設定 JSON から `internal/cli` 配下の配線コードを生成します。配線対象の設定には、代入先を表す `wiring_target` (例: `"IaaSAPI.Archive"`) と、API クライアント生成式を表す `sdk_factory` (例: `"archive.New"`) を記述します。IaaS の設定では、共有クライアント生成式を `client_factory` (例: `"iaasclient.New"`) にも記述し、2 段階のクロージャで `client, err := client_factory(c.Trace)` から `sdk_factory(client)` を組み立てます。IaaS 以外の設定では `sdk_factory` を `c.Trace` で直接呼び出します。
 
-ドメイン固有の decoder を使う設定には `decoder` (例: `"iamapi.DecodeRequest"`) を記述します。生成する操作は、同じ package にある decoder を直接呼び出します。配線は `apiRuntime().WithDecodeRequest(...)` で decoder を差し替えます。`handwritten` の操作は、`Runtime` 経由で同じ decoder を使います。省略時は `apiRuntime()` をそのまま渡します。`request_transform` を指定した操作は、transform 関数をドメイン package に置きます。生成コードが直接呼び出すため、配線での接続はありません。`factory_arguments` を持つ設定は、`factory_arguments` を引数に取る factory クロージャを生成します。`sdk_factory` は `c.Trace` に続けて `factory_arguments` を受け取る必要があります (例: `iamapi.NewUser2FAAPI(c.Trace, UserID)`)。IaaS API は `client_factory` で共有 `api/iaas.Client` を構築し、`sdk_factory` にはコマンド package の `NewAPI` を指定して API 層操作を注入します。IaaS API 用の配線とコマンド package は `sacloud-sdk-go/service/iaas` を import しません (ADR 0071)。`factory_arguments` と `client_factory` の併用は設定検証で拒否します。標準パターンに合わない設定には `"wiring": "handwritten"` を指定して配線対象から外し、手書き init に残します (例: 認証機構が別の simplemq-message)。
+ドメイン固有の decoder を使う設定には `decoder` (例: `"iamapi.DecodeRequest"`) を記述します。生成する操作は、同じ package にある decoder を直接呼び出します。配線は decoder を接続せず、どの設定にも `apiRuntime()` をそのまま渡します。`handwritten_input` の操作は、手書きの入力の型から同じ package の decoder を直接呼び出します。`request_transform` を指定した操作は、transform 関数をドメイン package に置きます。生成コードが直接呼び出すため、配線での接続はありません。`factory_arguments` を持つ設定は、`factory_arguments` を引数に取る factory クロージャを生成します。`sdk_factory` は `c.Trace` に続けて `factory_arguments` を受け取る必要があります (例: `iamapi.NewUser2FAAPI(c.Trace, UserID)`)。IaaS API は `client_factory` で共有 `api/iaas.Client` を構築し、`sdk_factory` にはコマンド package の `NewAPI` を指定して API 層操作を注入します。IaaS API 用の配線とコマンド package は `sacloud-sdk-go/service/iaas` を import しません (ADR 0071)。`factory_arguments` と `client_factory` の併用は設定検証で拒否します。標準パターンに合わない設定には `"wiring": "handwritten"` を指定して配線対象から外し、手書き init に残します (例: 認証機構が別の simplemq-message)。
 
 配線コードはドメインごとに 1 ファイルへまとめます。`initIaaSAPI` のように、`wiring_target` の最初の要素を関数名の一部にします。同一ファイルに含まれる設定の `wiring_target` は同じ最初の要素を持つ必要があり、異なる最初の要素の混在は検証で拒否します。ルート構造体、フラグ定義、`newCLI()` からの init 呼び出しは手書きのままにします。
 
@@ -159,7 +157,7 @@ $ make generate
 
 [ADR 0030](../adr/0030-remove-table-output.md) に従い、出力形式は JSON のみです。`ValidateOutput func(*kong.Context) error` は結果を返す操作の API 呼び出し前にクエリを検証し、`WriteOutput func(*kong.Context, any) error` は結果全体またはクエリ結果を JSON で書き込みます。出力形式と表示用 Zone ラベルは callback に渡しません。手書きハンドラーも同じ契約に揃えます。
 
-`request_validator` は、JSON／フラグからリクエストを構築した後、SDK 呼び出し前に実行する検証関数名です。生成コードと同じ package に関数を定義し、生成器は `ValidateRequest(request)` のように直接呼び出します。`handwritten: true` の操作も、手書きハンドラーから同じ package の検証関数を直接呼び出します。これは操作を親コマンドと型付き API インターフェースに登録しながら、コマンド構造体と `Run` ハンドラーを手書きにする指定です。これにより、標準操作と個別処理を同じコマンド階層に配置できます。
+`request_validator` は、JSON／フラグからリクエストを構築した後、SDK 呼び出し前に実行する検証関数名です。生成コードと同じ package に関数を定義し、生成器は `ValidateRequest(request)` のように直接呼び出します。`handwritten_input: true` の操作も、手書きの入力の型の `Request` から同じ package の検証関数を直接呼び出します。これは操作を親コマンドと型付き API インターフェースに登録しながら、入力の型だけを手書きにする指定です。これにより、標準操作と個別処理を同じコマンド階層に配置できます。
 
 ### 反復可能な入力と型付き変換
 
@@ -180,7 +178,7 @@ $ make generate
 
 これは Server Create の設定の抜粋です。実際のヘルプでは対応キー、必須条件、値の形式を説明します。`repeated_flags` は `name`、`field`、`help` を持ち、コマンドに `[]string` の入力フィールドを生成します。各指定の文字列を分割・補正せず、空文字列も含めて指定順に保持します。API リクエストの同名フィールドへ直接代入する設定ではありません。反復入力の指定も `--request` と相互排他です。
 
-`request_transform` は、生成コマンドと同じ package に置く変換関数の名前です。Server Create では、生成コードが `TransformCreateRequest(c *CreateCommand, request *server.CreateRequest) error` を直接呼び出します ([ADR 0106](../adr/0106-shared-runtime-type.md))。生成器は関数の実装を探索せず、関数がない場合や型が合わない場合はビルド時に検出されます。他の変換関数、`request_validator`、生成型名と同じ名前は拒否します。反復入力には変換を必須とし、`handwritten: true` またはリクエストのない操作では使えません。
+`request_transform` は、生成コマンドと同じ package に置く変換関数の名前です。Server Create では、生成コードが `TransformCreateRequest(c *CreateCommand, request *server.CreateRequest) error` を直接呼び出します ([ADR 0106](../adr/0106-shared-runtime-type.md))。生成器は関数の実装を探索せず、関数がない場合や型が合わない場合はビルド時に検出されます。他の変換関数、`request_validator`、生成型名と同じ名前は拒否します。反復入力には変換を必須とし、`handwritten_input: true` またはリクエストのない操作では使えません。
 
 `request_input_transform` は `--request` の生 JSON を、生成コードによるデコードの前に調整する関数の名前です。シグネチャーは `func(*CommandType, string) (string, error)` で、手書きの実装をドメイン package に置き、生成コードが直接呼び出します。SDK がデコード時に必須項目を検証する場合など、デコード後の `request_transform` では間に合わない入力補完に使います。eventbus-api では `--provider-class` の値で `--request` の `CommonServiceItem.Provider.Class` を設定するために使用します (詳細は [api-command-operation-id-naming.md](api-command-operation-id-naming.md) を参照)。
 
@@ -188,7 +186,7 @@ $ make generate
 
 生成器は `key=value` の構文、キーの意味、値の範囲、要素間の制約を扱いません。Server ではドメイン側がディスク名の補完、virtio 接続、正の整数の検証、shared NIC の位置制約を担当します。反復入力は対象操作が明示的に採用するもので、任意の配列や秘密情報をフラグ化する機構ではありません。
 
-Switch では `find`、`read`、`create`、`update`、`delete` を生成します。すべての操作で対象ゾーンを明示し、`validate_zone: true` による共通検証で空文字列と `all` を SDK 呼び出し前に拒否します。ID や Name の検証は SDK に委ねます。`handwritten: true` を設定した操作は、親コマンドと API インターフェースに登録しながらコマンド構造体と handler を手書きにできます。SDK の provider class 設定、秘密情報の読み込み、複雑なリクエスト構築、通常と異なる出力や失敗処理は引き続き手書きの実装に残します。対象コマンドで `go test` を実行し、SDK 呼び出し、入力、出力、エラー経路を確認してから生成コードを採用します。
+Switch では `find`、`read`、`create`、`update`、`delete` を生成します。すべての操作で対象ゾーンを明示し、`validate_zone: true` による共通検証で空文字列と `all` を SDK 呼び出し前に拒否します。ID や Name の検証は SDK に委ねます。`handwritten_input: true` を設定した操作は、親コマンドと API インターフェースに登録しながら入力の型を手書きにできます。SDK の provider class 設定、秘密情報の読み込み、複雑なリクエスト構築、通常と異なる出力や失敗処理は引き続き手書きの実装に残します。対象コマンドで `go test` を実行し、SDK 呼び出し、入力、出力、エラー経路を確認してから生成コードを採用します。
 
 Server では `find`、`read`、`create`、`update`、`delete` を生成します。`create` のディスク／NIC 入力は型付き変換 callback に接続し、`boot` は `handwritten_input: true` で、入力の型 `BootInput` を手書きにします。設定は [`api/commands/iaas-server.json`](../../api/commands/iaas-server.json)、生成先は `internal/iaas/serverapi/` です。各操作では対象ゾーンを明示し、対応するフラグと JSON のどちらでも `Zone: "all"` を SDK 呼び出し前に拒否します。
 

@@ -192,9 +192,6 @@ func (f *fakeBucketExtraAPI) EnableEncryption(ctx context.Context, keyID string)
 
 func testRuntime() core.Runtime {
 	return core.Runtime{
-		DecodeRequest: func(input string, destination any) error {
-			return json.Unmarshal([]byte(input), destination)
-		},
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput:    func(*kong.Context, any) error { return nil },
 	}

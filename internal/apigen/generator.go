@@ -59,8 +59,8 @@ type Config struct {
 	// ClientFactory は共有クライアントを生成する式です (IaaS: "iaasclient.New")。指定すると 2 段階の
 	// factory クロージャを生成します。
 	ClientFactory string `json:"client_factory,omitempty"`
-	// Decoder は Runtime の DecodeRequest に接続する式です (例: "eventbusapi.DecodeRequest")。
-	// 省略時は internal/cli の共有入力処理 (decodeRequest) を接続します。
+	// Decoder は --request のデコードに使うドメイン固有の decoder の式です (例: "eventbusapi.DecodeRequest")。
+	// 生成する入力の型が、同じ package の decoder を直接呼び出します。省略時は共有のデコード処理を使います。
 	Decoder string `json:"decoder,omitempty"`
 	// Wiring は配線対象から外す設定を明示します (例: "handwritten")。指定した設定は配線生成から除外され、
 	// internal/cli の手書き init が接続を担当します。
@@ -94,11 +94,9 @@ type Operation struct {
 	// Provider のような必須項目をデコード時に要求し、フラグの値から生 JSON に設定する
 	// 必要がある場合に使います。手書き操作でのみ指定できます。
 	RequestInputTransform string `json:"request_input_transform,omitempty"`
-	Handwritten           bool   `json:"handwritten,omitempty"`
 	// HandwrittenInput は、入力の型 (<操作名>Input) を手書きにする指定です。生成器は入力の型を出力せず、
 	// 親コマンドの core.Command のフィールド、API interface のメソッド、依存の注入だけを生成します。
 	// 入力の型は、生成コードと同じ package に Request と Call を実装して置きます。
-	// handwritten (コマンド構造体と Run を手書きにする従来の指定) とは併用できません。
 	HandwrittenInput bool `json:"handwritten_input,omitempty"`
 	// factory_arguments を持つ設定では、手書きの入力の型に FactoryArguments メソッドを実装します。
 	// 戻り値は factory の引数と同じ型の並びで、生成コードが factory(in.FactoryArguments()) として呼び出します。
@@ -151,9 +149,6 @@ type importSpec struct {
 // resolvedOperation は操作ごとのコマンド型名を導出した結果を表します。
 type resolvedOperation struct {
 	Operation
-	// IsHandwritten は、入力の型を生成しない操作かどうかです。
-	IsHandwritten bool
-	CommandType   string
 	// InputType は生成する入力の型の名前です (例: FindInput)。
 	InputType string
 	// RequestGoType は core.Operation の Req に渡す型です。リクエストを持たない操作は core.NoRequest です。
@@ -179,15 +174,9 @@ const (
 	requestInputProtected = "protected"
 )
 
-// isHandwritten は、操作の入力処理を手書きにするかを返します。
-// コマンド構造体ごと手書きにする従来の指定と、入力の型だけを手書きにする指定の両方が該当します。
-func (o Operation) isHandwritten() bool {
-	return o.Handwritten || o.HandwrittenInput
-}
-
 // generatesRequestFlag は、操作に --request を生成するかを返します。
 func (o Operation) generatesRequestFlag() bool {
-	return !o.isHandwritten() && o.RequestType != "" && !o.NoRequestFlag
+	return !o.HandwrittenInput && o.RequestType != "" && !o.NoRequestFlag
 }
 
 // typeNames は mode に応じてトップレベルの生成型名を導出します。
@@ -216,8 +205,6 @@ func (c Config) resolve(mode Mode) resolvedConfig {
 		commandType := c.commandTypeName(mode, operation.Name)
 		resolved := resolvedOperation{
 			Operation:       operation,
-			IsHandwritten:   operation.isHandwritten(),
-			CommandType:     commandType,
 			InputType:       strings.TrimSuffix(commandType, "Command") + "Input",
 			RequestGoType:   "core.NoRequest",
 			RequestFlagType: "PlainRequestFlag",
@@ -279,11 +266,7 @@ import (
 
 type {{.CommandsType}} struct {
 {{- range .Operations }}
-{{- if .Handwritten }}
-	{{.Name}} {{.CommandType}} {{commandTag .CommandName .Help}}
-{{- else }}
 	{{.Name}} core.Command[{{$.APIType}}, {{.RequestGoType}}, {{.InputType}}] {{commandTag .CommandName .Help}}
-{{- end }}
 {{- end }}
 }
 
@@ -300,10 +283,7 @@ type {{.FactoryType}} func({{.FactoryParams}}) ({{.APIType}}, error)
 func New{{.CommandsType}}(runtime core.Runtime, factory {{.FactoryType}}) {{.CommandsType}} {
 	var commands {{.CommandsType}}
 {{- range .Operations }}
-{{- if .Handwritten }}
-	commands.{{.Name}}.runtime = runtime
-	commands.{{.Name}}.factory = factory
-{{- else if $.FactoryArguments }}
+{{- if $.FactoryArguments }}
 	core.BindWithInput(&commands.{{.Name}}, runtime, func(in {{.InputType}}) ({{$.APIType}}, error) {
 		if factory == nil {
 			return nil, core.ErrAPIFactoryNotSet
@@ -322,7 +302,7 @@ func New{{.CommandsType}}(runtime core.Runtime, factory {{.FactoryType}}) {{.Com
 }
 
 {{range .Operations}}
-{{- if not .IsHandwritten }}
+{{- if not .HandwrittenInput }}
 // {{.InputType}} は {{.Name}} の入力です。
 type {{.InputType}} struct {
 {{- range $.FactoryArguments }}
@@ -617,13 +597,8 @@ func (c Config) Validate(mode Mode) error {
 		if operations[operation.Name] {
 			return fmt.Errorf("duplicate operation name %q", operation.Name)
 		}
-		// 手書き操作は <操作名>Command を package に置き、生成する操作は入力の型 <操作名>Input を出力します
-		if !operation.Handwritten {
-			operationType = strings.TrimSuffix(operationType, "Command") + "Input"
-		}
-		if operation.Handwritten && operation.HandwrittenInput {
-			return fmt.Errorf("operation %q handwritten cannot be combined with handwritten_input", operation.Name)
-		}
+		// 入力の型 <操作名>Input は、生成する場合も手書きの場合も同じ package に置きます
+		operationType = strings.TrimSuffix(operationType, "Command") + "Input"
 		if err := validateType(operation.HandwrittenRequestType); err != nil {
 			return fmt.Errorf("operation %q handwritten_request_type: %w", operation.Name, err)
 		}
@@ -660,7 +635,7 @@ func (c Config) Validate(mode Mode) error {
 			if operation.RequestInputTransform != "" {
 				return fmt.Errorf("operation %q no_request_flag cannot be combined with request_input_transform", operation.Name)
 			}
-			if operation.isHandwritten() {
+			if operation.HandwrittenInput {
 				return fmt.Errorf("operation %q no_request_flag cannot be combined with handwritten", operation.Name)
 			}
 			if len(operation.Flags) == 0 && len(operation.RepeatedFlags) == 0 {
@@ -671,12 +646,12 @@ func (c Config) Validate(mode Mode) error {
 			len(operation.Flags) > 0 || len(operation.RepeatedFlags) > 0) {
 			return fmt.Errorf("operation %q request_input protected cannot be combined with request_optional, flags, or repeated_flags", operation.Name)
 		}
-		if operation.ValidateZone && (operation.RequestType == "" || operation.isHandwritten()) {
+		if operation.ValidateZone && (operation.RequestType == "" || operation.HandwrittenInput) {
 			return fmt.Errorf("operation %q validate_zone requires a generated request operation", operation.Name)
 		}
 		// interface_exclude は、手書き操作が SDK 操作ごとに存在しない場合 (eventbus の
 		// UpdateSecret など) に API interface への組み込みを避けるために使います。
-		if operation.InterfaceExclude && !operation.isHandwritten() {
+		if operation.InterfaceExclude && !operation.HandwrittenInput {
 			return fmt.Errorf("operation %q interface_exclude requires handwritten", operation.Name)
 		}
 		if err := validateType(operation.ResponseType); err != nil {
@@ -705,7 +680,7 @@ func (c Config) Validate(mode Mode) error {
 			if !token.IsIdentifier(operation.RequestTransform) || !token.IsExported(operation.RequestTransform) {
 				return fmt.Errorf("operation %q request_transform must be an exported Go identifier", operation.Name)
 			}
-			if operation.RequestType == "" || operation.isHandwritten() {
+			if operation.RequestType == "" || operation.HandwrittenInput {
 				return fmt.Errorf("operation %q request_transform requires a generated request operation", operation.Name)
 			}
 			if transforms[operation.RequestTransform] {
@@ -719,7 +694,7 @@ func (c Config) Validate(mode Mode) error {
 			if !token.IsIdentifier(operation.RequestInputTransform) || !token.IsExported(operation.RequestInputTransform) {
 				return fmt.Errorf("operation %q request_input_transform must be an exported Go identifier", operation.Name)
 			}
-			if operation.RequestType == "" || operation.isHandwritten() {
+			if operation.RequestType == "" || operation.HandwrittenInput {
 				return fmt.Errorf("operation %q request_input_transform requires a generated request operation", operation.Name)
 			}
 			if transforms[operation.RequestInputTransform] {
@@ -733,7 +708,7 @@ func (c Config) Validate(mode Mode) error {
 		if operation.RequestType == "" && len(operation.Flags) > 0 {
 			return fmt.Errorf("operation %q cannot define flags without request_type", operation.Name)
 		}
-		if operation.isHandwritten() && len(operation.Flags) > 0 {
+		if operation.HandwrittenInput && len(operation.Flags) > 0 {
 			return fmt.Errorf("handwritten operation %q cannot define generated flags", operation.Name)
 		}
 		argumentNames := make(map[string]bool, len(operation.Arguments))
@@ -935,7 +910,7 @@ func Generate(config Config, mode Mode) ([]byte, error) {
 	// 生成コードが fmt を使うのは、必須の入力がない場合のエラーを返す操作があるときだけです
 	usesFmt := false
 	for _, operation := range config.Operations {
-		if operation.isHandwritten() || operation.RequestType == "" {
+		if operation.HandwrittenInput || operation.RequestType == "" {
 			continue
 		}
 		if !operation.NoRequestFlag && !operation.RequestOptional {

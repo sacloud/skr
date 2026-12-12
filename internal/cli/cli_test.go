@@ -25,6 +25,7 @@ import (
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
 	"github.com/sacloud/sacloud-sdk-go/common/saclient"
 	eventbusmock "github.com/sacloud/sakumock/eventbus"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/sacloud/skr/version"
 	"github.com/stretchr/testify/require"
 )
@@ -124,7 +125,7 @@ func TestDecodeRequest(t *testing.T) {
 	}
 
 	var inline request
-	err := decodeRequest(`{"Name":"inline"}`, &inline)
+	err := core.DecodeRequest(`{"Name":"inline"}`, &inline)
 	require.NoError(t, err)
 	require.Equal(t, "inline", inline.Name, "inline Name = %q, want inline", inline.Name)
 
@@ -132,7 +133,7 @@ func TestDecodeRequest(t *testing.T) {
 	err2 := os.WriteFile(path, []byte(`{"Name":"file"}`), 0o600)
 	require.NoError(t, err2)
 	var fromFile request
-	err3 := decodeRequest("@"+path, &fromFile)
+	err3 := core.DecodeRequest("@"+path, &fromFile)
 	require.NoError(t, err3)
 	require.Equal(t, "file", fromFile.Name, "file Name = %q, want file", fromFile.Name)
 
@@ -145,7 +146,7 @@ func TestDecodeRequest(t *testing.T) {
 	origStdin := os.Stdin
 	os.Stdin = pr
 	var fromStdin request
-	err4 := decodeRequest("-", &fromStdin)
+	err4 := core.DecodeRequest("-", &fromStdin)
 	os.Stdin = origStdin
 	require.NoError(t, pr.Close())
 	require.NoError(t, err4)
@@ -154,8 +155,8 @@ func TestDecodeRequest(t *testing.T) {
 
 func TestDecodeRequestInvalidJSON(t *testing.T) {
 	var got struct{}
-	err := decodeRequest("{", &got)
-	require.Error(t, err, "decodeRequest() error = %v, want JSON decoding error", err)
+	err := core.DecodeRequest("{", &got)
+	require.Error(t, err, "core.DecodeRequest() error = %v, want JSON decoding error", err)
 	require.Contains(t, err.Error(), "decode request JSON", "missing expected text %q", "decode request JSON")
 }
 
