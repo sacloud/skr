@@ -15,20 +15,21 @@
 package secretmanagerapi
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/alecthomas/kong"
-	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/secretmanager/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 // fakeSecretAPI は SecretAPI の動作を置き換えるテスト用実装です。
@@ -58,7 +59,7 @@ func (f *fakeSecretAPI) Delete(context.Context, string, string) error {
 	return errors.New("not implemented")
 }
 
-func (f *fakeSecretAPI) Unveil(_ context.Context, vaultID string, name string, version *int) (*v1.UnveilResponse, error) {
+func (f *fakeSecretAPI) Unveil(_ context.Context, _ string, name string, version *int) (*v1.UnveilResponse, error) {
 	f.unveilRequest = secretmanager.UnveilParams{Name: name, Version: version}
 	if f.unveilErr != nil {
 		return nil, f.unveilErr
@@ -68,27 +69,6 @@ func (f *fakeSecretAPI) Unveil(_ context.Context, vaultID string, name string, v
 		unveiled = *version
 	}
 	return &v1.UnveilResponse{Name: name, Version: unveiled, Value: f.unveilValue}, nil
-}
-
-// testRuntime は出力処理をスタブに差し替えた SecretRuntime です。
-func testRuntime(stdout *bytes.Buffer) core.Runtime {
-	return core.Runtime{
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput: func(ctx *kong.Context, value any) error {
-			encoder := json.NewEncoder(ctx.Stdout)
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(value)
-		},
-	}
-}
-
-func parseCommand(t *testing.T, command any, args ...string) *kong.Context {
-	t.Helper()
-	parser, err := kong.New(command, kong.Exit(func(int) {}))
-	require.NoError(t, err)
-	ctx, err := parser.Parse(args)
-	require.NoError(t, err)
-	return ctx
 }
 
 func TestSecretValue(t *testing.T) {
@@ -106,8 +86,7 @@ func TestSecretValue(t *testing.T) {
 
 	t.Run("rejects empty value", func(t *testing.T) {
 		_, err := secretValue([]byte("   \n"))
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "secret value file is empty")
+		require.ErrorContains(t, err, "secret value file is empty")
 	})
 }
 
@@ -122,108 +101,81 @@ func TestReadSecretFile(t *testing.T) {
 
 	t.Run("missing file", func(t *testing.T) {
 		_, err := readSecretFile(filepath.Join(t.TempDir(), "missing.txt"))
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "read secret file")
+		require.ErrorContains(t, err, "read secret file")
 	})
 }
 
-func TestSecretCreateCommandRun(t *testing.T) {
-	t.Run("creates secret from value file", func(t *testing.T) {
+func TestSecretCreateInputRequest(t *testing.T) {
+	t.Run("reads value file and trims it", func(t *testing.T) {
 		valueFile := filepath.Join(t.TempDir(), "value.txt")
 		require.NoError(t, os.WriteFile(valueFile, []byte("  my-value \n"), 0o600))
-		fake := &fakeSecretAPI{}
-		command := &SecretCreateCommand{
-			factory: func() (SecretAPI, error) { return fake, nil },
-			runtime: testRuntime(nil),
-		}
-		kongCtx := parseCommand(t, command, "vault-1", "--name", "db-password", "--value-file", valueFile)
-		require.NoError(t, command.Run(kongCtx))
-		require.Equal(t, "vault-1", fake.createVaultID)
-		require.Equal(t, "db-password", fake.createRequest.Name)
-		// 前後の空白は正規化される
-		require.Equal(t, "my-value", fake.createRequest.Value)
-	})
-
-	t.Run("missing value file fails at parse", func(t *testing.T) {
-		command := &SecretCreateCommand{}
-		parser, err := kong.New(command, kong.Exit(func(int) {}))
+		request, err := SecretCreateInput{Name: new("db-password"), ValueFile: new(valueFile)}.Request()
 		require.NoError(t, err)
-		_, err = parser.Parse([]string{"vault-1", "--name", "db-password"})
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "--value-file")
+		require.Equal(t, "db-password", request.Name)
+		// 前後の空白は正規化される
+		require.Equal(t, "my-value", request.Value)
 	})
 
-	t.Run("missing value file argument", func(t *testing.T) {
-		fake := &fakeSecretAPI{}
-		command := &SecretCreateCommand{
-			factory: func() (SecretAPI, error) { return fake, nil },
-			runtime: testRuntime(nil),
-		}
-		kongCtx := parseCommand(t, command, "vault-1", "--name", "db-password", "--value-file", filepath.Join(t.TempDir(), "missing.txt"))
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "read secret file")
+	t.Run("missing name", func(t *testing.T) {
+		_, err := SecretCreateInput{ValueFile: new("value.txt")}.Request()
+		require.ErrorContains(t, err, "--name が必要です")
+	})
+
+	t.Run("missing value file option", func(t *testing.T) {
+		_, err := SecretCreateInput{Name: new("db-password")}.Request()
+		require.ErrorContains(t, err, "--value-file が必要です")
+	})
+
+	t.Run("missing value file", func(t *testing.T) {
+		missing := filepath.Join(t.TempDir(), "missing.txt")
+		_, err := SecretCreateInput{Name: new("db-password"), ValueFile: &missing}.Request()
+		require.ErrorContains(t, err, "read secret file")
 	})
 
 	t.Run("empty value file", func(t *testing.T) {
 		valueFile := filepath.Join(t.TempDir(), "value.txt")
 		require.NoError(t, os.WriteFile(valueFile, []byte("   \n"), 0o600))
-		fake := &fakeSecretAPI{}
-		command := &SecretCreateCommand{
-			factory: func() (SecretAPI, error) { return fake, nil },
-			runtime: testRuntime(nil),
-		}
-		kongCtx := parseCommand(t, command, "vault-1", "--name", "db-password", "--value-file", valueFile)
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "secret value file is empty")
-	})
-
-	t.Run("factory error", func(t *testing.T) {
-		valueFile := filepath.Join(t.TempDir(), "value.txt")
-		require.NoError(t, os.WriteFile(valueFile, []byte("my-value"), 0o600))
-		command := &SecretCreateCommand{
-			factory: func() (SecretAPI, error) { return nil, errors.New("client error") },
-			runtime: testRuntime(nil),
-		}
-		kongCtx := parseCommand(t, command, "vault-1", "--name", "db-password", "--value-file", valueFile)
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "client error")
+		_, err := SecretCreateInput{Name: new("db-password"), ValueFile: &valueFile}.Request()
+		require.ErrorContains(t, err, "secret value file is empty")
 	})
 }
 
-func TestSecretUnveilCommandRun(t *testing.T) {
-	t.Run("writes raw value to stdout", func(t *testing.T) {
+func TestSecretCreateInputCall(t *testing.T) {
+	fake := &fakeSecretAPI{}
+	request := &secretmanager.CreateSecretParams{Name: "db-password", Value: "my-value"}
+	_, err := SecretCreateInput{VaultID: "vault-1"}.Call(t.Context(), fake, request)
+	require.NoError(t, err)
+	require.Equal(t, "vault-1", fake.createVaultID)
+	require.Equal(t, *request, fake.createRequest)
+
+	fake = &fakeSecretAPI{createErr: errors.New("api error")}
+	_, err = SecretCreateInput{VaultID: "vault-1"}.Call(t.Context(), fake, request)
+	require.ErrorContains(t, err, "api error")
+}
+
+func TestSecretUnveilInputCall(t *testing.T) {
+	t.Run("returns raw value", func(t *testing.T) {
 		fake := &fakeSecretAPI{unveilValue: "revealed-value"}
-		var stdout, stderr bytes.Buffer
-		command := &SecretUnveilCommand{factory: func() (SecretAPI, error) { return fake, nil }}
-		parser, err := kong.New(command, kong.Exit(func(int) {}), kong.Writers(&stdout, &stderr))
+		result, err := SecretUnveilInput{VaultID: "vault-1", Name: "db-password"}.Call(t.Context(), fake, core.NoRequest{})
 		require.NoError(t, err)
-		kongCtx, err := parser.Parse([]string{"vault-1", "db-password"})
-		require.NoError(t, err)
-		require.NoError(t, command.Run(kongCtx))
-		require.Equal(t, "revealed-value", stdout.String())
+		// 値は整形せず、バイト列のまま出力する
+		require.Equal(t, core.RawOutput("revealed-value"), result)
 		require.Equal(t, "db-password", fake.unveilRequest.Name)
 		require.Nil(t, fake.unveilRequest.Version, "secret-version not specified")
 	})
 
 	t.Run("passes secret-version", func(t *testing.T) {
 		fake := &fakeSecretAPI{}
-		command := &SecretUnveilCommand{factory: func() (SecretAPI, error) { return fake, nil }}
-		kongCtx := parseCommand(t, command, "vault-1", "db-password", "--secret-version", "3")
-		require.NoError(t, command.Run(kongCtx))
-		require.NotNil(t, fake.unveilRequest.Version)
-		require.Equal(t, 3, *fake.unveilRequest.Version)
+		version := 3
+		_, err := SecretUnveilInput{VaultID: "vault-1", Name: "db-password", Version: &version}.Call(t.Context(), fake, core.NoRequest{})
+		require.NoError(t, err)
+		require.Equal(t, &version, fake.unveilRequest.Version)
 	})
 
 	t.Run("unveil error", func(t *testing.T) {
 		fake := &fakeSecretAPI{unveilErr: errors.New("secret not found")}
-		command := &SecretUnveilCommand{factory: func() (SecretAPI, error) { return fake, nil }}
-		kongCtx := parseCommand(t, command, "vault-1", "missing")
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "secret not found")
+		_, err := SecretUnveilInput{VaultID: "vault-1", Name: "missing"}.Call(t.Context(), fake, core.NoRequest{})
+		require.ErrorContains(t, err, "secret not found")
 	})
 }
 
@@ -231,4 +183,53 @@ func TestSecretOpDelegatesVaultID(t *testing.T) {
 	// secretOp は Vault ID をメソッド引数で受け取る SecretAPI 実装であることを確認します。
 	var op SecretAPI = &secretOp{}
 	require.NotNil(t, op)
+}
+
+// TestVaultCreateInputJSONRequestRoundTrip は --request JSON から SDK が送信する wire body
+// までの変換 (round-trip) を検証します。decode だけでは捉えられない「エンコード時に落ちる」
+// 欠落を wire body の検証で捉えます (ADR 0085)。
+func TestVaultCreateInputJSONRequestRoundTrip(t *testing.T) {
+	var recorded struct {
+		method string
+		path   string
+		body   map[string]any
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		recorded.method, recorded.path = r.Method, r.URL.Path
+		if len(data) > 0 {
+			require.NoError(t, json.Unmarshal(data, &recorded.body), "request body = %s", data)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"is_ok":true,"Vault":{"ID":"sm-vault-1","CreatedAt":"2026-11-16T00:00:00Z","ModifiedAt":"2026-11-16T00:00:00Z","Name":"json-vault","Description":"json-description","KmsKeyID":"123456789012","Tags":["tag1"]}}`))
+	}))
+	t.Cleanup(server.Close)
+
+	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
+	t.Setenv("SAKURA_ACCESS_TOKEN", "dummy-token")
+	t.Setenv("SAKURA_ACCESS_TOKEN_SECRET", "dummy-secret")
+	t.Setenv("SAKURA_ENDPOINTS_SECRETMANAGER", server.URL)
+
+	requestPath := filepath.Join(t.TempDir(), "create-vault.json")
+	requestJSON := `{"Name":"json-vault","Description":"json-description","KmsKeyID":"123456789012","Tags":["tag1","tag2"]}`
+	require.NoError(t, os.WriteFile(requestPath, []byte(requestJSON), 0o600))
+
+	var input VaultCreateInput
+	input.PlainRequestFlag.Request = new("@" + requestPath)
+	request, err := input.Request()
+	require.NoError(t, err)
+	api, err := NewVaultAPI(false)
+	require.NoError(t, err)
+	_, err = input.Call(t.Context(), api, request)
+	require.NoError(t, err)
+
+	require.Equal(t, "POST", recorded.method, "path = %s", recorded.path)
+	vault, ok := recorded.body["Vault"].(map[string]any)
+	require.True(t, ok, "wire body = %#v", recorded.body)
+	require.Equal(t, "json-vault", vault["Name"], "wire body = %#v", recorded.body)
+	require.Equal(t, "json-description", vault["Description"], "unexpected value")
+	require.Equal(t, "123456789012", vault["KmsKeyID"], "unexpected value")
+	require.Equal(t, []any{"tag1", "tag2"}, vault["Tags"], "unexpected value")
 }

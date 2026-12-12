@@ -12,10 +12,10 @@ import (
 )
 
 type SecretCommands struct {
-	List   core.Command[SecretAPI, core.NoRequest, SecretListInput]   "cmd:\"\" name:\"list-vault-secrets\" help:\"Vault 内のシークレットを一覧表示します。シークレットの値は含まれません。--count と --from でページングできます。\""
-	Create SecretCreateCommand                                        "cmd:\"\" name:\"create-vault-secret\" help:\"Vault にシークレットを作成または更新します (upsert)。同名シークレットが存在する場合は新しいバージョンとして登録され、最新を含む 50 世代まで保管されます。値は --value-file でのみ指定できます。\""
-	Delete core.Command[SecretAPI, core.NoRequest, SecretDeleteInput] "cmd:\"\" name:\"delete-vault-secret\" help:\"Vault からシークレットを削除します。全バージョンが削除されます。削除前に対象 Vault ID とシークレット名を確認してください。\""
-	Unveil SecretUnveilCommand                                        "cmd:\"\" name:\"unveil-secret\" help:\"シークレットを復号して値を取得します。値はそのまま標準出力へ出力され、--query と --query-raw は適用されません。出力に秘密情報が含まれるため、リダイレクト先とシェル履歴の取り扱いに注意してください。\""
+	List   core.Command[SecretAPI, core.NoRequest, SecretListInput]                      "cmd:\"\" name:\"list-vault-secrets\" help:\"Vault 内のシークレットを一覧表示します。シークレットの値は含まれません。--count と --from でページングできます。\""
+	Create core.Command[SecretAPI, *secretmanager.CreateSecretParams, SecretCreateInput] "cmd:\"\" name:\"create-vault-secret\" help:\"Vault にシークレットを作成または更新します (upsert)。同名シークレットが存在する場合は新しいバージョンとして登録され、最新を含む 50 世代まで保管されます。値は --value-file でのみ指定できます。\""
+	Delete core.Command[SecretAPI, core.NoRequest, SecretDeleteInput]                    "cmd:\"\" name:\"delete-vault-secret\" help:\"Vault からシークレットを削除します。全バージョンが削除されます。削除前に対象 Vault ID とシークレット名を確認してください。\""
+	Unveil core.Command[SecretAPI, core.NoRequest, SecretUnveilInput]                    "cmd:\"\" name:\"unveil-secret\" help:\"シークレットを復号して値を取得します。値はそのまま標準出力へ出力され、--query と --query-raw は適用されません。出力に秘密情報が含まれるため、リダイレクト先とシェル履歴の取り扱いに注意してください。\""
 }
 
 type SecretAPI interface {
@@ -30,11 +30,9 @@ type SecretAPIFactory func() (SecretAPI, error)
 func NewSecretCommands(runtime core.Runtime, factory SecretAPIFactory) SecretCommands {
 	var commands SecretCommands
 	core.Bind(&commands.List, runtime, factory)
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
-	commands.Unveil.runtime = runtime
-	commands.Unveil.factory = factory
+	core.Bind(&commands.Unveil, runtime, factory)
 	return commands
 }
 

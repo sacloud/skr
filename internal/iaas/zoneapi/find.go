@@ -16,49 +16,25 @@ package zoneapi
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/skr/internal/core"
 )
 
-type FindCommand struct {
-	Request *string `help:"任意: FindRequest JSON を直接または @path.json で指定します。Names、Sort、Count、From で検索条件を指定できます。省略時はゾーン一覧を取得します。"`
-	factory APIFactory
-	runtime core.Runtime
+// FindInput は Find の入力です。
+type FindInput struct {
+	core.PlainRequestFlag `set:"request_help=任意: FindRequest JSON を直接または @path.json で指定します。Names、Sort、Count、From で検索条件を指定できます。省略時はゾーン一覧を取得します。"`
 }
 
-func (c *FindCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-
+// Request は、--request の JSON から検索リクエストを組み立てます。--request を省略した場合は空の検索条件を返します。
+func (in FindInput) Request() (*FindRequest, error) {
 	request := &FindRequest{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
+	if _, err := in.DecodeRequest(request, false); err != nil {
+		return nil, err
 	}
+	return request, nil
+}
 
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	api, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := api.FindWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Call はゾーン一覧を取得します。
+func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (any, error) {
+	return api.FindWithContext(ctx, request)
 }

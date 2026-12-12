@@ -17,246 +17,172 @@ package iconapi
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
+	"github.com/sacloud/sacloud-sdk-go/api/iaas/search"
+	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
+	"github.com/stretchr/testify/require"
 )
 
-type createAPITestDouble struct {
-	API
-	request *CreateRequest
-	err     error
-}
-
-func (api *createAPITestDouble) CreateWithContext(_ context.Context, request *CreateRequest) (*iaas.Icon, error) {
-	api.request = request
-	if api.err != nil {
-		return nil, api.err
-	}
-	return &iaas.Icon{ID: 123, Name: request.Name, Tags: request.Tags}, nil
-}
-
-func TestCreateCommandEncodesImageFileAndTags(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "icon.png")
-	image := []byte{0x89, 'P', 'N', 'G'}
-	if err := os.WriteFile(path, image, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	api := &createAPITestDouble{}
-	command := CreateCommand{
-		Name:      stringPointer("test-icon"),
-		ImageFile: stringPointer(path),
-		Tags:      &[]string{"one", "two"},
-		factory:   func() (API, error) { return api, nil },
-		runtime:   testRuntime(),
-	}
-	if err := command.Run(&kong.Context{}); err != nil {
-		t.Fatal(err)
-	}
-	if api.request == nil || api.request.Name != "test-icon" || api.request.Image != base64.StdEncoding.EncodeToString(image) || len(api.request.Tags) != 2 {
-		t.Fatalf("CreateRequest = %+v, want file image encoded and tags set", api.request)
-	}
-}
-
-func TestCreateCommandReadsJSONRequest(t *testing.T) {
-	api := &createAPITestDouble{}
-	request := `{"Name":"json-icon","Image":"aW1hZ2U=","Tags":["test"]}`
-	command := CreateCommand{
-		Request: stringPointer(request),
-		factory: func() (API, error) { return api, nil },
-		runtime: core.Runtime{
-			DecodeRequest: func(input string, destination any) error {
-				return json.Unmarshal([]byte(input), destination)
-			},
-			ValidateOutput: func(*kong.Context) error { return nil },
-			WriteOutput:    func(*kong.Context, any) error { return nil },
-		},
-	}
-	if err := command.Run(&kong.Context{}); err != nil {
-		t.Fatal(err)
-	}
-	if api.request == nil || api.request.Name != "json-icon" || api.request.Image != "aW1hZ2U=" || api.request.Tags[0] != "test" {
-		t.Fatalf("CreateRequest = %+v, want JSON fields forwarded", api.request)
-	}
-}
-
-func TestCreateCommandRejectsMissingFieldsAndMixedInputs(t *testing.T) {
-	for _, test := range []struct {
-		name    string
-		command CreateCommand
-		wantErr string
-	}{
-		{name: "missing name", command: CreateCommand{ImageFile: stringPointer("unused")}, wantErr: "--name が必要"},
-		{name: "missing image", command: CreateCommand{Name: stringPointer("test")}, wantErr: "--image-file が必要"},
-		{name: "request with flags", command: CreateCommand{Request: stringPointer("{}"), Name: stringPointer("test")}, wantErr: "--request と個別フラグ"},
-		{name: "request with empty tags", command: CreateCommand{Request: stringPointer("{}"), Tags: &[]string{}}, wantErr: "--request と個別フラグ"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			test.command.factory = func() (API, error) {
-				t.Fatal("API factory called for invalid input")
-				return nil, nil
-			}
-			test.command.runtime = testRuntime()
-			err := test.command.Run(&kong.Context{})
-			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
-				t.Fatalf("error = %v, want %q", err, test.wantErr)
-			}
-		})
-	}
-}
-
-func TestCreateCommandSurfacesImageAndSDKErrors(t *testing.T) {
-	t.Run("file read", func(t *testing.T) {
-		command := CreateCommand{
-			Name:      stringPointer("test"),
-			ImageFile: stringPointer(filepath.Join(t.TempDir(), "missing.png")),
-			factory: func() (API, error) {
-				t.Fatal("API factory called after file read failure")
-				return nil, nil
-			},
-			runtime: testRuntime(),
-		}
-		if err := command.Run(&kong.Context{}); err == nil || !strings.Contains(err.Error(), "read icon image file") {
-			t.Fatalf("error = %v, want image file read error", err)
-		}
-	})
-	t.Run("sdk", func(t *testing.T) {
-		want := errors.New("API rejected icon")
-		api := &createAPITestDouble{err: want}
+func TestCreateInputRequest(t *testing.T) {
+	t.Run("image file and tags", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "icon.png")
-		if err := os.WriteFile(path, []byte("image"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		command := CreateCommand{
-			Name:      stringPointer("test"),
-			ImageFile: stringPointer(path),
-			factory:   func() (API, error) { return api, nil },
-			runtime:   testRuntime(),
-		}
-		if err := command.Run(&kong.Context{}); !errors.Is(err, want) {
-			t.Fatalf("error = %v, want %v", err, want)
-		}
+		image := []byte{0x89, 'P', 'N', 'G'}
+		require.NoError(t, os.WriteFile(path, image, 0o600))
+		request, err := CreateInput{Name: new("test-icon"), ImageFile: &path, Tags: new([]string{"one", "two"})}.Request()
+		require.NoError(t, err)
+		require.Equal(t, "test-icon", request.Name)
+		require.Equal(t, base64.StdEncoding.EncodeToString(image), request.Image)
+		require.Equal(t, types.Tags{"one", "two"}, request.Tags)
 	})
+
+	t.Run("missing fields", func(t *testing.T) {
+		_, err := CreateInput{ImageFile: new("unused")}.Request()
+		require.ErrorContains(t, err, "--name が必要")
+		_, err = CreateInput{Name: new("test")}.Request()
+		require.ErrorContains(t, err, "--image-file が必要")
+	})
+
+	t.Run("file read failure", func(t *testing.T) {
+		missing := filepath.Join(t.TempDir(), "missing.png")
+		_, err := CreateInput{Name: new("test"), ImageFile: &missing}.Request()
+		require.ErrorContains(t, err, "read icon image file")
+	})
+
+	t.Run("request with flags", func(t *testing.T) {
+		_, err := CreateInput{PlainRequestFlag: plainRequest("{}"), Name: new("test")}.Request()
+		require.ErrorContains(t, err, "--request と個別フラグ")
+	})
+}
+
+func TestCreateInputRequestJSON(t *testing.T) {
+	request, err := CreateInput{PlainRequestFlag: plainRequest(`{"Name":"json-icon","Image":"aW1hZ2U=","Tags":["test"]}`)}.Request()
+	require.NoError(t, err)
+	require.Equal(t, "json-icon", request.Name)
+	require.Equal(t, "aW1hZ2U=", request.Image)
+	require.Equal(t, types.Tags{"test"}, request.Tags)
+}
+
+func TestFindInputRequest(t *testing.T) {
+	t.Run("unfiltered listing", func(t *testing.T) {
+		request, err := FindInput{}.Request()
+		require.NoError(t, err)
+		require.Equal(t, &FindRequest{}, request)
+	})
+
+	t.Run("count and from flags", func(t *testing.T) {
+		request, err := FindInput{Count: new(10), From: new(5)}.Request()
+		require.NoError(t, err)
+		require.Equal(t, 10, request.Count)
+		require.Equal(t, 5, request.From)
+	})
+
+	t.Run("request with flags", func(t *testing.T) {
+		_, err := FindInput{PlainRequestFlag: plainRequest(`{"Names":["icon"]}`), Count: new(1)}.Request()
+		require.ErrorContains(t, err, "--request と個別フラグ")
+	})
+}
+
+func TestUpdateInputRequest(t *testing.T) {
+	t.Run("flags", func(t *testing.T) {
+		request, err := UpdateInput{ID: new(int64(123)), Name: new("updated")}.Request()
+		require.NoError(t, err)
+		require.Equal(t, types.ID(123), request.ID)
+		require.Equal(t, new("updated"), request.Name)
+		require.Nil(t, request.Tags)
+	})
+
+	t.Run("empty tags are sent as an empty list", func(t *testing.T) {
+		request, err := UpdateInput{ID: new(int64(123)), Tags: new([]string{})}.Request()
+		require.NoError(t, err)
+		require.NotNil(t, request.Tags)
+		require.Empty(t, *request.Tags)
+	})
+
+	t.Run("missing id", func(t *testing.T) {
+		_, err := UpdateInput{Name: new("updated")}.Request()
+		require.ErrorContains(t, err, "--id が必要")
+	})
+
+	t.Run("request with flags", func(t *testing.T) {
+		_, err := UpdateInput{PlainRequestFlag: plainRequest("{}"), Name: new("updated")}.Request()
+		require.ErrorContains(t, err, "--request と個別フラグ")
+	})
+}
+
+func TestUpdateInputCallRestoresIDFromRequest(t *testing.T) {
+	api := &updateAPITestDouble{result: &iaas.Icon{Name: "updated"}}
+	result, err := UpdateInput{}.Call(context.Background(), api, &UpdateRequest{ID: 123})
+	require.NoError(t, err)
+	require.Equal(t, types.ID(123), result.(*iaas.Icon).ID)
+}
+
+func TestUpdateInputCallRejectsEmptyResult(t *testing.T) {
+	api := &updateAPITestDouble{}
+	_, err := UpdateInput{}.Call(context.Background(), api, &UpdateRequest{ID: 123})
+	require.ErrorContains(t, err, "returned no result")
 }
 
 func TestReadImageFileEncodesExactFileBytes(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "icon.jpg")
 	input := []byte{0xff, 0xd8, 0xff, 0xd9}
-	if err := os.WriteFile(path, input, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(path, input, 0o600))
 	got, err := readImageFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := base64.StdEncoding.EncodeToString(input); got != want {
-		t.Fatalf("encoded image = %q, want %q", got, want)
-	}
-}
-
-func TestFindCommandAllowsUnfilteredList(t *testing.T) {
-	var got *FindRequest
-	api := &findAPITestDouble{find: func(request *FindRequest) ([]*iaas.Icon, error) {
-		got = request
-		return []*iaas.Icon{}, nil
-	}}
-	command := FindCommand{
-		factory: func() (API, error) { return api, nil },
-		runtime: testRuntime(),
-	}
-	if err := command.Run(&kong.Context{}); err != nil {
-		t.Fatal(err)
-	}
-	if got == nil || got.Count != 0 || got.From != 0 {
-		t.Fatalf("FindRequest = %+v, want empty request for unfiltered listing", got)
-	}
-}
-
-func TestFindCommandRejectsRequestAndFlagsTogether(t *testing.T) {
-	command := FindCommand{
-		Request: stringPointer(`{"Names":["icon"]}`),
-		Count:   intPointer(1),
-		runtime: testRuntime(),
-		factory: func() (API, error) {
-			t.Fatal("API factory called for mixed input")
-			return nil, nil
-		},
-	}
-	if err := command.Run(&kong.Context{}); err == nil || !strings.Contains(err.Error(), "--request と個別フラグ") {
-		t.Fatalf("error = %v, want mixed-input error", err)
-	}
-}
-
-func TestUpdateCommandPreservesIDInSDKResponse(t *testing.T) {
-	api := &updateAPITestDouble{result: &iaas.Icon{Name: "updated"}}
-	var output any
-	command := UpdateCommand{
-		ID:   int64Pointer(123),
-		Name: stringPointer("updated"),
-		factory: func() (API, error) {
-			return api, nil
-		},
-		runtime: core.Runtime{
-			ValidateOutput: func(*kong.Context) error { return nil },
-			WriteOutput: func(_ *kong.Context, value any) error {
-				output = value
-				return nil
-			},
-		},
-	}
-	if err := command.Run(&kong.Context{}); err != nil {
-		t.Fatal(err)
-	}
-	if api.request == nil || api.request.ID != 123 || api.request.Name == nil || *api.request.Name != "updated" {
-		t.Fatalf("UpdateRequest = %+v", api.request)
-	}
-	if result, ok := output.(*iaas.Icon); !ok || result.ID != 123 {
-		t.Fatalf("Update output = %#v, want Icon ID restored from request", output)
-	}
-}
-
-type findAPITestDouble struct {
-	API
-	find func(*FindRequest) ([]*iaas.Icon, error)
-}
-
-func (api *findAPITestDouble) FindWithContext(_ context.Context, request *FindRequest) ([]*iaas.Icon, error) {
-	return api.find(request)
+	require.NoError(t, err)
+	require.Equal(t, base64.StdEncoding.EncodeToString(input), got)
 }
 
 type updateAPITestDouble struct {
 	API
-	request *UpdateRequest
-	result  *iaas.Icon
+	result *iaas.Icon
 }
 
-func (api *updateAPITestDouble) UpdateWithContext(_ context.Context, request *UpdateRequest) (*iaas.Icon, error) {
-	api.request = request
+func (api *updateAPITestDouble) UpdateWithContext(_ context.Context, _ *UpdateRequest) (*iaas.Icon, error) {
 	return api.result, nil
 }
 
-func testRuntime() core.Runtime {
-	return core.Runtime{
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput:    func(*kong.Context, any) error { return nil },
-	}
+// plainRequest は、--request の値を持つ入力の宣言を返します。
+func plainRequest(value string) core.PlainRequestFlag {
+	return core.PlainRequestFlag{Request: &value}
 }
 
-func stringPointer(value string) *string {
-	return &value
+// findOpTestDouble は、検索の呼び出しで受け取った条件を記録する SDK 操作です。
+type findOpTestDouble struct {
+	iaas.IconAPI
+	condition *iaas.FindCondition
 }
 
-func intPointer(value int) *int {
-	return &value
+func (op *findOpTestDouble) Find(_ context.Context, condition *iaas.FindCondition) (*iaas.IconFindResult, error) {
+	op.condition = condition
+	return &iaas.IconFindResult{Icons: []*iaas.Icon{{ID: 1}}}, nil
 }
 
-func int64Pointer(value int64) *int64 {
-	return &value
+func TestSDKAPIFindBuildsSearchCondition(t *testing.T) {
+	op := &findOpTestDouble{}
+	icons, err := (&sdkAPI{op: op}).FindWithContext(t.Context(), &FindRequest{
+		Names: []string{"web", "prod"},
+		Tags:  []string{"env:prod", "team:a"},
+		Scope: "user",
+		Count: 10,
+		From:  20,
+	})
+	require.NoError(t, err)
+	require.Len(t, icons, 1)
+	// 複数の名前とタグは AND 条件、公開範囲は一致条件として検索条件に変換します
+	require.Equal(t, search.Filter{
+		search.Key("Name"):      search.AndEqual("web", "prod"),
+		search.Key("Tags.Name"): search.TagsAndEqual("env:prod", "team:a"),
+		search.Key("Scope"):     search.OrEqual(types.EScope("user")),
+	}, op.condition.Filter)
+	require.Equal(t, 10, op.condition.Count)
+	require.Equal(t, 20, op.condition.From)
+
+	// 条件を指定しない検索では、絞り込みを設定しません
+	_, err = (&sdkAPI{op: op}).FindWithContext(t.Context(), &FindRequest{})
+	require.NoError(t, err)
+	require.Nil(t, op.condition.Filter)
 }

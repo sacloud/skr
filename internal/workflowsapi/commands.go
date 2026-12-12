@@ -26,7 +26,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
@@ -40,93 +39,74 @@ type Commands struct {
 	Subscription WorkflowSubscriptionCommands `embed:""`
 }
 
-// --- Runtime の出力処理ラッパー ---
-
-// --- workflow: create-workflow ---
-
-type WorkflowCreateCommand struct {
-	Request         *string  `help:"個別フラグと併用不可。CreateWorkflowReq JSON を直接または @path.json、- (標準入力) で指定します。ServicePrincipalId は JSON でのみ指定できます。"`
-	Name            *string  `name:"name" help:"必須: ワークフロー名。例: daily-backup"`
-	RunbookFile     *string  `name:"runbook-file" help:"必須: Runbook (YAML) のファイル。- の場合は標準入力から読み込みます。"`
-	Description     *string  `name:"description" help:"任意: ワークフローの説明。"`
-	Publish         *bool    `name:"publish" help:"任意: 作成後に公開します。未指定時は非公開で作成します。"`
-	Logging         *bool    `name:"logging" help:"任意: 実行ログの記録を有効にします。"`
-	Tags            []string `name:"tags" sep:"none" help:"任意: 設定するタグ。--tags 名前 の形式で繰り返し指定します。"`
-	RevisionAlias   *string  `name:"revision-alias" help:"任意: 作成時の Runbook リビジョンに付けるエイリアス。"`
-	ConcurrencyMode *string  `name:"concurrency-mode" help:"任意: 同時実行の制御方法。parallel、lock、queue のいずれか。"`
-	factory         WorkflowAPIFactory
-	runtime         core.Runtime
+// WorkflowCreateInput は create-workflow の入力です。
+// --request は、従来どおり JSON の直接指定も受け付けます。
+type WorkflowCreateInput struct {
+	core.PlainRequestFlag `set:"request_help=CreateWorkflowReq の項目 (Name、Runbook、Description、Publish、Logging、Tags、RevisionAlias、ConcurrencyMode、ServicePrincipalId) を指定できます。ServicePrincipalId は JSON でのみ指定できます。"`
+	Name                  *string  `name:"name" help:"必須: ワークフロー名。例: daily-backup"`
+	RunbookFile           *string  `name:"runbook-file" help:"必須: Runbook (YAML) のファイル。- の場合は標準入力から読み込みます。"`
+	Description           *string  `name:"description" help:"任意: ワークフローの説明。"`
+	Publish               *bool    `name:"publish" help:"任意: 作成後に公開します。未指定時は非公開で作成します。"`
+	Logging               *bool    `name:"logging" help:"任意: 実行ログの記録を有効にします。"`
+	Tags                  []string `name:"tags" sep:"none" help:"任意: 設定するタグ。--tags 名前 の形式で繰り返し指定します。"`
+	RevisionAlias         *string  `name:"revision-alias" help:"任意: 作成時の Runbook リビジョンに付けるエイリアス。"`
+	ConcurrencyMode       *string  `name:"concurrency-mode" help:"任意: 同時実行の制御方法。parallel、lock、queue のいずれか。"`
 }
 
-func (c *WorkflowCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	flags := c.Name != nil || c.RunbookFile != nil || c.Description != nil ||
-		c.Publish != nil || c.Logging != nil || c.ConcurrencyMode != nil ||
-		c.RevisionAlias != nil || len(c.Tags) != 0
-	if c.Request != nil && flags {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
-
+// Request は、--request の JSON または個別フラグから作成リクエストを組み立てます。
+func (in WorkflowCreateInput) Request() (*v1.CreateWorkflowReq, error) {
 	var request v1.CreateWorkflowReq
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, &request); err != nil {
-			return err
-		}
-	} else {
-		if c.Name == nil || *c.Name == "" {
-			return fmt.Errorf("--name が必要です (--request JSON も指定できます)")
-		}
-		if c.RunbookFile == nil || *c.RunbookFile == "" {
-			return fmt.Errorf("--runbook-file が必要です (--request JSON も指定できます)")
-		}
-		runbook, err := readRunbookFile(*c.RunbookFile)
-		if err != nil {
-			return err
-		}
-		request = v1.CreateWorkflowReq{
-			Name:    *c.Name,
-			Runbook: runbook,
-			Publish: c.Publish != nil && *c.Publish,
-			Logging: c.Logging != nil && *c.Logging,
-		}
-		if c.Description != nil {
-			request.Description = v1.NewOptString(*c.Description)
-		}
-		if c.RevisionAlias != nil {
-			request.RevisionAlias = v1.NewOptString(*c.RevisionAlias)
-		}
-		if c.ConcurrencyMode != nil {
-			if err := validateConcurrencyModeValue(*c.ConcurrencyMode); err != nil {
-				return err
-			}
-			request.ConcurrencyMode = NewOptWorkflowConcurrencyMode(*c.ConcurrencyMode)
-		}
-		if len(c.Tags) != 0 {
-			tags := make([]v1.CreateWorkflowReqTagsItem, 0, len(c.Tags))
-			for _, name := range c.Tags {
-				tags = append(tags, v1.CreateWorkflowReqTagsItem{Name: name})
-			}
-			request.Tags = tags
-		}
+	flagsSet := in.Name != nil || in.RunbookFile != nil || in.Description != nil ||
+		in.Publish != nil || in.Logging != nil || in.ConcurrencyMode != nil ||
+		in.RevisionAlias != nil || len(in.Tags) != 0
+	decoded, err := in.DecodeRequest(&request, flagsSet)
+	if err != nil {
+		return nil, err
 	}
+	if decoded {
+		return &request, nil
+	}
+	if in.Name == nil || *in.Name == "" {
+		return nil, fmt.Errorf("--name が必要です (--request JSON も指定できます)")
+	}
+	if in.RunbookFile == nil || *in.RunbookFile == "" {
+		return nil, fmt.Errorf("--runbook-file が必要です (--request JSON も指定できます)")
+	}
+	runbook, err := readRunbookFile(*in.RunbookFile)
+	if err != nil {
+		return nil, err
+	}
+	request = v1.CreateWorkflowReq{
+		Name:    *in.Name,
+		Runbook: runbook,
+		Publish: in.Publish != nil && *in.Publish,
+		Logging: in.Logging != nil && *in.Logging,
+	}
+	if in.Description != nil {
+		request.Description = v1.NewOptString(*in.Description)
+	}
+	if in.RevisionAlias != nil {
+		request.RevisionAlias = v1.NewOptString(*in.RevisionAlias)
+	}
+	if in.ConcurrencyMode != nil {
+		if err := validateConcurrencyModeValue(*in.ConcurrencyMode); err != nil {
+			return nil, err
+		}
+		request.ConcurrencyMode = NewOptWorkflowConcurrencyMode(*in.ConcurrencyMode)
+	}
+	if len(in.Tags) != 0 {
+		tags := make([]v1.CreateWorkflowReqTagsItem, 0, len(in.Tags))
+		for _, name := range in.Tags {
+			tags = append(tags, v1.CreateWorkflowReqTagsItem{Name: name})
+		}
+		request.Tags = tags
+	}
+	return &request, nil
+}
 
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	workflow, err := op.Create(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, workflow)
+// Call はワークフローを作成します。
+func (in WorkflowCreateInput) Call(ctx context.Context, api WorkflowAPI, request *v1.CreateWorkflowReq) (any, error) {
+	return api.Create(ctx, *request)
 }
 
 // validateConcurrencyModeValue は create-workflow の --concurrency-mode の値を検証します。
@@ -159,111 +139,83 @@ func readRunbookFile(path string) (string, error) {
 	return string(data), nil
 }
 
-// --- revision: create-revision ---
-
-type WorkflowRevisionCreateCommand struct {
-	WorkflowID    string  `arg:"" name:"workflow-id" help:"リビジョンを登録するワークフロー ID。"`
-	Request       *string `help:"個別フラグと併用不可。CreateRevisionReq JSON を直接または @path.json、- (標準入力) で指定します。Runbook には Runbook (YAML) 全文を指定します。"`
-	RunbookFile   *string `name:"runbook-file" help:"必須: Runbook (YAML) のファイル。- の場合は標準入力から読み込みます。"`
-	RevisionAlias *string `name:"revision-alias" help:"任意: 登録するリビジョンに付けるエイリアス。"`
-	factory       WorkflowRevisionAPIFactory
-	runtime       core.Runtime
+// WorkflowRevisionCreateInput は create-revision の入力です。
+// --request は、従来どおり JSON の直接指定も受け付けます。
+type WorkflowRevisionCreateInput struct {
+	core.PlainRequestFlag `set:"request_help=CreateRevisionReq の項目 (Runbook、RevisionAlias) を指定できます。Runbook には Runbook (YAML) 全文を指定します。"`
+	WorkflowID            string  `arg:"" name:"workflow-id" help:"リビジョンを登録するワークフロー ID。"`
+	RunbookFile           *string `name:"runbook-file" help:"必須: Runbook (YAML) のファイル。- の場合は標準入力から読み込みます。"`
+	RevisionAlias         *string `name:"revision-alias" help:"任意: 登録するリビジョンに付けるエイリアス。"`
 }
 
-func (c *WorkflowRevisionCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	flags := c.RunbookFile != nil || c.RevisionAlias != nil
-	if c.Request != nil && flags {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
-
+// Request は、--request の JSON または個別フラグから作成リクエストを組み立てます。
+func (in WorkflowRevisionCreateInput) Request() (*v1.CreateRevisionReq, error) {
 	var request v1.CreateRevisionReq
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, &request); err != nil {
-			return err
-		}
-	} else {
-		if c.RunbookFile == nil || *c.RunbookFile == "" {
-			return fmt.Errorf("--runbook-file が必要です (--request JSON も指定できます)")
-		}
-		runbook, err := readRunbookFile(*c.RunbookFile)
-		if err != nil {
-			return err
-		}
-		request = v1.CreateRevisionReq{Runbook: runbook}
-		if c.RevisionAlias != nil {
-			request.RevisionAlias = v1.NewOptString(*c.RevisionAlias)
-		}
-	}
-
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	flagsSet := in.RunbookFile != nil || in.RevisionAlias != nil
+	decoded, err := in.DecodeRequest(&request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	revision, err := op.Create(context.Background(), c.WorkflowID, request)
+	if decoded {
+		return &request, nil
+	}
+	if in.RunbookFile == nil || *in.RunbookFile == "" {
+		return nil, fmt.Errorf("--runbook-file が必要です (--request JSON も指定できます)")
+	}
+	runbook, err := readRunbookFile(*in.RunbookFile)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return c.runtime.Output(ctx, revision)
+	request = v1.CreateRevisionReq{Runbook: runbook}
+	if in.RevisionAlias != nil {
+		request.RevisionAlias = v1.NewOptString(*in.RevisionAlias)
+	}
+	return &request, nil
 }
 
-// --- revision: list-revisions ---
+// Call はワークフローに Runbook リビジョンを登録します。
+func (in WorkflowRevisionCreateInput) Call(ctx context.Context, api WorkflowRevisionAPI, request *v1.CreateRevisionReq) (any, error) {
+	return api.Create(ctx, in.WorkflowID, *request)
+}
 
-type WorkflowRevisionListCommand struct {
+// WorkflowRevisionListInput は list-revisions の入力です。query params だけを受け取るため、--request はありません。
+type WorkflowRevisionListInput struct {
+	core.NoRequestJSON
 	WorkflowID string  `arg:"" name:"workflow-id" help:"リビジョンを一覧表示するワークフロー ID。"`
 	Page       *int    `name:"page" help:"任意: ページ番号。"`
 	PageLimit  *int    `name:"page-limit" help:"任意: 1 ページあたりの取得件数。"`
 	SortBy     *string `name:"sort-by" help:"任意: ソートに使うプロパティ。createdAt、updatedAt、id のいずれか。"`
 	Order      *string `name:"order" help:"任意: ソートの順序。asc または desc。"`
 	Published  *bool   `name:"published" help:"任意: 公開状態で絞り込みます。"`
-	factory    WorkflowRevisionAPIFactory
-	runtime    core.Runtime
 }
 
-func (c *WorkflowRevisionListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
+// Request は、個別フラグから一覧のパラメータを組み立てて列挙値を検証します。
+func (in WorkflowRevisionListInput) Request() (*v1.ListRevisionsParams, error) {
+	request := v1.ListRevisionsParams{ID: in.WorkflowID}
+	if in.Page != nil {
+		request.Page = v1.NewOptInt(*in.Page)
 	}
-	request := v1.ListRevisionsParams{ID: c.WorkflowID}
-	if c.Page != nil {
-		request.Page = v1.NewOptInt(*c.Page)
+	if in.PageLimit != nil {
+		request.PageLimit = v1.NewOptInt(*in.PageLimit)
 	}
-	if c.PageLimit != nil {
-		request.PageLimit = v1.NewOptInt(*c.PageLimit)
+	if in.SortBy != nil {
+		request.SortBy = NewOptRevisionSortBy(*in.SortBy)
 	}
-	if c.SortBy != nil {
-		request.SortBy = NewOptRevisionSortBy(*c.SortBy)
+	if in.Order != nil {
+		request.Order = NewOptRevisionOrder(*in.Order)
 	}
-	if c.Order != nil {
-		request.Order = NewOptRevisionOrder(*c.Order)
-	}
-	if c.Published != nil {
-		request.Published = v1.NewOptBool(*c.Published)
+	if in.Published != nil {
+		request.Published = v1.NewOptBool(*in.Published)
 	}
 	if err := validateRevisionListRequest(&request); err != nil {
-		return err
+		return nil, err
 	}
+	return &request, nil
+}
 
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call はワークフローのリビジョンを一覧表示します。
+func (in WorkflowRevisionListInput) Call(ctx context.Context, api WorkflowRevisionAPI, request *v1.ListRevisionsParams) (any, error) {
+	return api.List(ctx, *request)
 }
 
 // validateRevisionListRequest は list-revisions の列挙値フラグを検証します。
@@ -285,70 +237,53 @@ func validateRevisionListRequest(request *v1.ListRevisionsParams) error {
 	return nil
 }
 
-// --- execution: create-execution ---
-
-type WorkflowExecutionCreateCommand struct {
-	WorkflowID    string  `arg:"" name:"workflow-id" help:"実行するワークフロー ID。"`
-	Request       *string `help:"個別フラグと併用不可。CreateExecutionReq JSON を直接または @path.json、- (標準入力) で指定します。RevisionId、RevisionAlias、Args、Name を指定できます。"`
-	RevisionID    *int    `name:"revision-id" help:"任意: 実行するリビジョン番号。--revision-alias と同時に指定できません。"`
-	RevisionAlias *string `name:"revision-alias" help:"任意: 実行するリビジョンのエイリアス。--revision-id と同時に指定できません。"`
-	Args          *string `name:"args" help:"任意: 実行時に Runbook へ渡す JSON。JSON 文字列を直接指定するか、@path.json、- (標準入力) で読み込みます。秘密情報を含む値は @path または - (標準入力) で指定してください。"`
-	Name          *string `name:"name" help:"任意: 実行の名前。"`
-	factory       WorkflowExecutionAPIFactory
-	runtime       core.Runtime
+// WorkflowExecutionCreateInput は create-execution の入力です。
+// --request は、従来どおり JSON の直接指定も受け付けます。
+type WorkflowExecutionCreateInput struct {
+	core.PlainRequestFlag `set:"request_help=CreateExecutionReq の項目 (RevisionId、RevisionAlias、Args、Name) を指定できます。"`
+	WorkflowID            string  `arg:"" name:"workflow-id" help:"実行するワークフロー ID。"`
+	RevisionID            *int    `name:"revision-id" help:"任意: 実行するリビジョン番号。--revision-alias と同時に指定できません。"`
+	RevisionAlias         *string `name:"revision-alias" help:"任意: 実行するリビジョンのエイリアス。--revision-id と同時に指定できません。"`
+	Args                  *string `name:"args" help:"任意: 実行時に Runbook へ渡す JSON。JSON 文字列を直接指定するか、@path.json、- (標準入力) で読み込みます。秘密情報を含む値は @path または - (標準入力) で指定してください。"`
+	Name                  *string `name:"name" help:"任意: 実行の名前。"`
 }
 
-func (c *WorkflowExecutionCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	flags := c.RevisionID != nil || c.RevisionAlias != nil || c.Args != nil || c.Name != nil
-	if c.Request != nil && flags {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
-
+// Request は、--request の JSON または個別フラグから実行リクエストを組み立てます。
+func (in WorkflowExecutionCreateInput) Request() (*v1.OptCreateExecutionReq, error) {
 	var request v1.CreateExecutionReq
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
+	flagsSet := in.RevisionID != nil || in.RevisionAlias != nil || in.Args != nil || in.Name != nil
+	decoded, err := in.DecodeRequest(&request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
+		if in.RevisionID != nil && in.RevisionAlias != nil {
+			return nil, fmt.Errorf("--revision-id と --revision-alias は同時に指定できません")
 		}
-		if err := c.runtime.DecodeRequest(*c.Request, &request); err != nil {
-			return err
-		}
-	} else {
-		if c.RevisionID != nil && c.RevisionAlias != nil {
-			return fmt.Errorf("--revision-id と --revision-alias は同時に指定できません")
-		}
-		if c.Args != nil {
-			args, err := readArgsValue(*c.Args)
+		if in.Args != nil {
+			args, err := readArgsValue(*in.Args)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			request.Args = v1.NewOptString(args)
 		}
-		if c.RevisionID != nil {
-			request.RevisionId = v1.NewOptInt(*c.RevisionID)
+		if in.RevisionID != nil {
+			request.RevisionId = v1.NewOptInt(*in.RevisionID)
 		}
-		if c.RevisionAlias != nil {
-			request.RevisionAlias = v1.NewOptString(*c.RevisionAlias)
+		if in.RevisionAlias != nil {
+			request.RevisionAlias = v1.NewOptString(*in.RevisionAlias)
 		}
-		if c.Name != nil {
-			request.Name = v1.NewOptString(*c.Name)
+		if in.Name != nil {
+			request.Name = v1.NewOptString(*in.Name)
 		}
 	}
+	opt := v1.NewOptCreateExecutionReq(request)
+	return &opt, nil
+}
 
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	execution, err := op.Create(context.Background(), c.WorkflowID, v1.NewOptCreateExecutionReq(request))
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, execution)
+// Call はワークフローを実行します。
+func (in WorkflowExecutionCreateInput) Call(ctx context.Context, api WorkflowExecutionAPI, request *v1.OptCreateExecutionReq) (any, error) {
+	return api.Create(ctx, in.WorkflowID, *request)
 }
 
 // readArgsValue は --args の値を受け取ります。@path と - (標準入力) でファイルから読み込み、
@@ -382,97 +317,75 @@ func readArgsValue(input string) (string, error) {
 	return string(data), nil
 }
 
-// --- execution: list-executions ---
-
-type WorkflowExecutionListCommand struct {
+// WorkflowExecutionListInput は list-executions の入力です。query params だけを受け取るため、--request はありません。
+type WorkflowExecutionListInput struct {
+	core.NoRequestJSON
 	WorkflowID string  `arg:"" name:"workflow-id" help:"実行を一覧表示するワークフロー ID。"`
 	Page       *int    `name:"page" help:"任意: ページ番号。"`
 	PageLimit  *int    `name:"page-limit" help:"任意: 1 ページあたりの取得件数。"`
 	Order      *string `name:"order" help:"任意: ソートの順序。asc または desc。"`
-	factory    WorkflowExecutionAPIFactory
-	runtime    core.Runtime
 }
 
-func (c *WorkflowExecutionListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
+// Request は、個別フラグから一覧のパラメータを組み立てて列挙値を検証します。
+func (in WorkflowExecutionListInput) Request() (*v1.ListExecutionsParams, error) {
+	request := v1.ListExecutionsParams{ID: in.WorkflowID}
+	if in.Page != nil {
+		request.Page = v1.NewOptInt(*in.Page)
 	}
-	request := v1.ListExecutionsParams{ID: c.WorkflowID}
-	if c.Page != nil {
-		request.Page = v1.NewOptInt(*c.Page)
+	if in.PageLimit != nil {
+		request.PageLimit = v1.NewOptInt(*in.PageLimit)
 	}
-	if c.PageLimit != nil {
-		request.PageLimit = v1.NewOptInt(*c.PageLimit)
-	}
-	if c.Order != nil {
-		request.Order = NewOptExecutionOrder(*c.Order)
+	if in.Order != nil {
+		request.Order = NewOptExecutionOrder(*in.Order)
 	}
 	if request.Order.Set {
 		switch request.Order.Value {
 		case v1.ListExecutionsOrderAsc, v1.ListExecutionsOrderDesc:
 		default:
-			return fmt.Errorf("--order には asc または desc を指定してください")
+			return nil, fmt.Errorf("--order には asc または desc を指定してください")
 		}
 	}
-
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return &request, nil
 }
 
-// --- execution: list-execution-histories ---
+// Call はワークフローの実行を一覧表示します。
+func (in WorkflowExecutionListInput) Call(ctx context.Context, api WorkflowExecutionAPI, request *v1.ListExecutionsParams) (any, error) {
+	return api.List(ctx, *request)
+}
 
-type WorkflowExecutionListHistoryCommand struct {
+// WorkflowExecutionListHistoryInput は list-execution-histories の入力です。query params だけを受け取るため、--request はありません。
+type WorkflowExecutionListHistoryInput struct {
+	core.NoRequestJSON
 	WorkflowID  string  `arg:"" name:"workflow-id" help:"実行が属するワークフロー ID。"`
 	ExecutionID string  `arg:"" name:"execution-id" help:"履歴を見る実行 ID。create-execution の出力にある ExecutionId。"`
 	Page        *int    `name:"page" help:"任意: ページ番号。"`
 	PageLimit   *int    `name:"page-limit" help:"任意: 1 ページあたりの取得件数。"`
 	SortOrder   *string `name:"sort-order" help:"任意: ソートの順序。asc または desc。"`
-	factory     WorkflowExecutionAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *WorkflowExecutionListHistoryCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
+// Request は、個別フラグから一覧のパラメータを組み立てて列挙値を検証します。
+func (in WorkflowExecutionListHistoryInput) Request() (*v1.ListExecutionHistoriesParams, error) {
+	request := v1.ListExecutionHistoriesParams{ID: in.WorkflowID, ExecutionId: in.ExecutionID}
+	if in.Page != nil {
+		request.Page = v1.NewOptInt(*in.Page)
 	}
-	request := v1.ListExecutionHistoriesParams{ID: c.WorkflowID, ExecutionId: c.ExecutionID}
-	if c.Page != nil {
-		request.Page = v1.NewOptInt(*c.Page)
+	if in.PageLimit != nil {
+		request.PageLimit = v1.NewOptInt(*in.PageLimit)
 	}
-	if c.PageLimit != nil {
-		request.PageLimit = v1.NewOptInt(*c.PageLimit)
-	}
-	if c.SortOrder != nil {
-		request.SortOrder = NewOptExecutionHistorySortOrder(*c.SortOrder)
+	if in.SortOrder != nil {
+		request.SortOrder = NewOptExecutionHistorySortOrder(*in.SortOrder)
 	}
 	if request.SortOrder.Set {
 		switch request.SortOrder.Value {
 		case v1.ListExecutionHistoriesSortOrderAsc, v1.ListExecutionHistoriesSortOrderDesc:
 		default:
-			return fmt.Errorf("--sort-order には asc または desc を指定してください")
+			return nil, fmt.Errorf("--sort-order には asc または desc を指定してください")
 		}
 	}
+	return &request, nil
+}
 
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListHistory(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call は実行のステップ履歴を一覧表示します。
+func (in WorkflowExecutionListHistoryInput) Call(ctx context.Context, api WorkflowExecutionAPI, request *v1.ListExecutionHistoriesParams) (any, error) {
+	return api.ListHistory(ctx, *request)
 }

@@ -20,11 +20,11 @@ type ServicePrincipalCommands struct {
 	Update     core.Command[ServicePrincipalAPI, *serviceprincipal.UpdateParams, ServicePrincipalUpdateInput]     "cmd:\"\" name:\"update-service-principal\" help:\"サービスプリンシパルの名前と説明を更新します。名前と説明は必須です。\""
 	Delete     core.Command[ServicePrincipalAPI, core.NoRequest, ServicePrincipalDeleteInput]                     "cmd:\"\" name:\"delete-service-principal\" help:\"ID を指定してサービスプリンシパルを削除します。\""
 	ListKeys   core.Command[ServicePrincipalAPI, *serviceprincipal.ListKeysParams, ServicePrincipalListKeysInput] "cmd:\"\" name:\"list-service-principal-keys\" help:\"サービスプリンシパルに登録されたキーを一覧表示します。\""
-	UploadKey  ServicePrincipalUploadKeyCommand                                                                   "cmd:\"\" name:\"upload-service-principal-key\" help:\"サービスプリンシパルに PEM 形式の RSA 公開鍵（2048～4096 ビット）を登録します。公開鍵は --public-key-file で読み込みます。\""
+	UploadKey  core.Command[ServicePrincipalAPI, v1.ServiceprincipalKeyPublicKey, ServicePrincipalUploadKeyInput] "cmd:\"\" name:\"upload-service-principal-key\" help:\"サービスプリンシパルに PEM 形式の RSA 公開鍵（2048～4096 ビット）を登録します。公開鍵は --public-key-file で読み込みます。\""
 	EnableKey  core.Command[ServicePrincipalAPI, core.NoRequest, ServicePrincipalEnableKeyInput]                  "cmd:\"\" name:\"enable-service-principal-key\" help:\"指定したサービスプリンシパルキーを有効化します。\""
 	DisableKey core.Command[ServicePrincipalAPI, core.NoRequest, ServicePrincipalDisableKeyInput]                 "cmd:\"\" name:\"disable-service-principal-key\" help:\"指定したサービスプリンシパルキーを無効化します。\""
 	DeleteKey  core.Command[ServicePrincipalAPI, core.NoRequest, ServicePrincipalDeleteKeyInput]                  "cmd:\"\" name:\"delete-service-principal-key\" help:\"指定したサービスプリンシパルキーを削除します。\""
-	IssueToken ServicePrincipalIssueTokenCommand                                                                  "cmd:\"\" name:\"issue-service-principal-token\" help:\"登録済み公開鍵に対応する秘密鍵で署名した JWT アサーションからアクセストークンを発行します。アサーションは --assertion-file で読み込み、発行されたトークンは秘密情報として扱います。\""
+	IssueToken core.Command[ServicePrincipalAPI, string, ServicePrincipalIssueTokenInput]                         "cmd:\"\" name:\"issue-service-principal-token\" help:\"登録済み公開鍵に対応する秘密鍵で署名した JWT アサーションからアクセストークンを発行します。アサーションは --assertion-file で読み込み、発行されたトークンは秘密情報として扱います。\""
 }
 
 type ServicePrincipalAPI interface {
@@ -51,13 +51,11 @@ func NewServicePrincipalCommands(runtime core.Runtime, factory ServicePrincipalA
 	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
 	core.Bind(&commands.ListKeys, runtime, factory)
-	commands.UploadKey.runtime = runtime
-	commands.UploadKey.factory = factory
+	core.Bind(&commands.UploadKey, runtime, factory)
 	core.Bind(&commands.EnableKey, runtime, factory)
 	core.Bind(&commands.DisableKey, runtime, factory)
 	core.Bind(&commands.DeleteKey, runtime, factory)
-	commands.IssueToken.runtime = runtime
-	commands.IssueToken.factory = factory
+	core.Bind(&commands.IssueToken, runtime, factory)
 	return commands
 }
 

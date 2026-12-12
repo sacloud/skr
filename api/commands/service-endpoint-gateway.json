@@ -35,7 +35,7 @@
       "request_type": "v1.ModelsApplianceCreateServiceEndpointGatewayRequest",
       "request_by_value": true,
       "response_type": "*v1.ModelsApplianceCreateServiceEndpointGatewayResponseBody",
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "create-service-endpoint-gateway"
     },
     {

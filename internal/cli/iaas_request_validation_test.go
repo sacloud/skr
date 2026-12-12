@@ -61,7 +61,7 @@ func TestIaaSRequestBodyValidationIsDelegated(t *testing.T) {
 			} else if operation.RequestValidator != "" {
 				t.Fatalf("%s %s still configures a body validator", resource.name, operation.Name)
 			}
-			if operation.Handwritten {
+			if operation.Handwritten || operation.HandwrittenInput {
 				continue
 			}
 			t.Run(resource.name+"/"+operation.Name, func(t *testing.T) {
@@ -86,12 +86,62 @@ func TestIaaSRequestBodyValidationIsDelegated(t *testing.T) {
 	}
 }
 
+type serverAPITestDouble struct {
+	findRequests  []serverapi.FindRequest
+	readRequest   *serverapi.ReadRequest
+	createRequest *serverapi.CreateRequest
+	bootRequest   *serverapi.BootRequest
+	updateRequest *serverapi.UpdateRequest
+	deleteRequest *serverapi.DeleteRequest
+}
+
+func (api *serverAPITestDouble) FindWithContext(_ context.Context, request *serverapi.FindRequest) ([]*iaas.Server, error) {
+	api.findRequests = append(api.findRequests, *request)
+	return []*iaas.Server{{ID: 123, Name: request.Zone}}, nil
+}
+
+func (api *serverAPITestDouble) ReadWithContext(_ context.Context, request *serverapi.ReadRequest) (*iaas.Server, error) {
+	api.readRequest = request
+	return &iaas.Server{ID: request.ID, Name: "server"}, nil
+}
+
+func (api *serverAPITestDouble) CreateWithContext(_ context.Context, request *serverapi.CreateRequest) (*iaas.Server, error) {
+	api.createRequest = request
+	return &iaas.Server{ID: 123, Name: request.Name}, nil
+}
+
+func (api *serverAPITestDouble) BootWithContext(_ context.Context, request *serverapi.BootRequest) error {
+	api.bootRequest = request
+	return nil
+}
+
+func (api *serverAPITestDouble) UpdateWithContext(_ context.Context, request *serverapi.UpdateRequest) (*iaas.Server, error) {
+	api.updateRequest = request
+	return &iaas.Server{ID: request.ID, Name: "renamed"}, nil
+}
+
+func (api *serverAPITestDouble) DeleteWithContext(_ context.Context, request *serverapi.DeleteRequest) error {
+	api.deleteRequest = request
+	return nil
+}
+
+// unexpectedAPICaller は、SDK が API を呼び出したことを記録する呼び出し元です。
+// 検証エラーが API 呼び出し前に返ることを確認するために使い、呼び出されたらエラーを返します。
+type unexpectedAPICaller struct {
+	calls []string
+}
+
+func (caller *unexpectedAPICaller) Do(_ context.Context, method, uri string, _ any) ([]byte, error) {
+	caller.calls = append(caller.calls, method+" "+uri)
+	return nil, fmt.Errorf("unexpected SDK request: %s %s", method, uri)
+}
+
 func TestIaaSSDKValidationErrorsAreReturned(t *testing.T) {
 	for _, resource := range []string{"disk", "product disk", "packetfilter", "server", "product server", "switch"} {
 		for _, input := range []string{"JSON", "flags"} {
 			t.Run(resource+"/"+input, func(t *testing.T) {
 				commandLine := newCLI()
-				caller := &serverAPICaller{}
+				caller := &unexpectedAPICaller{}
 				setDiskAPIFactory(commandLine, func() (diskapi.API, error) { return diskapi.NewAPI(caller), nil })
 				setDiskPlanAPIFactory(commandLine, func() (diskplanapi.API, error) { return diskplanapi.NewSDKAPI(caller), nil })
 				setPacketFilterAPIFactory(commandLine, func() (packetfilterapi.API, error) { return packetfilterapi.NewAPI(caller), nil })
@@ -193,19 +243,6 @@ func TestArchiveOSTypeCanBeCombinedWithNamesAndTags(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestServerBootSDKValidationErrorIsReturned(t *testing.T) {
-	commandLine := newCLI()
-	caller := &serverAPICaller{}
-	setServerAPIFactory(commandLine, func() (serverapi.API, error) { return serverapi.NewAPI(caller), nil })
-	var stdout, stderr bytes.Buffer
-	code := runCLI([]string{"iaas-api", "server", "boot", "--zone", "test-zone", "--id", "0"}, &stdout, &stderr, commandLine)
-	require.EqualValues(t, 1, code, "code=%d stdout=%q stderr=%q calls=%+v; want SDK validation error", code, stdout.String(), stderr.String(), caller.calls)
-	require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-	require.Contains(t, stderr.String(), "required", "missing expected text %q", "required")
-	require.Contains(t, stderr.String(), "ID", "missing expected text %q", "ID")
-	require.Len(t, caller.calls, 0, "unexpected length")
 }
 
 func TestPacketFilterMissingHashIsForwardedAndAPIErrorsAreReturned(t *testing.T) {

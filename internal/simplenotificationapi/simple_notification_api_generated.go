@@ -12,15 +12,15 @@ import (
 )
 
 type CommonServiceItemCommands struct {
-	List        core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemListInput]                     "cmd:\"\" name:\"list-common-service-items\" help:\"通知先、通知先グループ、ルーティング設定のいずれかを一覧表示します。--provider-class で指定した種別に絞り込みます。\""
-	Read        core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemReadInput]                     "cmd:\"\" name:\"read-common-service-item\" help:\"ID を指定して CommonServiceItem を読み取ります。ID は list-common-service-items の出力で確認できます。\""
-	Create      core.Command[CommonServiceItemAPI, *v1.PostCommonServiceItemRequest, CommonServiceItemCreateInput] "cmd:\"\" name:\"create-common-service-item\" help:\"CommonServiceItem を作成します。--provider-class で指定した種別に応じて Settings を指定します。通知先 (saknoticedestination) は Settings に Type (email または webhook)、Value、任意の Disabled を指定します。メールアドレスは確認が完了するまで送信先として利用できません。メールアドレスや Webhook URL をコマンド引数に含めないでください。通知先グループ (saknoticegroup) は Settings.Destinations に通知先 ID を指定します。ルーティング設定 (saknoticerouting) は Settings にルーティング API の設定を指定します。Provider.Class と ServiceClass は自動設定します。\""
-	Update      core.Command[CommonServiceItemAPI, *v1.PutCommonServiceItemRequest, CommonServiceItemUpdateInput]  "cmd:\"\" name:\"update-common-service-item\" help:\"CommonServiceItem を更新します。Name、Description、Tags、Icon は必須です。値を維持する項目は参照結果から再指定してください。Settings を指定する場合は --provider-class で指定した種別の設定全体を指定します。通知先アドレスは変更できません。\""
-	Delete      core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemDeleteInput]                   "cmd:\"\" name:\"delete-common-service-item\" help:\"ID を指定して CommonServiceItem を削除します。通知先を削除する場合は、グループから参照されている通知先を先にグループ設定から外してください。削除前に対象 ID を確認してください。\""
-	ReadStatus  CommonServiceItemReadStatusCommand                                                                 "cmd:\"\" name:\"check-notification-destination-status\" help:\"通知先の送信可否ステータスを取得します。ステータス確認は通知先専用の操作のため --provider-class は不要です。\""
-	SendMessage CommonServiceItemSendMessageCommand                                                                "cmd:\"\" name:\"send-notification\" help:\"通知先グループにメッセージを送信します。応答は受付結果であり、通知先への到達を保証しません。メッセージ送信は通知先グループ専用の操作のため --provider-class は不要です。\""
-	Reorder     CommonServiceItemReorderCommand                                                                    "cmd:\"\" name:\"reorder-notification-routing\" help:\"ルーティング設定の順序を変更します。順序変更はルーティング設定専用の操作のため --provider-class は不要です。\""
-	ListSource  CommonServiceItemListSourceCommand                                                                 "cmd:\"\" name:\"list-notification-sources\" help:\"ルーティング設定に利用できる通知元を一覧表示します。通知元の一覧はルーティング設定専用の操作のため --provider-class は不要です。\""
+	List        core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemListInput]                           "cmd:\"\" name:\"list-common-service-items\" help:\"通知先、通知先グループ、ルーティング設定のいずれかを一覧表示します。--provider-class で指定した種別に絞り込みます。\""
+	Read        core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemReadInput]                           "cmd:\"\" name:\"read-common-service-item\" help:\"ID を指定して CommonServiceItem を読み取ります。ID は list-common-service-items の出力で確認できます。\""
+	Create      core.Command[CommonServiceItemAPI, *v1.PostCommonServiceItemRequest, CommonServiceItemCreateInput]       "cmd:\"\" name:\"create-common-service-item\" help:\"CommonServiceItem を作成します。--provider-class で指定した種別に応じて Settings を指定します。通知先 (saknoticedestination) は Settings に Type (email または webhook)、Value、任意の Disabled を指定します。メールアドレスは確認が完了するまで送信先として利用できません。メールアドレスや Webhook URL をコマンド引数に含めないでください。通知先グループ (saknoticegroup) は Settings.Destinations に通知先 ID を指定します。ルーティング設定 (saknoticerouting) は Settings にルーティング API の設定を指定します。Provider.Class と ServiceClass は自動設定します。\""
+	Update      core.Command[CommonServiceItemAPI, *v1.PutCommonServiceItemRequest, CommonServiceItemUpdateInput]        "cmd:\"\" name:\"update-common-service-item\" help:\"CommonServiceItem を更新します。Name、Description、Tags、Icon は必須です。値を維持する項目は参照結果から再指定してください。Settings を指定する場合は --provider-class で指定した種別の設定全体を指定します。通知先アドレスは変更できません。\""
+	Delete      core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemDeleteInput]                         "cmd:\"\" name:\"delete-common-service-item\" help:\"ID を指定して CommonServiceItem を削除します。通知先を削除する場合は、グループから参照されている通知先を先にグループ設定から外してください。削除前に対象 ID を確認してください。\""
+	ReadStatus  core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemReadStatusInput]                     "cmd:\"\" name:\"check-notification-destination-status\" help:\"通知先の送信可否ステータスを取得します。ステータス確認は通知先専用の操作のため --provider-class は不要です。\""
+	SendMessage core.Command[CommonServiceItemAPI, *v1.SendNotificationRequest, CommonServiceItemSendMessageInput]       "cmd:\"\" name:\"send-notification\" help:\"通知先グループにメッセージを送信します。応答は受付結果であり、通知先への到達を保証しません。メッセージ送信は通知先グループ専用の操作のため --provider-class は不要です。\""
+	Reorder     core.Command[CommonServiceItemAPI, *v1.ReorderNotificationRoutingRequest, CommonServiceItemReorderInput] "cmd:\"\" name:\"reorder-notification-routing\" help:\"ルーティング設定の順序を変更します。順序変更はルーティング設定専用の操作のため --provider-class は不要です。\""
+	ListSource  core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemListSourceInput]                     "cmd:\"\" name:\"list-notification-sources\" help:\"ルーティング設定に利用できる通知元を一覧表示します。通知元の一覧はルーティング設定専用の操作のため --provider-class は不要です。\""
 }
 
 type CommonServiceItemAPI interface {
@@ -65,14 +65,30 @@ func NewCommonServiceItemCommands(runtime core.Runtime, factory CommonServiceIte
 		}
 		return factory(in.ProviderClass)
 	})
-	commands.ReadStatus.runtime = runtime
-	commands.ReadStatus.factory = factory
-	commands.SendMessage.runtime = runtime
-	commands.SendMessage.factory = factory
-	commands.Reorder.runtime = runtime
-	commands.Reorder.factory = factory
-	commands.ListSource.runtime = runtime
-	commands.ListSource.factory = factory
+	core.BindWithInput(&commands.ReadStatus, runtime, func(in CommonServiceItemReadStatusInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.FactoryArguments())
+	})
+	core.BindWithInput(&commands.SendMessage, runtime, func(in CommonServiceItemSendMessageInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.FactoryArguments())
+	})
+	core.BindWithInput(&commands.Reorder, runtime, func(in CommonServiceItemReorderInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.FactoryArguments())
+	})
+	core.BindWithInput(&commands.ListSource, runtime, func(in CommonServiceItemListSourceInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.FactoryArguments())
+	})
 	return commands
 }
 

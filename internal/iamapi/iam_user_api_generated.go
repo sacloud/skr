@@ -12,10 +12,10 @@ import (
 )
 
 type UserCommands struct {
-	List            UserListCommand                                                 "cmd:\"\" name:\"list-users\" help:\"IAM ユーザーを一覧表示します。--page、--per-page、--ordering で取得範囲と並び順を指定できます。\""
-	Create          UserCreateCommand                                               "cmd:\"\" name:\"create-user\" help:\"IAM ユーザーを作成します。パスワードは --password-file でファイルまたは標準入力から指定します。\""
+	List            core.Command[UserAPI, *user.ListParams, UserListInput]          "cmd:\"\" name:\"list-users\" help:\"IAM ユーザーを一覧表示します。--page、--per-page、--ordering で取得範囲と並び順を指定できます。\""
+	Create          core.Command[UserAPI, *user.CreateParams, UserCreateInput]      "cmd:\"\" name:\"create-user\" help:\"IAM ユーザーを作成します。パスワードは --password-file でファイルまたは標準入力から指定します。\""
 	Read            core.Command[UserAPI, core.NoRequest, UserReadInput]            "cmd:\"\" name:\"read-user\" help:\"ID を指定して IAM ユーザーを読み取ります。\""
-	Update          UserUpdateCommand                                               "cmd:\"\" name:\"update-user\" help:\"IAM ユーザーの名前、説明、パスワードを更新します。名前と説明は必須です。パスワードは --password-file を指定した場合のみ変更します。\""
+	Update          core.Command[UserAPI, *user.UpdateParams, UserUpdateInput]      "cmd:\"\" name:\"update-user\" help:\"IAM ユーザーの名前、説明、パスワードを更新します。名前と説明は必須です。パスワードは --password-file を指定した場合のみ変更します。\""
 	Delete          core.Command[UserAPI, core.NoRequest, UserDeleteInput]          "cmd:\"\" name:\"delete-user\" help:\"ID を指定して IAM ユーザーを削除します。\""
 	RegisterEmail   core.Command[UserAPI, core.NoRequest, UserRegisterEmailInput]   "cmd:\"\" name:\"register-email\" help:\"ユーザーのメールアドレスを登録します。作成時の --email は SSO の外部 IdP ログインで使うメールアドレスで、この操作とは別の項目です。\""
 	UnregisterEmail core.Command[UserAPI, core.NoRequest, UserUnregisterEmailInput] "cmd:\"\" name:\"unregister-email\" help:\"ユーザーのメールアドレスの登録を解除します。\""
@@ -35,13 +35,10 @@ type UserAPIFactory func() (UserAPI, error)
 
 func NewUserCommands(runtime core.Runtime, factory UserAPIFactory) UserCommands {
 	var commands UserCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
+	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
 	core.Bind(&commands.RegisterEmail, runtime, factory)
 	core.Bind(&commands.UnregisterEmail, runtime, factory)
