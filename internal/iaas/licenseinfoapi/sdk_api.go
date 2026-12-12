@@ -30,7 +30,7 @@ func NewSDKAPI(caller iaas.APICaller) API {
 }
 
 func (api *sdkAPI) FindWithContext(ctx context.Context, request *FindRequest) (*FindResult, error) {
-	result, err := api.op.Find(ctx, request.findCondition())
+	result, err := api.op.Find(ctx, request.FindCondition())
 	if err != nil {
 		return nil, err
 	}
