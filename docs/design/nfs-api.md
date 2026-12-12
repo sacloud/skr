@@ -27,7 +27,7 @@
 
 `delete` は手書きの `DeleteWithContext` で実装し、電源状態を考慮したワークフロー (起動中なら `--force` で強制停止してから削除) を行います。生成コードからはこの `DeleteWithContext` が呼び出されます。
 
-生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/iaas/nfsapi/commands_test.go` と `sdk_api_test.go` で確認します。CLI 登録とヘルプは `internal/cli/nfs_test.go` で確認します (高レベル `skr nfs` の service 層の検証は `internal/nfs/` のテストで行います)。
+生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/iaas/nfsapi/commands_test.go` と `sdk_api_test.go` で確認します。高レベル `skr nfs` の入力と service 層の検証は `internal/nfs/` のテストで行います。
 
 ## 入力
 
