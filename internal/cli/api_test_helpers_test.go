@@ -16,7 +16,6 @@ package cli
 
 import (
 	"github.com/sacloud/skr/internal/iaas/archiveapi"
-	databaseapi "github.com/sacloud/skr/internal/iaas/databaseapi"
 	"github.com/sacloud/skr/internal/iaas/diskapi"
 	"github.com/sacloud/skr/internal/iaas/diskplanapi"
 	"github.com/sacloud/skr/internal/iaas/internetapi"
@@ -37,10 +36,6 @@ import (
 
 func setArchiveAPIFactory(commandLine *cli, factory archiveapi.APIFactory) {
 	commandLine.IaaSAPI.Archive = archiveapi.NewCommands(apiRuntime(), factory)
-}
-
-func setDatabaseAPIFactory(commandLine *cli, factory databaseapi.APIFactory) {
-	commandLine.IaaSAPI.Database = databaseapi.NewCommands(apiRuntime(), factory)
 }
 
 func setDiskAPIFactory(commandLine *cli, factory diskapi.APIFactory) {

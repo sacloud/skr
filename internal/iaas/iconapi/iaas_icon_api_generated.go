@@ -13,10 +13,10 @@ import (
 )
 
 type Commands struct {
-	Find   FindCommand                                    "cmd:\"\" help:\"アイコンを検索して出力します。Names、Tags、Scope、Sort は --request JSON で指定できます。条件を省略すると一覧を取得します。例: skr iaas-api icon find --request @icon-find.json\""
+	Find   core.Command[API, *FindRequest, FindInput]     "cmd:\"\" help:\"アイコンを検索して出力します。Names、Tags、Scope、Sort は --request JSON で指定できます。条件を省略すると一覧を取得します。例: skr iaas-api icon find --request @icon-find.json\""
 	Read   core.Command[API, *ReadRequest, ReadInput]     "cmd:\"\" help:\"ID を指定してアイコンを読み取って出力します。例: skr iaas-api icon read --id 123456789012\""
-	Create CreateCommand                                  "cmd:\"\" help:\"画像ファイルからアイコンを作成して出力します。例: skr iaas-api icon create --name example --image-file ./icon.png\""
-	Update UpdateCommand                                  "cmd:\"\" help:\"アイコンを API リクエストの内容で更新して出力します。未指定項目は空の値として送信します。例: skr iaas-api icon update --id 123456789012 --name updated\""
+	Create core.Command[API, *CreateRequest, CreateInput] "cmd:\"\" help:\"画像ファイルからアイコンを作成して出力します。例: skr iaas-api icon create --name example --image-file ./icon.png\""
+	Update core.Command[API, *UpdateRequest, UpdateInput] "cmd:\"\" help:\"アイコンを API リクエストの内容で更新して出力します。未指定項目は空の値として送信します。例: skr iaas-api icon update --id 123456789012 --name updated\""
 	Delete core.Command[API, *DeleteRequest, DeleteInput] "cmd:\"\" help:\"アイコンを削除します。成功時は出力しません。例: skr iaas-api icon delete --id 123456789012\""
 }
 
@@ -32,13 +32,10 @@ type APIFactory func() (API, error)
 
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.Find.runtime = runtime
-	commands.Find.factory = factory
+	core.Bind(&commands.Find, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
