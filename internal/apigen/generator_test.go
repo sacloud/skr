@@ -32,20 +32,20 @@ func TestGenerate(t *testing.T) {
 		},
 		Operations: []Operation{
 			{
-				Name:         "Find",
-				CommandName:  "find",
-				Help:         "Find `switches`.",
-				Method:       "FindWithContext",
-				RequestType:  "swytch.FindRequest",
-				ResponseType: "[]string",
-				Handwritten:  true,
+				Name:             "Find",
+				CommandName:      "find",
+				Help:             "Find `switches`.",
+				Method:           "FindWithContext",
+				RequestType:      "swytch.FindRequest",
+				ResponseType:     "[]string",
+				HandwrittenInput: true,
 			},
 			{
-				Name:         "Search",
-				CommandName:  "search",
-				Help:         "Search with generated flags.",
-				Method:       "SearchWithContext",
-				RequestType:  "swytch.FindRequest",
+				Name:        "Search",
+				CommandName: "search",
+				Help:        "Search with generated flags.",
+				Method:      "SearchWithContext",
+				RequestType: "swytch.FindRequest", RequestInput: "plain",
 				ResponseType: "[]string",
 				Flags: []Flag{
 					{Name: "zone", Field: "Zone", Type: "string", Help: "Target `zone`.", Required: true},
@@ -54,11 +54,11 @@ func TestGenerate(t *testing.T) {
 				},
 			},
 			{
-				Name:             "Delete",
-				CommandName:      "delete",
-				Help:             "Delete a switch.",
-				Method:           "DeleteWithContext",
-				RequestType:      "swytch.DeleteRequest",
+				Name:        "Delete",
+				CommandName: "delete",
+				Help:        "Delete a switch.",
+				Method:      "DeleteWithContext",
+				RequestType: "swytch.DeleteRequest", RequestInput: "plain",
 				RequestValidator: "ValidateDeleteRequest",
 			},
 			{
@@ -81,30 +81,27 @@ func TestGenerate(t *testing.T) {
 		"SearchWithContext(context.Context, *swytch.FindRequest) ([]string, error)",
 		"DeleteWithContext(context.Context, *swytch.DeleteRequest) error",
 		"VersionWithContext(context.Context) (string, error)",
-		"--request と個別フラグは併用できません",
-		"if c.Count != nil",
-		"request.Count = c.Count",
-		"if c.Zone == nil",
-		"request.Zone = *c.Zone",
+		"in.DecodeRequest(request, flagsSet)",
+		"if in.Count != nil",
+		"request.Count = in.Count",
+		"if in.Zone == nil",
+		"request.Zone = *in.Zone",
 		"Tags",
 		"sep:\\\",\\\"",
-		"request.Tags = *c.Tags",
-		"c.runtime.WriteOutput(ctx, result)",
-		"if err := c.runtime.ValidateOutput(ctx); err != nil",
-		"return op.DeleteWithContext(context.Background(), request)",
+		"request.Tags = *in.Tags",
+		"return nil, api.DeleteWithContext(ctx, request)",
 		"if err := ValidateDeleteRequest(request); err != nil",
-		"FindCommand",
+		"core.Command[API, *swytch.FindRequest, FindInput]",
 		`name:\"find\"`,
-		"commands.Find.runtime = runtime",
-		"commands.Find.factory = factory",
-		"op.SearchWithContext(context.Background(), request)",
+		"core.Bind(&commands.Find, runtime, factory)",
+		"return api.SearchWithContext(ctx, request)",
 	} {
 		require.Contains(t, string(source), want, "generated source does not contain %q", want)
 	}
-	require.NotContains(t, string(source), "type FindCommand struct", "handwritten operation command was generated")
+	require.NotContains(t, string(source), "type FindInput struct", "handwritten input type was generated")
 	require.NotContains(t, string(source), "ValidateDeleteRequest func(",
 		"request validator is configured through Runtime instead of called directly")
-	require.NotContains(t, string(source), "c.runtime.ValidateDeleteRequest",
+	require.NotContains(t, string(source), "runtime.ValidateDeleteRequest",
 		"request validator is configured through Runtime instead of called directly")
 	for _, removed := range []string{"OutputType", "tableZones", "format,", "SetZoneFactory", "zoneFactory", "zones."} {
 		require.NotContains(t, string(source), removed, "generated source contains removed output machinery %q", removed)
@@ -120,10 +117,10 @@ func TestGenerateIaaSDerivesFixedTypeNames(t *testing.T) {
 		Package:  "exampleapi",
 		Resource: "Example",
 		Operations: []Operation{{
-			Name:         "List",
-			Help:         "一覧を表示します。",
-			Method:       "List",
-			RequestType:  "ListParams",
+			Name:        "List",
+			Help:        "一覧を表示します。",
+			Method:      "List",
+			RequestType: "ListParams", RequestInput: "plain",
 			ResponseType: "[]string",
 		}},
 	}
@@ -131,12 +128,12 @@ func TestGenerateIaaSDerivesFixedTypeNames(t *testing.T) {
 	require.NoError(t, err)
 	for _, want := range []string{
 		"type Commands struct",
-		"func NewCommands(runtime Runtime, factory APIFactory) Commands",
+		"func NewCommands(runtime core.Runtime, factory APIFactory) Commands",
 		"type API interface",
 		"type APIFactory func() (API, error)",
-		"type Runtime struct",
-		"List ListCommand",
-		"type ListCommand struct",
+		`"github.com/sacloud/skr/internal/core"`,
+		"List core.Command[API, *ListParams, ListInput]",
+		"type ListInput struct",
 	} {
 		require.Contains(t, string(source), want, "IaaS 生成コードに %q がありません", want)
 	}
@@ -151,10 +148,10 @@ func TestGenerateOgenDerivesTypeNamesFromPrefix(t *testing.T) {
 			"example": "github.com/example/sdk/api/schedule",
 		},
 		Operations: []Operation{{
-			Name:         "List",
-			Help:         "一覧を表示します。",
-			Method:       "List",
-			RequestType:  "example.ListParams",
+			Name:        "List",
+			Help:        "一覧を表示します。",
+			Method:      "List",
+			RequestType: "example.ListParams", RequestInput: "plain",
 			ResponseType: "[]example.Item",
 		}},
 	}
@@ -164,12 +161,11 @@ func TestGenerateOgenDerivesTypeNamesFromPrefix(t *testing.T) {
 	require.NoError(t, err, "generated source does not parse")
 	for _, want := range []string{
 		"type ScheduleCommands struct",
-		"func NewScheduleCommands(runtime ScheduleRuntime, factory ScheduleAPIFactory) ScheduleCommands",
+		"func NewScheduleCommands(runtime core.Runtime, factory ScheduleAPIFactory) ScheduleCommands",
 		"type ScheduleAPI interface",
 		"type ScheduleAPIFactory func() (ScheduleAPI, error)",
-		"type ScheduleRuntime struct",
-		"List ScheduleListCommand",
-		"type ScheduleListCommand struct",
+		"List core.Command[ScheduleAPI, *example.ListParams, ScheduleListInput]",
+		"type ScheduleListInput struct",
 	} {
 		require.Contains(t, string(source), want, "Ogen 生成コードに %q がありません", want)
 	}
@@ -206,41 +202,26 @@ func TestValidateOperationCommandNames(t *testing.T) {
 	require.Contains(t, err.Error(), "command_name must be kebab-case")
 }
 
-func TestGenerateHandwrittenRequestValidator(t *testing.T) {
-	config := Config{
-		Package: "exampleapi", Resource: "Example",
-		Operations: []Operation{{
-			Name: "Boot", Help: "起動します。",
-			Method: "Boot", RequestType: "BootRequest", RequestValidator: "ValidateBootRequest", Handwritten: true,
-		}},
-	}
-	source, err := Generate(config, ModeIaaS)
-	require.NoError(t, err)
-	text := string(source)
-	require.Contains(t, text, "Boot BootCommand")
-	require.NotContains(t, text, "type BootCommand struct", "handwritten operation command was generated")
-}
-
 func TestGenerateFileOnlyRequestInput(t *testing.T) {
 	config := Config{
 		Package: "exampleapi", Resource: "Example",
 		Operations: []Operation{{
 			Name: "Create", Help: "作成します。",
-			Method: "Create", RequestType: "CreateRequest", RequestFileOnly: true,
+			Method: "Create", RequestType: "CreateRequest", RequestInput: "protected",
 		}},
 	}
 	source, err := Generate(config, ModeIaaS)
 	require.NoError(t, err)
 	for _, want := range []string{
-		`if *c.Request != "-" && (len(*c.Request) == 0 || (*c.Request)[0] != '@')`,
-		"--request には @path.json または -（標準入力）を指定してください",
+		"core.ProtectedRequestFlag",
+		"in.DecodeRequest(request, flagsSet)",
 	} {
 		require.Contains(t, string(source), want, "generated source does not contain %q", want)
 	}
 	config.Operations[0].RequestType = ""
 	err = config.Validate(ModeIaaS)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "request_file_only requires request_type")
+	require.Contains(t, err.Error(), "request_input requires a generated --request flag")
 
 	config.Operations[0].RequestType = "CreateRequest"
 	for _, test := range []struct {
@@ -248,7 +229,6 @@ func TestGenerateFileOnlyRequestInput(t *testing.T) {
 		change func(*Operation)
 	}{
 		{"optional", func(op *Operation) { op.RequestOptional = true }},
-		{"handwritten", func(op *Operation) { op.Handwritten = true }},
 		{"flags", func(op *Operation) { op.Flags = []Flag{{Name: "name", Field: "Name", Type: "string"}} }},
 		{"repeated flags", func(op *Operation) { op.RepeatedFlags = []RepeatedFlag{{Name: "item", Field: "Item"}} }},
 	} {
@@ -258,7 +238,7 @@ func TestGenerateFileOnlyRequestInput(t *testing.T) {
 			test.change(&copyConfig.Operations[0])
 			err := copyConfig.Validate(ModeIaaS)
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "request_file_only cannot be combined")
+			require.Contains(t, err.Error(), "request_input protected cannot be combined")
 		})
 	}
 }
@@ -268,7 +248,7 @@ func TestGenerateZoneValidation(t *testing.T) {
 		Package: "exampleapi", Resource: "Example",
 		Operations: []Operation{{
 			Name: "Create", Help: "作成します。",
-			Method: "Create", RequestType: "CreateRequest", ValidateZone: true,
+			Method: "Create", RequestType: "CreateRequest", RequestInput: "plain", ValidateZone: true,
 			RequestValidator: "ValidateCreateRequest", RequestTransform: "TransformCreateRequest",
 			Flags: []Flag{{Name: "zone", Field: "Zone", Type: "string", Help: "対象ゾーンです。"}},
 		}},
@@ -278,16 +258,13 @@ func TestGenerateZoneValidation(t *testing.T) {
 	text := string(source)
 	require.Contains(t, text, `zones "github.com/sacloud/skr/internal/iaas/zones"`, "shared zone validator import is missing")
 	zoneValidation := strings.Index(text, "if err := zones.ValidateSingleZone(request.Zone); err != nil")
-	transform := strings.Index(text, "if err := c.runtime.TransformCreateRequest(c, request); err != nil")
+	transform := strings.Index(text, "if err := TransformCreateRequest(&in, request); err != nil")
 	validator := strings.Index(text, "if err := ValidateCreateRequest(request); err != nil")
-	factory := strings.Index(text, "op, err := c.factory(")
 	require.NotEqual(t, -1, zoneValidation)
 	require.NotEqual(t, -1, transform)
 	require.NotEqual(t, -1, validator)
-	require.NotEqual(t, -1, factory)
 	require.Less(t, transform, zoneValidation, "transform must precede zone validation")
 	require.Less(t, zoneValidation, validator, "zone validation must precede domain validation")
-	require.Less(t, validator, factory, "domain validation must precede API setup")
 	// ゾーン必須の操作では、入力なしの実行に対してゾーンの指定を促すメッセージを生成する
 	require.Contains(t, text, "--zone が必要です", "zone-required operation should prompt for --zone")
 	require.NotContains(t, text, "--request または個別フラグが必要です", "zone-required operation should not use the generic input message")
@@ -304,7 +281,7 @@ func TestGenerateZoneValidation(t *testing.T) {
 }
 
 func TestValidateZoneSetting(t *testing.T) {
-	base := `{"package":"exampleapi","resource":"Example","operations":[{"name":"Find","help":"検索します。","method":"Find","request_type":"FindRequest","validate_zone":true}]}`
+	base := `{"package":"exampleapi","resource":"Example","operations":[{"name":"Find","help":"検索します。","method":"Find","request_type":"FindRequest","request_input":"plain","validate_zone":true}]}`
 	for _, test := range []struct {
 		name   string
 		change func(*Config)
@@ -312,7 +289,10 @@ func TestValidateZoneSetting(t *testing.T) {
 	}{
 		{name: "valid"},
 		{name: "no request", change: func(c *Config) { c.Operations[0].RequestType = "" }, want: "requires a generated request operation"},
-		{name: "handwritten", change: func(c *Config) { c.Operations[0].Handwritten = true }, want: "requires a generated request operation"},
+		{name: "handwritten_input", change: func(c *Config) {
+			c.Operations[0].HandwrittenInput = true
+			c.Operations[0].RequestInput = ""
+		}, want: "requires a generated request operation"},
 		{name: "import collision", change: func(c *Config) { c.Imports = map[string]string{"zones": "example.test/zones"} }, want: "reserved import alias"},
 		{name: "validator collision", change: func(c *Config) { c.Operations[0].RequestValidator = "zones" }, want: "conflicts with an import alias"},
 		{name: "type alias collision", change: func(c *Config) { c.Imports = map[string]string{"Commands": "example.test/commands"} }, want: `generated type "Commands" conflicts with an import alias`},
@@ -372,17 +352,17 @@ func TestGenerateNoRequestFlagSuppressesRequestButKeepsFlags(t *testing.T) {
 		`name:\"page\" help:\"ページ番号。\"`,
 		// flags から request を構築し、required はフラグ経路で検証する
 		"request := &example.ListParams{}",
-		"if c.Name == nil",
-		"return fmt.Errorf(\"--name が必要です\")",
-		"request.Page = c.Page",
-		"op.List(context.Background(), *request)",
+		"if in.Name == nil",
+		"return nil, fmt.Errorf(\"--name が必要です\")",
+		"request.Page = in.Page",
+		"api.List(ctx, *request)",
 	} {
 		require.Contains(t, string(source), want, "generated source does not contain %q", want)
 	}
 	for _, notWant := range []string{
 		"Request *string",
-		"--request と個別フラグは併用できません",
-		"c.runtime.DecodeRequest(",
+		"PlainRequestFlag",
+		"DecodeRequest(",
 		// repeated flags は transform に委ね、直接代入しない (通常経路と同じ契約)
 		"request.Items =",
 	} {
@@ -390,7 +370,7 @@ func TestGenerateNoRequestFlagSuppressesRequestButKeepsFlags(t *testing.T) {
 	}
 
 	// 通常経路と同じ順序で transform → ゾーン検証 → validator を生成する
-	transform := strings.Index(string(source), "c.runtime.TransformListRequest(c, request)")
+	transform := strings.Index(string(source), "TransformListRequest(&in, request)")
 	zone := strings.Index(string(source), "zones.ValidateSingleZone(request.Zone)")
 	validate := strings.Index(string(source), "if err := ValidateListRequest(request); err != nil")
 	require.NotEqual(t, -1, transform)
@@ -411,10 +391,10 @@ func TestValidateNoRequestFlagConstraints(t *testing.T) {
 		},
 		Operations: []Operation{
 			{
-				Name:          "List",
-				Help:          "一覧を表示します。",
-				Method:        "List",
-				RequestType:   "example.ListParams",
+				Name:        "List",
+				Help:        "一覧を表示します。",
+				Method:      "List",
+				RequestType: "example.ListParams", RequestInput: "plain",
 				NoRequestFlag: true,
 				Flags: []Flag{
 					{Name: "page", Field: "Page", Type: "int", Help: "ページ番号。"},
@@ -434,19 +414,18 @@ func TestValidateNoRequestFlagConstraints(t *testing.T) {
 			wantErr: "no_request_flag requires request_type",
 		},
 		{
-			name:    "handwritten と併用",
-			mutate:  func(c *Config) { c.Operations[0].Handwritten = true },
+			name:    "handwritten_input と併用",
+			mutate:  func(c *Config) { c.Operations[0].HandwrittenInput = true },
 			wantErr: "no_request_flag cannot be combined with handwritten",
 		},
 		{
-			name:    "request_file_only と併用",
-			mutate:  func(c *Config) { c.Operations[0].RequestFileOnly = true },
-			wantErr: "no_request_flag cannot be combined with request_file_only",
+			name:    "request_input と併用",
+			mutate:  func(c *Config) { c.Operations[0].RequestInput = "plain" },
+			wantErr: "request_input requires a generated --request flag",
 		},
 		{
 			name: "request_input_transform と併用",
 			mutate: func(c *Config) {
-				c.Operations[0].Handwritten = true
 				c.Operations[0].RequestInputTransform = "AdjustRequest"
 			},
 			wantErr: "no_request_flag cannot be combined with request_input_transform",
@@ -479,10 +458,10 @@ func TestGenerateOptionalRequest(t *testing.T) {
 		},
 		Operations: []Operation{
 			{
-				Name:            "List",
-				Help:            "List resources.",
-				Method:          "List",
-				RequestType:     "example.ListParams",
+				Name:        "List",
+				Help:        "List resources.",
+				Method:      "List",
+				RequestType: "example.ListParams", RequestInput: "plain",
 				RequestByValue:  true,
 				RequestOptional: true,
 				ResponseType:    "[]example.Resource",
@@ -492,7 +471,7 @@ func TestGenerateOptionalRequest(t *testing.T) {
 
 	source, err := Generate(config, ModeIaaS)
 	require.NoError(t, err, "Generate() error")
-	require.Contains(t, string(source), "result, err := op.List(context.Background(), *request)",
+	require.Contains(t, string(source), "return api.List(ctx, *request)",
 		"generated source does not invoke List with the zero-value request")
 	require.NotContains(t, string(source), "--request または個別フラグが必要です",
 		"generated source requires an optional request")
@@ -507,10 +486,10 @@ func TestGenerateValueRequestAndPositionalArguments(t *testing.T) {
 		},
 		Operations: []Operation{
 			{
-				Name:           "Update",
-				Help:           "更新します。",
-				Method:         "Update",
-				RequestType:    "example.UpdateRequest",
+				Name:        "Update",
+				Help:        "更新します。",
+				Method:      "Update",
+				RequestType: "example.UpdateRequest", RequestInput: "plain",
 				RequestByValue: true,
 				ResponseType:   "*example.Item",
 				Arguments: []Argument{
@@ -527,7 +506,7 @@ func TestGenerateValueRequestAndPositionalArguments(t *testing.T) {
 	for _, want := range []string{
 		"Update(context.Context, string, example.UpdateRequest) (*example.Item, error)",
 		`arg:\"\" name:\"id\" help:\"更新対象の ID。\"`,
-		"op.Update(context.Background(), c.ID, *request)",
+		"api.Update(ctx, in.ID, *request)",
 	} {
 		require.Contains(t, string(source), want, "generated source does not contain %q", want)
 	}
@@ -542,12 +521,12 @@ func TestGenerateHandwrittenOnlyOperationsOmitFmtImport(t *testing.T) {
 			"zone": "github.com/sacloud/sacloud-sdk-go/service/iaas/zone",
 		},
 		Operations: []Operation{{
-			Name:         "Find",
-			Help:         "ゾーン一覧を取得します。",
-			Method:       "FindWithContext",
-			RequestType:  "zone.FindRequest",
-			ResponseType: "[]*iaas.Zone",
-			Handwritten:  true,
+			Name:             "Find",
+			Help:             "ゾーン一覧を取得します。",
+			Method:           "FindWithContext",
+			RequestType:      "zone.FindRequest",
+			ResponseType:     "[]*iaas.Zone",
+			HandwrittenInput: true,
 		}},
 	}
 
@@ -566,7 +545,7 @@ func TestGenerateTimeFlag(t *testing.T) {
 			Name:        "MonitorRouter",
 			Help:        "取得します。",
 			Method:      "MonitorRouterWithContext",
-			RequestType: "MonitorRouterRequest",
+			RequestType: "MonitorRouterRequest", RequestInput: "plain",
 			Flags: []Flag{
 				{Name: "zone", Field: "Zone", Type: "string", Help: "Zone.", Required: true},
 				{Name: "id", Field: "ID", Type: "int64", Help: "ID.", Required: true, Conversion: "types.ID"},
@@ -583,8 +562,8 @@ func TestGenerateTimeFlag(t *testing.T) {
 		require.Contains(t, generated, "\t\"time\"")
 		require.Regexp(t, `Start\s+\*time\.Time`, generated)
 		require.Regexp(t, `End\s+\*time\.Time`, generated)
-		require.Contains(t, generated, "request.Start = *c.Start")
-		require.Contains(t, generated, "request.End = *c.End")
+		require.Contains(t, generated, "request.Start = *in.Start")
+		require.Contains(t, generated, "request.End = *in.End")
 	})
 
 	t.Run("omits time import without time flags", func(t *testing.T) {
@@ -593,7 +572,7 @@ func TestGenerateTimeFlag(t *testing.T) {
 			Name:        "MonitorRouter",
 			Help:        "取得します。",
 			Method:      "MonitorRouterWithContext",
-			RequestType: "MonitorRouterRequest",
+			RequestType: "MonitorRouterRequest", RequestInput: "plain",
 			Flags: []Flag{
 				{Name: "zone", Field: "Zone", Type: "string", Help: "Zone.", Required: true},
 			},
@@ -611,7 +590,7 @@ func TestGenerateTimeFlag(t *testing.T) {
 			Name:        "ListHistories",
 			Help:        "履歴を一覧表示します。",
 			Method:      "ListHistories",
-			RequestType: "ListHistoriesRequest",
+			RequestType: "ListHistoriesRequest", RequestInput: "plain",
 			Arguments: []Argument{
 				{Name: "starts-at", Field: "StartsAt", Type: "*time.Time", Help: "開始日時。"},
 			},
@@ -622,7 +601,7 @@ func TestGenerateTimeFlag(t *testing.T) {
 		require.Contains(t, generated, "\t\"time\"")
 		require.Regexp(t, `StartsAt\s+\*time\.Time`, generated)
 		require.Contains(t, generated, `arg:\"\" name:\"starts-at\" help:\"開始日時。\"`)
-		require.Contains(t, generated, "op.ListHistories(context.Background(), c.StartsAt, request)")
+		require.Contains(t, generated, "api.ListHistories(ctx, in.StartsAt, request)")
 	})
 }
 
@@ -654,11 +633,13 @@ func TestGenerateFactoryArgumentsAndNamedMethodArguments(t *testing.T) {
 	require.NoError(t, err, "generated source does not parse")
 	for _, want := range []string{
 		"type APIFactory func(QueueName string, APIKeyFile string) (API, error)",
-		"func NewCommands(runtime Runtime, factory APIFactory) Commands",
+		"func NewCommands(runtime core.Runtime, factory APIFactory) Commands",
 		`name:\"queue-name\" help:\"対象キュー名。\" required:\"\"`,
 		`name:\"content\" help:\"本文。\" required:\"\"`,
-		"op.Send(context.Background(), c.Content)",
-		"c.factory(c.QueueName, c.APIKeyFile)",
+		"api.Send(ctx, in.Content)",
+		"return factory(in.QueueName, in.APIKeyFile)",
+		// factory が未設定でも panic せず、エラーを返します
+		"return nil, core.ErrAPIFactoryNotSet",
 	} {
 		require.Contains(t, string(source), want, "generated source does not contain %q", want)
 	}
@@ -704,8 +685,8 @@ func TestValidateRejectsUnsupportedFlagsAndDuplicateNames(t *testing.T) {
 				Name:        "Find",
 				Help:        "Find.",
 				Method:      "FindWithContext",
-				RequestType: "FindRequest",
-				Flags:       []Flag{{Name: "zone", Field: "Zone", Type: "[]int", Help: "Zone."}},
+				RequestType: "FindRequest", RequestInput: "plain",
+				Flags: []Flag{{Name: "zone", Field: "Zone", Type: "[]int", Help: "Zone."}},
 			},
 		},
 	}
@@ -766,7 +747,6 @@ func TestRegisterGeneratedTypeNameRejectsDuplicates(t *testing.T) {
 	require.NoError(t, registerGeneratedTypeName(names, "Commands"))
 	require.NoError(t, registerGeneratedTypeName(names, "API"))
 	require.NoError(t, registerGeneratedTypeName(names, "APIFactory"))
-	require.NoError(t, registerGeneratedTypeName(names, "Runtime"))
 	require.NoError(t, registerGeneratedTypeName(names, "ListCommand"))
 
 	err := registerGeneratedTypeName(names, "Commands")
@@ -785,14 +765,14 @@ func TestResolveProducesDistinctGeneratedTypeNames(t *testing.T) {
 			Name:        "List",
 			Help:        "一覧を表示します。",
 			Method:      "List",
-			RequestType: "ListParams",
+			RequestType: "ListParams", RequestInput: "plain",
 		},
 		{
-			Name:        "UpdateSecret",
-			Help:        "秘密情報を更新します。",
-			Method:      "UpdateSecret",
-			RequestType: "UpdateSecretRequest",
-			Handwritten: true,
+			Name:             "UpdateSecret",
+			Help:             "秘密情報を更新します。",
+			Method:           "UpdateSecret",
+			RequestType:      "UpdateSecretRequest",
+			HandwrittenInput: true,
 		},
 	}
 	for _, test := range []struct {
@@ -819,10 +799,9 @@ func TestResolveProducesDistinctGeneratedTypeNames(t *testing.T) {
 				resolved.CommandsType,
 				resolved.APIType,
 				resolved.FactoryType,
-				resolved.RuntimeType,
 				"New" + resolved.CommandsType,
-				resolved.Operations[0].CommandType,
-				resolved.Operations[1].CommandType,
+				resolved.Operations[0].InputType,
+				resolved.Operations[1].InputType,
 			} {
 				require.False(t, seen[name], "generated type name %q is duplicated", name)
 				seen[name] = true
@@ -833,7 +812,7 @@ func TestResolveProducesDistinctGeneratedTypeNames(t *testing.T) {
 
 func TestValidateModeSpecificPrefixRules(t *testing.T) {
 	operations := []Operation{{
-		Name: "List", Help: "一覧を表示します。", Method: "List", RequestType: "ListParams",
+		Name: "List", Help: "一覧を表示します。", Method: "List", RequestType: "ListParams", RequestInput: "plain",
 	}}
 
 	t.Run("IaaS rejects command_prefix", func(t *testing.T) {
@@ -880,7 +859,7 @@ func TestSingletonNameFlag(t *testing.T) {
 	config.Operations[0].Flags = []Flag{{Name: "name", Field: "Names", Type: "string", Help: "名前です。", Singleton: true}}
 	source, err := Generate(config, ModeIaaS)
 	require.NoError(t, err)
-	require.Contains(t, string(source), "request.Names = []string{*c.Names}", "singleton assignment missing")
+	require.Contains(t, string(source), "request.Names = []string{*in.Names}", "singleton assignment missing")
 	second, err := Generate(config, ModeIaaS)
 	require.NoError(t, err)
 	require.Equal(t, string(source), string(second), "non-deterministic generation")
@@ -909,7 +888,7 @@ func transformTestConfig() Config {
 		Package: "exampleapi", Resource: "Example",
 		Operations: []Operation{{
 			Name: "Create", Help: "作成します。",
-			Method: "Create", RequestType: "CreateRequest", RequestTransform: "TransformCreateRequest",
+			Method: "Create", RequestType: "CreateRequest", RequestInput: "plain", RequestTransform: "TransformCreateRequest",
 			RequestValidator: "ValidateCreateRequest",
 			Flags:            []Flag{{Name: "name", Field: "Name", Type: "string", Required: true, Help: "名前です。"}},
 			RepeatedFlags:    []RepeatedFlag{{Name: "item", Field: "Items", Help: "繰り返し指定します。"}},
@@ -923,19 +902,16 @@ func TestGenerateRequestTransform(t *testing.T) {
 	require.NoError(t, err)
 	text := string(source)
 	for _, want := range []string{
-		"TransformCreateRequest func(*CreateCommand, *CreateRequest) error",
 		"Items",
 		"[]string",
 		`sep:\"none\"`,
-		"flagsSet = flagsSet || len(c.Items) != 0",
-		"if c.runtime.TransformCreateRequest == nil",
-		"if err := c.runtime.TransformCreateRequest(c, request); err != nil",
-		"API リクエスト入力変換が設定されていません",
+		"flagsSet = flagsSet || len(in.Items) != 0",
+		"if err := TransformCreateRequest(&in, request); err != nil",
 	} {
 		require.Contains(t, text, want, "generated source does not contain %q", want)
 	}
-	assign := strings.Index(text, "request.Name = *c.Name")
-	transform := strings.Index(text, "c.runtime.TransformCreateRequest(c, request)")
+	assign := strings.Index(text, "request.Name = *in.Name")
+	transform := strings.Index(text, "TransformCreateRequest(&in, request)")
 	validate := strings.Index(text, "if err := ValidateCreateRequest(request); err != nil")
 	require.NotEqual(t, -1, assign)
 	require.Greater(t, transform, assign, "transform must follow scalar assignment")
@@ -961,17 +937,17 @@ func TestValidateRequestTransform(t *testing.T) {
 		{"missing transform", func(c *Config) { c.Operations[0].RequestTransform = "" }, "requires request_transform"},
 		{"invalid transform", func(c *Config) { c.Operations[0].RequestTransform = "x.y" }, "exported Go identifier"},
 		{"private transform", func(c *Config) { c.Operations[0].RequestTransform = "transform" }, "exported Go identifier"},
-		{"reserved callback", func(c *Config) { c.Operations[0].RequestTransform = "DecodeRequest" }, "duplicate runtime field"},
+		{"transform type collision", func(c *Config) { c.Operations[0].RequestTransform = "CreateInput" }, "conflicts with a generated type"},
 		{"no request", func(c *Config) { c.Operations[0].RequestType = "" }, "requires a request_type"},
-		{"request validator type collision", func(c *Config) { c.Operations[0].RequestValidator = "CreateCommand" }, "conflicts with a generated type"},
+		{"request validator type collision", func(c *Config) { c.Operations[0].RequestValidator = "CreateInput" }, "conflicts with a generated type"},
 		{"request validator import collision", func(c *Config) {
 			c.Imports = map[string]string{"ValidateCreateRequest": "example/sdk"}
 		}, "conflicts with an import alias"},
 		{"request validator transform collision", func(c *Config) {
 			c.Operations[0].RequestValidator = "TransformCreateRequest"
-		}, "conflicts with a generated Runtime field"},
+		}, "conflicts with a request transform"},
 		{"request validator c collision", func(c *Config) {
-			c.Operations[0].RequestValidator = "c"
+			c.Operations[0].RequestValidator = "in"
 		}, "conflicts with a generated local name"},
 		{"request validator ctx collision", func(c *Config) {
 			c.Operations[0].RequestValidator = "ctx"
@@ -996,10 +972,10 @@ func TestValidateRequestTransform(t *testing.T) {
 		}, "used with multiple request types"},
 		{"invalid name", func(c *Config) { c.Operations[0].RepeatedFlags[0].Name = "Item" }, "kebab-case"},
 		{"invalid field", func(c *Config) { c.Operations[0].RepeatedFlags[0].Field = "a.b" }, "field identifier"},
-		{"method field", func(c *Config) { c.Operations[0].RepeatedFlags[0].Field = "Run" }, "field identifier"},
+		{"method field", func(c *Config) { c.Operations[0].RepeatedFlags[0].Field = "Call" }, "duplicate repeated flag"},
 		{"empty help", func(c *Config) { c.Operations[0].RepeatedFlags[0].Help = "" }, "help must not be empty"},
 		{"request name", func(c *Config) { c.Operations[0].RepeatedFlags[0].Name = "request" }, "duplicate repeated flag"},
-		{"runtime field", func(c *Config) { c.Operations[0].RepeatedFlags[0].Field = "runtime" }, "duplicate repeated flag"},
+		{"request flag field", func(c *Config) { c.Operations[0].RepeatedFlags[0].Field = "AllowUnknownFields" }, "duplicate repeated flag"},
 		{"scalar name", func(c *Config) { c.Operations[0].RepeatedFlags[0].Name = "name" }, "duplicate repeated flag"},
 		{"scalar field", func(c *Config) { c.Operations[0].RepeatedFlags[0].Field = "Name" }, "duplicate repeated flag"},
 		{"duplicate input", func(c *Config) {
@@ -1015,7 +991,7 @@ func TestValidateRequestTransform(t *testing.T) {
 			op := c.Operations[0]
 			op.Name, op.Method = "Update", "Update"
 			c.Operations = append(c.Operations, op)
-		}, "duplicate runtime field"},
+		}, "duplicate request transform name"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			config := transformTestConfig()
@@ -1025,4 +1001,101 @@ func TestValidateRequestTransform(t *testing.T) {
 			require.Contains(t, err.Error(), test.want)
 		})
 	}
+}
+
+func TestValidateRequiresRequestInputDeclaration(t *testing.T) {
+	base := Config{
+		Package: "exampleapi", Resource: "Example",
+		Operations: []Operation{{
+			Name: "Create", Help: "作成します。",
+			Method: "Create", RequestType: "CreateRequest", RequestInput: "plain",
+		}},
+	}
+	require.NoError(t, base.Validate(ModeIaaS))
+
+	for _, test := range []struct {
+		name  string
+		value string
+	}{
+		{"省略", ""},
+		{"未知の値", "public"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			config := base
+			config.Operations = []Operation{base.Operations[0]}
+			config.Operations[0].RequestInput = test.value
+
+			err := config.Validate(ModeIaaS)
+
+			require.ErrorContains(t, err, `request_input must be "plain" or "protected"`)
+		})
+	}
+}
+
+// TestHandwrittenInputOperation は、入力の型だけを手書きにする操作の生成を確認します。
+// 生成器は core.Command のフィールドと依存の注入を出力し、入力の型は出力しません。
+func TestHandwrittenInputOperation(t *testing.T) {
+	base := `{"package":"exampleapi","resource":"Example","operations":[
+		{"name":"Find","help":"検索します。","method":"Find","request_type":"FindRequest","handwritten_input":true},
+		{"name":"Encrypt","help":"暗号化します。","method":"Encrypt","response_type":"string","arguments":[{"name":"id","field":"ID","type":"string","help":"ID。"}],"handwritten_input":true,"handwritten_request_type":"EncryptRequest"},
+		{"name":"Ping","help":"確認します。","method":"Ping","handwritten_input":true}
+	]}`
+	config, err := DecodeConfig([]byte(base), ModeIaaS)
+	require.NoError(t, err)
+	source, err := Generate(config, ModeIaaS)
+	require.NoError(t, err)
+	_, err = parser.ParseFile(token.NewFileSet(), "generated.go", source, parser.AllErrors)
+	require.NoError(t, err, "generated source does not parse")
+	text := string(source)
+	for _, want := range []string{
+		// Req の型は、指定がなければ request_type へのポインター、それもなければ core.NoRequest です
+		"core.Command[API, *FindRequest, FindInput]",
+		"core.Command[API, EncryptRequest, EncryptInput]",
+		"core.Command[API, core.NoRequest, PingInput]",
+		"core.Bind(&commands.Find, runtime, factory)",
+		"Encrypt(context.Context, string) (string, error)",
+	} {
+		require.Contains(t, text, want)
+	}
+	require.NotContains(t, text, "type FindInput struct", "handwritten input type was generated")
+	require.NotContains(t, text, "func (in EncryptInput)", "handwritten input method was generated")
+
+	for _, test := range []struct {
+		name   string
+		change func(*Config)
+		want   string
+	}{
+		{name: "request_input は書けない", change: func(c *Config) { c.Operations[0].RequestInput = "plain" }, want: "request_input"},
+		{name: "handwritten_request_type は 1 つの型の式に限る", change: func(c *Config) { c.Operations[1].HandwrittenRequestType = "string, string" }, want: "handwritten_request_type"},
+		{name: "handwritten_request_type は単独で書けない", change: func(c *Config) {
+			c.Operations[2].HandwrittenInput = false
+			c.Operations[2].HandwrittenRequestType = "string"
+		}, want: "handwritten_request_type requires handwritten_input"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			config, err := DecodeConfig([]byte(base), ModeIaaS)
+			require.NoError(t, err)
+			test.change(&config)
+			require.ErrorContains(t, config.Validate(ModeIaaS), test.want)
+		})
+	}
+}
+
+// TestHandwrittenInputWithFactoryArguments は、factory_arguments を持つ設定で、
+// 手書きの入力の型から factory の引数を受け取る配線を確認します。
+func TestHandwrittenInputWithFactoryArguments(t *testing.T) {
+	base := `{"package":"exampleapi","resource":"Example","factory_arguments":[{"name":"class","field":"Class","type":"string","required":true,"help":"種別。"}],"operations":[
+		{"name":"Read","help":"読み取ります。","method":"Read","response_type":"string"},
+		{"name":"Send","help":"送信します。","method":"Send","handwritten_input":true}
+	]}`
+	config, err := DecodeConfig([]byte(base), ModeIaaS)
+	require.NoError(t, err)
+	source, err := Generate(config, ModeIaaS)
+	require.NoError(t, err)
+	_, err = parser.ParseFile(token.NewFileSet(), "generated.go", source, parser.AllErrors)
+	require.NoError(t, err, "generated source does not parse")
+	text := string(source)
+	// 生成する入力の型はフラグの値を渡し、手書きの入力の型はメソッドで引数を返します
+	require.Contains(t, text, "return factory(in.Class)")
+	require.Contains(t, text, "return factory(in.FactoryArguments())")
 }

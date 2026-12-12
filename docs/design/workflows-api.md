@@ -64,6 +64,7 @@ skr workflows-api delete-subscription
 ## 入力と出力
 
 - Runbook YAML は `--runbook-file` で読み込みます。`-` で標準入力から読み込めます。`--request` JSON の `Runbook` フィールドでも指定できます。
+- `create-workflow`、`create-revision`、`create-execution` の `--request` は、`@path` (ファイル) または `-` (標準入力) で指定します。Runbook と実行時の引数には認証情報を書けるため、JSON の直接指定は受け付けません。
 - Tags は反復可能な `--tags NAME` で受け取ります。要素は API の `Tags` 配列 (要素は `Name`) に変換されます。
 - `ConcurrencyMode` は `--concurrency-mode` で受け取ります。`parallel`、`lock`、`queue` のいずれかで、CLI が値を検証します。
 - `ServicePrincipalId` は `--request` JSON でのみ指定できます。公式マニュアルは、サービスプリンシパルを利用するワークフローは API トークンまたはサービスプリンシパルを認証主体とした API 経由では作成できないことを案内しています (<https://manual.sakura.ad.jp/cloud/appliance/workflows/index.html>)。値の検証は API に委ねます。
@@ -73,12 +74,13 @@ skr workflows-api delete-subscription
 
 ## 生成と手書きの分担
 
-- `create-workflow`、`create-revision`、`list-revisions`、`create-execution`、`list-executions`、`list-execution-histories` は手書きコマンドです。Runbook ファイルの読み込み、Tags の変換、実行リビジョン指定の相互排他、Args の JSON 検証、位置引数の ID から list 系パラメータの組み立てを行います。
+- `create-workflow`、`create-revision`、`list-revisions`、`create-execution`、`list-executions`、`list-execution-histories` は、生成コマンドの入力の型 (`<操作名>Input`) を手書きする操作です (設定に `handwritten_input` を指定)。Runbook ファイルの読み込み、Tags の変換、実行リビジョン指定の相互排他、Args の JSON 検証、位置引数の ID から list 系パラメータの組み立てを行います。
 - その他の 15 操作は生成コマンドです。設定は `api/commands/workflows-workflow.json`、`workflows-revision.json`、`workflows-execution.json`、`workflows-subscription.json` の 4 ファイルです。
 - `patch-workflow` の `--tags` は生成器の repeated_flags と request_transform (`SetPatchWorkflowTags`) で `[]v1.PatchWorkflowReqTagsItem` に変換します。
 
 ## テスト
 
-- 単体テストは sakumock v0.15.0 の `workflows` モックサーバーに対して行います。ワークフローとリビジョンの作成から実行、解約までの一連の流れを確認します。
+- 入力の型の単体テストは `internal/workflowsapi/commands_test.go` に置きます。入力の型に値を設定して `Request` と `Call` を直接呼び出し、フラグからのリクエスト組み立て、Runbook や Args のファイル読み込み、列挙値の検証、`--request` の扱いを確認します。
+- CLI を通した一連の操作は、sakumock v0.15.0 の `workflows` モックサーバーに対する E2E シナリオ (`test/e2e/workflows/`) が確認します。ワークフローとリビジョンの作成から実行、解約までの一連の流れを含みます。
 - `list-suggestions` は、候補名と各名前のワークフロー数 (`Count`) を返す応答を sakumock 上で検証します。詳細は [sakumock の既知の差分と未整備](sakumock-gaps.md) を参照してください。
 - ライブ E2E はプラン契約 (課金) を伴うため、シナリオと費用の範囲を提示して合意した上で実施します。

@@ -42,6 +42,7 @@
       "help": "CommonServiceItem を作成します。--provider-class で指定した種別に応じて Settings を指定します。実行設定 (eventbusprocessconfiguration) は実行先サービス (simplenotification、simplemq、autoscale) を先に作成してから作成し、Settings に Destination と Parameters を指定します。スケジュール (eventbusschedule) は Settings に ProcessConfigurationID と StartsAt、および周期または Crontab を指定します。周期は最短 1 分です。StartsAt は Unix epoch のミリ秒を整数で指定します。トリガー (eventbustrigger) は Settings に Source、Types、ProcessConfigurationID を指定します。Source と Types の例示値は実際のイベントソースに置き換えてください。",
       "method": "Create",
       "request_type": "v1.CreateCommonServiceItemRequest",
+      "request_input": "plain",
       "request_by_value": true,
       "request_input_transform": "SetCreateRequestProviderInput",
       "response_type": "*v1.CommonServiceItem",
@@ -53,6 +54,7 @@
       "help": "CommonServiceItem を部分更新します。未指定の項目は変更されません。Settings を指定する場合は --provider-class で指定した種別の設定全体を指定します。実行設定は Destination と Parameters、スケジュールは ProcessConfigurationID と StartsAt、および周期または Crontab、トリガーは Source、Types、ProcessConfigurationID を含めます。",
       "method": "Update",
       "request_type": "v1.UpdateCommonServiceItemRequest",
+      "request_input": "plain",
       "request_by_value": true,
       "request_input_transform": "SetUpdateRequestProviderInput",
       "response_type": "*v1.CommonServiceItem",
@@ -87,7 +89,7 @@
       "method": "UpdateSecret",
       "request_type": "v1.SetSecretRequest",
       "request_by_value": true,
-      "handwritten": true,
+      "handwritten_input": true,
       "interface_exclude": true,
       "arguments": [
         {

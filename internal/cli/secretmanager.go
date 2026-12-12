@@ -22,6 +22,7 @@ import (
 // initSecretManager は手書きの高レベル secretmanager コマンド群を配線します (ADR 0098)。
 func (c *cli) initSecretManager() {
 	c.SecretManager = secretmanager.NewCommands(
+		apiRuntime(),
 		func() (secretmanager.Unveiler, error) {
 			return secretmanagerapi.NewSecretAPI(c.Trace)
 		},

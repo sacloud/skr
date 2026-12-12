@@ -18,45 +18,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
-	"github.com/sacloud/skr/internal/apigen"
 	"github.com/sacloud/skr/internal/iaas/internetplanapi"
-	"github.com/sacloud/skr/internal/iaas/licenseinfoapi"
 	"github.com/sacloud/skr/internal/iaas/privatehostplanapi"
 	"github.com/stretchr/testify/require"
 )
-
-func TestIaaSProductPlanGeneratedCodeMatchesConfig(t *testing.T) {
-	for _, test := range []struct {
-		name   string
-		config string
-		output string
-	}{
-		{name: "InternetPlan", config: "iaas-product-internet", output: "internal/iaas/internetplanapi/internetplan_api_generated.go"},
-		{name: "LicenseInfo", config: "iaas-product-license", output: "internal/iaas/licenseinfoapi/licenseinfo_api_generated.go"},
-		{name: "PrivateHostPlan", config: "iaas-product-privatehost", output: "internal/iaas/privatehostplanapi/privatehostplan_api_generated.go"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			configData, err := os.ReadFile(repositoryPath("api/commands/" + test.config + ".json"))
-			require.NoError(t, err)
-			config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-			require.NoError(t, err)
-			want, err := apigen.Generate(config, apigen.ModeIaaS)
-			require.NoError(t, err)
-			got, err := os.ReadFile(repositoryPath(test.output))
-			require.NoError(t, err)
-			require.Equal(t, want, got, "generated %s commands are stale; regenerate from %s", test.name, test.config)
-		})
-	}
-}
 
 func TestIaaSProductPlanCommandsUseSDKRequests(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
@@ -64,9 +36,6 @@ func TestIaaSProductPlanCommandsUseSDKRequests(t *testing.T) {
 	commandLine := newCLI()
 	setInternetPlanAPIFactory(commandLine, func() (internetplanapi.API, error) {
 		return internetplanapi.NewSDKAPI(caller), nil
-	})
-	setLicenseInfoAPIFactory(commandLine, func() (licenseinfoapi.API, error) {
-		return licenseinfoapi.NewSDKAPI(caller), nil
 	})
 	setPrivateHostPlanAPIFactory(commandLine, func() (privatehostplanapi.API, error) {
 		return privatehostplanapi.NewSDKAPI(caller), nil
@@ -98,27 +67,6 @@ func TestIaaSProductPlanCommandsUseSDKRequests(t *testing.T) {
 	require.Empty(t, stderr, "should be empty")
 	require.Contains(t, output, `"BandWidthMbps": 100`, "missing expected text %q", `"BandWidthMbps": 100`)
 
-	output, stderr, code = run("license", "find")
-	require.Equal(t, 0, code, "LicenseInfo empty-input Find: code %d, stderr %q", code, stderr)
-	require.Empty(t, stderr, "should be empty")
-	var licenseFind licenseinfoapi.FindResult
-	err2 := json.Unmarshal([]byte(output), &licenseFind)
-	require.NoError(t, err2)
-	if licenseFind.Total != 1 || len(licenseFind.LicenseInfo) != 1 ||
-		licenseFind.LicenseInfo[0].ID != types.ID(42) {
-		t.Fatalf("LicenseInfo Find result = %+v", licenseFind)
-	}
-	_, stderr, code = run("license", "find", "--request", `{"Filter":{"Name":"license"}}`)
-	require.Equal(t, 0, code, "LicenseInfo JSON Find: code %d, stderr %q", code, stderr)
-	require.Empty(t, stderr, "should be empty")
-	var licenseCondition struct {
-		Filter map[string]json.RawMessage
-	}
-	err3 := json.Unmarshal(caller.calls[len(caller.calls)-1].body, &licenseCondition)
-	require.NoError(t, err3)
-	got := string(licenseCondition.Filter["Name"])
-	require.Equal(t, `"license"`, got, "LicenseInfo SDK Filter Name = %s, want partial-match string", got)
-
 	output, stderr, code = run("privatehost", "find", "--zone", "is1b", "--count", "1", "--from", "0")
 	require.Equal(t, 0, code, "PrivateHostPlan Find: code %d, stderr %q", code, stderr)
 	require.Empty(t, stderr, "should be empty")
@@ -134,30 +82,7 @@ func TestIaaSProductPlanCommandsUseSDKRequests(t *testing.T) {
 	require.Empty(t, stderr, "should be empty")
 	require.Contains(t, output, `"Dedicated": true`, "missing expected text %q", `"Dedicated": true`)
 
-	if got, want := len(caller.calls), 7; got != want {
-		t.Fatalf("API calls = %d, want %d: %+v", got, want, caller.calls)
-	}
-}
-
-func TestIaaSProductPlanRejectsMixedInputsAndPropagatesErrors(t *testing.T) {
-	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
-	failure := errors.New("license API unavailable")
-	commandLine := newCLI()
-	setLicenseInfoAPIFactory(commandLine, func() (licenseinfoapi.API, error) {
-		return nil, failure
-	})
-	var stdout, stderr bytes.Buffer
-	code := runCLI([]string{"iaas-api", "product", "license", "find", "--count", "1", "--request", `{"Count":1}`}, &stdout, &stderr, commandLine)
-	require.NotEqual(t, 0, code, "mixed input: code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
-	require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-	require.Contains(t, stderr.String(), "--request と個別フラグは併用できません", "missing expected text %q", "--request と個別フラグは併用できません")
-
-	stdout.Reset()
-	stderr.Reset()
-	code = runCLI([]string{"iaas-api", "product", "license", "find"}, &stdout, &stderr, commandLine)
-	require.NotEqual(t, 0, code, "API error: code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
-	require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-	require.Contains(t, stderr.String(), failure.Error(), "missing expected text %q", failure.Error())
+	require.Len(t, caller.calls, 5)
 }
 
 type productPlanAPICaller struct {

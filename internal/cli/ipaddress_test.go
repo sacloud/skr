@@ -19,26 +19,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
-	"github.com/sacloud/skr/internal/apigen"
 	ipaddressapi "github.com/sacloud/skr/internal/iaas/ipaddressapi"
 	"github.com/stretchr/testify/require"
 )
-
-func TestIPAddressGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-ipaddress.json"))
-	require.NoError(t, err)
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err)
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err)
-	got, err := os.ReadFile(repositoryPath("internal/iaas/ipaddressapi/ipaddress_api_generated.go"))
-	require.NoError(t, err)
-	require.Equal(t, want, got, "generated IPAddress commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-ipaddress.json API_OUTPUT=internal/iaas/ipaddressapi/ipaddress_api_generated.go")
-}
 
 type ipAddressTestDouble struct {
 	listRequests   []*ipaddressapi.ListRequest

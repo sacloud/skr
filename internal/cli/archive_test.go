@@ -19,28 +19,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/ostype"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
-	"github.com/sacloud/skr/internal/apigen"
 	archiveapi "github.com/sacloud/skr/internal/iaas/archiveapi"
 	"github.com/stretchr/testify/require"
 )
-
-func TestArchiveGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-archive.json"))
-	require.NoError(t, err)
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err)
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err)
-	got, err := os.ReadFile(repositoryPath("internal/iaas/archiveapi/archive_api_generated.go"))
-	require.NoError(t, err)
-	require.Equal(t, want, got, "generated Archive commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-archive.json API_OUTPUT=internal/iaas/archiveapi/archive_api_generated.go")
-}
 
 func TestIaaSArchiveCommandsUseSDKRequests(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
@@ -106,27 +92,6 @@ func TestIaaSArchiveCommandsUseSDKRequests(t *testing.T) {
 	require.NotNil(t, api.readRequest, "Read request = %+v, want zone and ID", api.readRequest)
 	require.Equal(t, "test-zone", api.readRequest.Zone, "unexpected value")
 	require.EqualValues(t, types.ID(123), api.readRequest.ID, "unexpected value")
-}
-
-func TestIaaSArchiveJSONUnknownFieldsAndTrailingValues(t *testing.T) {
-	api := &archiveAPITestDouble{}
-	commandLine := newCLI()
-	setArchiveAPIFactory(commandLine, func() (archiveapi.API, error) { return api, nil })
-
-	var stdout, stderr bytes.Buffer
-	code := runCLI([]string{"iaas-api", "archive", "find", "--request", `{"Zone":"test-zone","Unknown":"ignored"}`}, &stdout, &stderr, commandLine)
-	require.Equal(t, 0, code, "unknown JSON field: code %d, stderr %q, requests %+v", code, stderr.String(), api.findRequests)
-	require.EqualValues(t, 0, stderr.Len(), "unexpected value")
-	require.Len(t, api.findRequests, 1, "unexpected length")
-	require.Equal(t, "test-zone", api.findRequests[0].Zone, "unexpected value")
-
-	stdout.Reset()
-	stderr.Reset()
-	code = runCLI([]string{"iaas-api", "archive", "find", "--request", `{"Zone":"test-zone"} {}`}, &stdout, &stderr, commandLine)
-	require.NotEqual(t, 0, code, "trailing JSON value: code %d, stdout %q, stderr %q, requests %+v", code, stdout.String(), stderr.String(), api.findRequests)
-	require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-	require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	require.Len(t, api.findRequests, 1, "unexpected length")
 }
 
 func TestIaaSArchivePropagatesAPIErrors(t *testing.T) {

@@ -39,6 +39,7 @@
       "help": "ユーザープロビジョニング設定を作成します。",
       "method": "Create",
       "request_type": "scim.CreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "request_help": "ユーザープロビジョニング設定の JSON。name を指定し、直接または @path.json で読み込みます。",
       "response_type": "*v1.ScimConfiguration",
@@ -73,6 +74,7 @@
       "help": "ユーザープロビジョニング設定を更新します。更新後の設定名を --name または --request JSON の name に指定してください。",
       "method": "Update",
       "request_type": "scim.UpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "request_help": "更新後の設定名を含む JSON。name は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。",
       "response_type": "*v1.ScimConfigurationBase",
@@ -126,6 +128,5 @@
     }
   ],
   "wiring_target": "IAMAPI.SCIM",
-  "sdk_factory": "iamapi.NewSCIMAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewSCIMAPI"
 }

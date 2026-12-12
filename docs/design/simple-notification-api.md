@@ -17,10 +17,10 @@
 ## パッケージと生成
 
 CommonServiceItem 操作と通知履歴の操作は、それぞれ `api/commands/simple-notification.json` と `api/commands/simple-notification-history.json` で明示します。
-`make generate-api` から `internal/simplenotificationapi/` に生成します。専用操作 4 つは手書きコマンドとして同じパッケージに配置し、共通操作の factory を種別を固定して呼び出します。リソース固有の SDK 接続、リクエスト補完、通知先入力の保護処理も同じパッケージに配置します。
-パッケージは CommonServiceItem と履歴の constructor (`NewCommonServiceItemAPI`、`NewHistoryAPI`) を公開し、通知先のエラー保護 adapter は factory の中に隠蔽します。`internal/cli/` の配線は `make generate-wiring` から生成します。
+`make generate` から `internal/simplenotificationapi/` に生成します。専用操作 4 つと、共通操作の作成・更新は、設定で `handwritten_input` を指定し、入力の型だけを同じパッケージに手書きします。専用操作の入力の型は種別を固定して `FactoryArguments` を返し、共通操作の factory を呼び出します。作成と更新の入力の型は、JSON の内容に応じた通知先入力の保護を行うために手書きにしています。リソース固有の SDK 接続、リクエスト補完、通知先入力の保護処理も同じパッケージに配置します。
+パッケージは CommonServiceItem と履歴の constructor (`NewCommonServiceItemAPI`、`NewHistoryAPI`) を公開し、通知先のエラー保護 adapter は factory の中に隠蔽します。`internal/cli/` の配線は `make generate` から生成します。
 
-生成コードを直接編集せず、設定を変更して再生成します。コマンドの生成コードと設定の一致は `internal/cli/simplenotification_test.go` で、配線の一致は `internal/cli/wiring_test.go` で確認します。手書き処理と SDK 呼び出しは `internal/simplenotificationapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
+生成コードを直接編集せず、設定を変更して再生成します。コマンドと配線の生成コードが設定と一致することは、`internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。手書き処理と SDK 呼び出しは `internal/simplenotificationapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
 
 トレース設定はコマンド初期化時に固定せず、引数解析後のクライアント生成時に参照します。`--trace` の有無で HTTP トレースの出力を切り替えることを、CLI から公開 SDK を通すテストで確認します。
 
@@ -28,6 +28,7 @@ CommonServiceItem 操作と通知履歴の操作は、それぞれ `api/commands
 
 - 通知先の作成は JSON リクエストを `@path.json` で読み込みます。メールアドレスや Webhook URL を `--request` の値としてコマンド引数に渡せません。
 - 通知先の更新は `Settings` を含まないメタデータ変更であればインライン JSON または `@path.json` を利用できます。`Settings` を含む場合は設定値を保護するため `@path.json` を要求します。通知先アドレスは更新できず、変更は別の通知先を作成してグループ設定を更新します。
+- `--request` の読み込みとデコードは共通の処理 (`core.PlainRequestFlag`) が行います。このパッケージは、デコードの前に JSON の内容から通知先のリクエストかを判定して `@path.json` 以外の入力を拒否し、通知先のデコードエラーを入力値を含まないメッセージへ変換します。API リクエストにないフィールドのエラーは、フィールドの名前だけを含むため変換せずに返し、`--allow-unknown-fields` で無視できます。
 - 作成リクエストでは、通知先、グループ、ルーティングそれぞれの `Provider.Class` と `ServiceClass` を CLI が設定します。未指定の `Description`、`Icon`、`Tags` も SDK の入力モデルに合わせて補完します。利用者向けヘルプでは、これらの補完をサービス操作の入力として誤解させないよう説明します。
 - `send-notification` は `--message` または `--request` JSON を受け付けます。`--message` は API リクエストの `Message` に対応し、両経路は併用できません。
 - 更新の `Settings` は種別全体として指定します。宛先や有効状態を維持する場合は、`read-common-service-item` の結果を確認して更新リクエストにも含めます。

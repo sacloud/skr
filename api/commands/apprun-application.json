@@ -67,7 +67,7 @@
       "help": "コンテナイメージからアプリケーションを作成します。コンテナイメージの設定にはコンポーネント名、CPU、メモリ、レジストリ設定が必要です。認証情報を含む可能性があるためリクエストは保護したファイルまたは標準入力から読み込みます。例: skr apprun-api create-application --request @application.json",
       "method": "Create",
       "request_type": "v1.CreateApplicationBody",
-      "request_file_only": true,
+      "request_input": "protected",
       "response_type": "*v1.HandlerCreateApplication",
       "request_help": "CreateApplicationBody JSON。name、timeout_seconds、port、min_scale、max_scale、components を指定します。components には name、max_cpu、max_memory、deploy_source.container_registry.image が必要です。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。",
       "command_name": "create-application"
@@ -77,7 +77,7 @@
       "help": "アプリケーションを部分更新します。リソース構成の変更により新しいバージョンが作成されます。認証情報を含む JSON は保護したファイルまたは標準入力から渡してください。",
       "method": "Update",
       "request_type": "v1.PatchApplicationBody",
-      "request_file_only": true,
+      "request_input": "protected",
       "response_type": "*v1.HandlerPatchApplication",
       "request_help": "PatchApplicationBody JSON。変更する API フィールドを指定します。components を指定するときはコンポーネントの設定を含めてください。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。",
       "arguments": [
@@ -121,6 +121,5 @@
     }
   ],
   "wiring_target": "AppRunAPI.Application",
-  "sdk_factory": "apprunapi.NewApplicationAPI",
-  "decoder": "apprunapi.DecodeRequest"
+  "sdk_factory": "apprunapi.NewApplicationAPI"
 }

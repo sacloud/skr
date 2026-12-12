@@ -30,7 +30,7 @@ SDK で追加されたクラスタロードバランサの参照・更新と lim
 
 ## テスト
 
-`internal/cli/apprundedicated_test.go` は sakumock の AppRun Dedicated server に対して、クラスタ、オートスケーリンググループ、ワーカノード、ロードバランサ、証明書、アプリケーション、バージョンの実際の CLI パスを実行します。ヘルプ、ID の受け渡し、入力ファイル、更新と削除を検証します。
+`internal/apprundedicatedapi/commands_test.go` は sakumock の AppRun Dedicated server に対して、クラスタ、オートスケーリンググループ、ワーカノード、ロードバランサ、証明書、アプリケーション、バージョンの操作を、`Commands` を kong に渡して実行します。ID の受け渡し、入力ファイル、更新と削除を検証します。ヘルプに SDK の型名が現れないこと、秘密情報を含むリクエストのインライン指定が拒否されること、一覧のカーソルと既定値も同じ package で検証します。
 
 ワーカノード一覧の出力は API 応答の `addresses` の値 (CIDR 表記を含む) を加工せず出力します。低レベルコマンドが応答を加工しない契約を `internal/apprundedicatedapi` のテストで固定し、CIDR を取り除く処理は利用者側の jq として [`docs/manual/tutorials/apprun-dedicated.md`](../manual/tutorials/apprun-dedicated.md) に記載しています。
 

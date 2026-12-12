@@ -7,21 +7,21 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alecthomas/kong"
 	kms "github.com/sacloud/sacloud-sdk-go/api/kms"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/kms/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type KeyCommands struct {
-	List                KeyListCommand                "cmd:\"\" name:\"list-keys\" help:\"KMS キーを一覧表示します。--count と --from でページングできます。\""
-	Read                KeyReadCommand                "cmd:\"\" name:\"read-key\" help:\"ID を指定して KMS キーを読み取ります。\""
-	Create              KeyCreateCommand              "cmd:\"\" name:\"create-key\" help:\"KMS キーを作成します。\""
-	Update              KeyUpdateCommand              "cmd:\"\" name:\"update-key\" help:\"KMS キーの名前、説明、タグを更新します。--name が必須です。Description は指定した場合だけリクエストに含まれます。Tags は常にリクエストに含まれ、個別フラグのみでの更新では null (タグのクリア) として送信されます。タグを設定・維持する場合は --request JSON で Tags を指定してください。\""
-	Rotate              KeyRotateCommand              "cmd:\"\" name:\"rotate-key\" help:\"KMS キーをローテーションします。有効 (active) なキーだけが対象で、BYOK モードでインポートしたキーはローテーションできません。\""
-	ChangeStatus        KeyChangeStatusCommand        "cmd:\"\" name:\"change-key-status\" help:\"KMS キーの状態を変更します。\""
-	ScheduleDestruction KeyScheduleDestructionCommand "cmd:\"\" name:\"schedule-key-destruction\" help:\"KMS キーの削除を予約します。削除予約中のキーは利用できませんが、状態変更で削除を取り消せます。\""
-	Encrypt             KeyEncryptCommand             "cmd:\"\" name:\"encrypt-data-with-key\" help:\"KMS キーで平文を暗号化します。\""
-	Decrypt             KeyDecryptCommand             "cmd:\"\" name:\"decrypt-data-with-key\" help:\"KMS キーで暗号文を復号します。\""
+	List                core.Command[KeyAPI, core.NoRequest, KeyListInput]                         "cmd:\"\" name:\"list-keys\" help:\"KMS キーを一覧表示します。--count と --from でページングできます。\""
+	Read                core.Command[KeyAPI, core.NoRequest, KeyReadInput]                         "cmd:\"\" name:\"read-key\" help:\"ID を指定して KMS キーを読み取ります。\""
+	Create              core.Command[KeyAPI, *kms.CreateParams, KeyCreateInput]                    "cmd:\"\" name:\"create-key\" help:\"KMS キーを作成します。\""
+	Update              core.Command[KeyAPI, *kms.UpdateParams, KeyUpdateInput]                    "cmd:\"\" name:\"update-key\" help:\"KMS キーの名前、説明、タグを更新します。--name が必須です。Description は指定した場合だけリクエストに含まれます。Tags は常にリクエストに含まれ、個別フラグのみでの更新では null (タグのクリア) として送信されます。タグを設定・維持する場合は --request JSON で Tags を指定してください。\""
+	Rotate              core.Command[KeyAPI, core.NoRequest, KeyRotateInput]                       "cmd:\"\" name:\"rotate-key\" help:\"KMS キーをローテーションします。有効 (active) なキーだけが対象で、BYOK モードでインポートしたキーはローテーションできません。\""
+	ChangeStatus        core.Command[KeyAPI, v1.ChangeKeyStateRequestStatus, KeyChangeStatusInput] "cmd:\"\" name:\"change-key-status\" help:\"KMS キーの状態を変更します。\""
+	ScheduleDestruction core.Command[KeyAPI, core.NoRequest, KeyScheduleDestructionInput]          "cmd:\"\" name:\"schedule-key-destruction\" help:\"KMS キーの削除を予約します。削除予約中のキーは利用できませんが、状態変更で削除を取り消せます。\""
+	Encrypt             core.Command[KeyAPI, KeyEncryptRequest, KeyEncryptInput]                   "cmd:\"\" name:\"encrypt-data-with-key\" help:\"KMS キーで平文を暗号化します。\""
+	Decrypt             core.Command[KeyAPI, string, KeyDecryptInput]                              "cmd:\"\" name:\"decrypt-data-with-key\" help:\"KMS キーで暗号文を復号します。\""
 }
 
 type KeyAPI interface {
@@ -38,214 +38,122 @@ type KeyAPI interface {
 
 type KeyAPIFactory func() (KeyAPI, error)
 
-type KeyRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewKeyCommands(runtime KeyRuntime, factory KeyAPIFactory) KeyCommands {
+func NewKeyCommands(runtime core.Runtime, factory KeyAPIFactory) KeyCommands {
 	var commands KeyCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Rotate.runtime = runtime
-	commands.Rotate.factory = factory
-	commands.ChangeStatus.runtime = runtime
-	commands.ChangeStatus.factory = factory
-	commands.ScheduleDestruction.runtime = runtime
-	commands.ScheduleDestruction.factory = factory
-	commands.Encrypt.runtime = runtime
-	commands.Encrypt.factory = factory
-	commands.Decrypt.runtime = runtime
-	commands.Decrypt.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Rotate, runtime, factory)
+	core.Bind(&commands.ChangeStatus, runtime, factory)
+	core.Bind(&commands.ScheduleDestruction, runtime, factory)
+	core.Bind(&commands.Encrypt, runtime, factory)
+	core.Bind(&commands.Decrypt, runtime, factory)
 	return commands
 }
 
-type KeyListCommand struct {
-	Count   *int "name:\"count\" help:\"任意: 1 ページの取得件数。\""
-	From    *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory KeyAPIFactory
-	runtime KeyRuntime
+// KeyListInput は List の入力です。
+type KeyListInput struct {
+	Count *int "name:\"count\" help:\"任意: 1 ページの取得件数。\""
+	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
-func (c *KeyListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in KeyListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type KeyReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"list-keys の出力にある KMS キー ID。\""
-	factory KeyAPIFactory
-	runtime KeyRuntime
+// Call は API を呼び出します。
+func (in KeyListInput) Call(ctx context.Context, api KeyAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx, in.Count, in.From)
 }
 
-func (c *KeyReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// KeyReadInput は Read の入力です。
+type KeyReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"list-keys の出力にある KMS キー ID。\""
+	core.NoRequestJSON
 }
 
-type KeyUpdateCommand struct {
-	ID          string  "arg:\"\" name:\"id\" help:\"更新する KMS キー ID。\""
-	Request     *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Request は入力を検証して API リクエストを組み立てます。
+func (in KeyReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in KeyReadInput) Call(ctx context.Context, api KeyAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// KeyUpdateInput は Update の入力です。
+type KeyUpdateInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"更新する KMS キー ID。\""
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"必須: 更新後のキー名 (1〜255 文字)。例: my-key\""
 	Description *string "name:\"description\" help:\"任意: 更新後のキーの説明。省略するとリクエスト本文に含まれません。\""
-	factory     KeyAPIFactory
-	runtime     KeyRuntime
 }
 
-func (c *KeyUpdateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in KeyUpdateInput) Request() (*kms.UpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &kms.UpdateParams{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type KeyRotateCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"ローテーションする KMS キー ID。\""
-	factory KeyAPIFactory
-	runtime KeyRuntime
+// Call は API を呼び出します。
+func (in KeyUpdateInput) Call(ctx context.Context, api KeyAPI, request *kms.UpdateParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *KeyRotateCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Rotate(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// KeyRotateInput は Rotate の入力です。
+type KeyRotateInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"ローテーションする KMS キー ID。\""
+	core.NoRequestJSON
 }
 
-type KeyScheduleDestructionCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in KeyRotateInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in KeyRotateInput) Call(ctx context.Context, api KeyAPI, _ core.NoRequest) (any, error) {
+	return api.Rotate(ctx, in.ID)
+}
+
+// KeyScheduleDestructionInput は ScheduleDestruction の入力です。
+type KeyScheduleDestructionInput struct {
 	ID          string "arg:\"\" name:\"id\" help:\"削除を予約する KMS キー ID。\""
 	PendingDays int    "name:\"pending-days\" help:\"必須: 削除までの猶予日数 (7〜90)。\" required:\"\""
-	factory     KeyAPIFactory
-	runtime     KeyRuntime
+	core.NoRequestJSON
 }
 
-func (c *KeyScheduleDestructionCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ScheduleDestruction(context.Background(), c.ID, c.PendingDays)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in KeyScheduleDestructionInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in KeyScheduleDestructionInput) Call(ctx context.Context, api KeyAPI, _ core.NoRequest) (any, error) {
+	return api.ScheduleDestruction(ctx, in.ID, in.PendingDays)
 }

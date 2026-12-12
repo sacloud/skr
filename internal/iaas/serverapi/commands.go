@@ -19,14 +19,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/sacloud/skr/internal/iaas/zones"
 )
 
-func TransformCreateRequest(c *CreateCommand, request *CreateRequest) error {
+func TransformCreateRequest(c *CreateInput, request *CreateRequest) error {
 	for i, input := range c.Disks {
 		value, err := parseDisk(input, request.Name)
 		if err != nil {
@@ -50,62 +49,45 @@ func TransformCreateRequest(c *CreateCommand, request *CreateRequest) error {
 	return nil
 }
 
-type BootCommand struct {
+// BootInput は Boot の入力です。
+// Boot は --request を持たず、個別フラグだけで入力を受けます。
+type BootInput struct {
+	core.NoRequestJSON
 	Zone     string  `name:"zone" required:"" help:"必須: 対象ゾーン名。"`
 	ID       int64   `name:"id" required:"" help:"必須: 起動するサーバ ID。"`
 	UserData *string `name:"user-data" help:"任意: cloud-init user-data。省略すると user-data なしで起動します。@path.yaml でファイルから、- で標準入力から読み込みます。インライン値は指定できません。"`
-	factory  APIFactory
-	runtime  Runtime
 }
 
-func (c *BootCommand) Run(_ *kong.Context) error {
-	if err := zones.ValidateSingleZone(c.Zone); err != nil {
-		return err
-	}
-	var userData string
-	if c.UserData != nil {
-		var err error
-		userData, err = readUserData(*c.UserData, os.Stdin)
-		if err != nil {
-			return err
-		}
+// Request は、ゾーンと user-data を検証して起動リクエストを組み立てます。
+func (in BootInput) Request() (*BootRequest, error) {
+	if err := zones.ValidateSingleZone(in.Zone); err != nil {
+		return nil, err
 	}
 	request := &BootRequest{
-		Zone:     c.Zone,
-		ID:       types.ID(c.ID),
-		UserData: userData,
+		Zone: in.Zone,
+		ID:   types.ID(in.ID),
 	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
+	if in.UserData != nil {
+		userData, err := readUserData(*in.UserData, os.Stdin)
+		if err != nil {
+			return nil, err
+		}
+		request.UserData = userData
 	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.BootWithContext(context.Background(), request)
+	return request, nil
 }
 
-func readUserData(input string, stdin io.Reader) (string, error) {
-	var data []byte
-	switch {
-	case input == "-":
-		var err error
-		data, err = io.ReadAll(stdin)
-		if err != nil {
-			return "", fmt.Errorf("read user-data from standard input: %w", err)
-		}
-	case strings.HasPrefix(input, "@") && len(input) > 1:
-		var err error
+// Call はサーバを起動します。起動は結果を出力しないため、nil を返します。
+func (in BootInput) Call(ctx context.Context, api API, request *BootRequest) (any, error) {
+	return nil, api.BootWithContext(ctx, request)
+}
 
-		data, err = os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return "", fmt.Errorf("read user-data file: %w", err)
-		}
-	default:
-		return "", fmt.Errorf("--user-data は @path.yaml または - で指定してください")
-	}
-	if strings.TrimSpace(string(data)) == "" {
-		return "", fmt.Errorf("user-data is empty")
+// readUserData は user-data を @path または - (標準入力) から読み込みます。
+// 内容は除去せずに返し、空白だけの内容は拒否します。
+func readUserData(input string, stdin io.Reader) (string, error) {
+	data, err := core.SecretFile{Flag: "--user-data", AtPath: true, RejectBlank: true}.Read(input, stdin)
+	if err != nil {
+		return "", err
 	}
 	return string(data), nil
 }

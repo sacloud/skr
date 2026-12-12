@@ -14,9 +14,10 @@
       "help": "NFS アプライアンスを指定したゾーンで検索して出力します。例: skr nfs-api find --zone tk1v --name example",
       "method": "FindWithContext",
       "request_type": "FindRequest",
+      "request_input": "plain",
       "response_type": "[]*iaas.NFS",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (単一のゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort (ソートキーの配列) は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: --request='{\"Zone\":\"tk1v\",\"Names\":[\"example\"]}'。値は実際の値に置き換えます。",
+      "request_help": "必須: Zone (単一のゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort (ソートキーの配列) は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: --request='{\"Zone\":\"tk1v\",\"Names\":[\"example\"]}'。値は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -59,9 +60,10 @@
       "help": "指定した ID の NFS アプライアンスを読み取って出力します。例: skr nfs-api read --zone ZONE --id 123456789012",
       "method": "ReadWithContext",
       "request_type": "ReadRequest",
+      "request_input": "plain",
       "response_type": "*iaas.NFS",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -85,10 +87,11 @@
       "help": "NFS アプライアンスを指定したゾーンのスイッチ配下に作成します。接続先スイッチ、プラン ID、IPv4 アドレス、ネットマスク長は作成後の変更ができません。作成後、起動の完了を待たずに応答を返します。例: skr nfs-api create --zone ZONE --name example --plan-id PLAN-ID --switch-id SWITCH-ID --ip-address 192.168.0.11 --network-mask-len 24",
       "method": "CreateWithContext",
       "request_type": "CreateRequest",
+      "request_input": "plain",
       "response_type": "*iaas.NFS",
       "validate_zone": true,
       "request_transform": "TransformCreateRequest",
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone、Name、PlanID (プラン ID)、SwitchID、IPAddresses (IPv4 アドレスの配列)、NetworkMaskLen。任意: DefaultRoute、Description、Tags、IconID。例: --request='{\"Zone\":\"tk1v\",\"Name\":\"example\",\"PlanID\":100001,\"SwitchID\":112900500001,\"IPAddresses\":[\"192.168.0.11\"],\"NetworkMaskLen\":24}'。値は実際の値に置き換えます。",
+      "request_help": "必須: Zone、Name、PlanID (プラン ID)、SwitchID、IPAddresses (IPv4 アドレスの配列)、NetworkMaskLen。任意: DefaultRoute、Description、Tags、IconID。例: --request='{\"Zone\":\"tk1v\",\"Name\":\"example\",\"PlanID\":100001,\"SwitchID\":112900500001,\"IPAddresses\":[\"192.168.0.11\"],\"NetworkMaskLen\":24}'。値は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -168,9 +171,10 @@
       "help": "NFS アプライアンスの指定項目を更新します。プランとサイズは変更できません。未指定の項目は空の値として API リクエストへ送信するため、既存の設定を維持する項目は JSON で再指定してください。例: skr nfs-api update --zone ZONE --id 123456789012 --name updated-nfs",
       "method": "UpdateWithContext",
       "request_type": "UpdateRequest",
+      "request_input": "plain",
       "response_type": "*iaas.NFS",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone、ID。Name、Description、Tags、IconID は個別フラグまたは JSON で指定します。未指定の項目は API リクエストどおりに扱われます。PlanID と SwitchID は更新リクエストに含まれないため指定できません。例: --request='{\"Zone\":\"ZONE\",\"ID\":123456789012,\"Name\":\"UPDATED-NFS\"}'。値は実際の値に置き換えます。",
+      "request_help": "必須: Zone、ID。Name、Description、Tags、IconID は個別フラグまたは JSON で指定します。未指定の項目は API リクエストどおりに扱われます。PlanID と SwitchID は更新リクエストに含まれないため指定できません。例: --request='{\"Zone\":\"ZONE\",\"ID\":123456789012,\"Name\":\"UPDATED-NFS\"}'。値は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -225,8 +229,9 @@
       "help": "NFS アプライアンスを削除します。成功時は出力しません。例: skr nfs-api delete --zone ZONE --id 123456789012",
       "method": "DeleteWithContext",
       "request_type": "DeleteRequest",
+      "request_input": "plain",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、Force (真偽値。電源 OFF (強制終了) してから削除します)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012,\"FailIfNotFound\":true}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、Force (真偽値。電源 OFF (強制終了) してから削除します)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012,\"FailIfNotFound\":true}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -262,8 +267,9 @@
       "help": "NFS アプライアンスを起動します。成功時は出力しません。例: skr nfs-api boot --zone ZONE --id 123456789012",
       "method": "BootWithContext",
       "request_type": "BootRequest",
+      "request_input": "plain",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true で起動の完了を待ちません)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true で起動の完了を待ちません)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -293,8 +299,9 @@
       "help": "NFS アプライアンスをシャットダウンします。成功時は出力しません。例: skr nfs-api shutdown --zone ZONE --id 123456789012",
       "method": "ShutdownWithContext",
       "request_type": "ShutdownRequest",
+      "request_input": "plain",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true でシャットダウンの完了を待ちません)、ForceShutdown (真偽値。true で強制終了します)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true でシャットダウンの完了を待ちません)、ForceShutdown (真偽値。true で強制終了します)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -330,8 +337,9 @@
       "help": "NFS アプライアンスを再起動します。成功時は出力しません。例: skr nfs-api reset --zone ZONE --id 123456789012",
       "method": "ResetWithContext",
       "request_type": "ResetRequest",
+      "request_input": "plain",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -355,9 +363,10 @@
       "help": "CPU 使用率のモニタリング値を指定した期間で取得して出力します。例: skr nfs-api monitor-cpu --zone ZONE --id 123456789012 --start 2025-01-01T00:00:00+09:00 --end 2025-01-02T00:00:00+09:00",
       "method": "MonitorCPUWithContext",
       "request_type": "MonitorCPURequest",
+      "request_input": "plain",
       "response_type": "[]*iaas.MonitorCPUTimeValue",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -393,9 +402,10 @@
       "help": "空きディスク容量のモニタリング値を指定した期間で取得して出力します。モニタリングデータは日単位で記録されるため、--start / --end は 00:00:00 の正時で指定してください。両方を省略すると、UTC の前日 0 時から当日 0 時までの期間で取得します。例: skr nfs-api monitor-free-disk-size --zone ZONE --id 123456789012 --start 2025-01-01T00:00:00+09:00 --end 2025-01-02T00:00:00+09:00",
       "method": "MonitorFreeDiskSizeWithContext",
       "request_type": "MonitorFreeDiskSizeRequest",
+      "request_input": "plain",
       "response_type": "[]*iaas.MonitorFreeDiskSizeValue",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -431,9 +441,10 @@
       "help": "ネットワークインタフェースのモニタリング値を指定した期間で取得して出力します。例: skr nfs-api monitor-interface --zone ZONE --id 123456789012 --start 2025-01-01T00:00:00+09:00 --end 2025-01-02T00:00:00+09:00",
       "method": "MonitorInterfaceWithContext",
       "request_type": "MonitorInterfaceRequest",
+      "request_input": "plain",
       "response_type": "[]*iaas.MonitorInterfaceValue",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",

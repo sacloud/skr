@@ -21,11 +21,7 @@ import (
 )
 
 func (c *cli) initDNSAPI() {
-	c.DNSAPI = dnsapi.NewCommands(dnsapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func() (dnsapi.API, error) {
+	c.DNSAPI = dnsapi.NewCommands(apiRuntime(), func() (dnsapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err

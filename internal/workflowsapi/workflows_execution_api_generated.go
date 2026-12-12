@@ -5,19 +5,18 @@ package workflowsapi
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type WorkflowExecutionCommands struct {
-	Create      WorkflowExecutionCreateCommand      "cmd:\"\" name:\"create-execution\" help:\"ワークフローを実行します。対象リビジョンを --revision-id または --revision-alias で指定できます。どちらも未指定のときは最新リビジョンが実行されます。実行にはワークフローの公開設定が必要です。\""
-	List        WorkflowExecutionListCommand        "cmd:\"\" name:\"list-executions\" help:\"ワークフローの実行を一覧表示します。ページングと並び順を指定できます。\""
-	Read        WorkflowExecutionReadCommand        "cmd:\"\" name:\"read-execution\" help:\"ID を指定して実行を読み取ります。実行状態、結果、エラーの内容を含みます。\""
-	Cancel      WorkflowExecutionCancelCommand      "cmd:\"\" name:\"cancel-execution\" help:\"実行中のワークフロー実行をキャンセル要求します。実行がキャンセルされると Status が Canceled になります。\""
-	Delete      WorkflowExecutionDeleteCommand      "cmd:\"\" name:\"delete-execution\" help:\"ID を指定して実行記録を削除します。削除前に対象 ID を確認してください。\""
-	ListHistory WorkflowExecutionListHistoryCommand "cmd:\"\" name:\"list-execution-histories\" help:\"実行のステップ履歴を一覧表示します。各ステップの開始・終了時刻と状態を確認できます。\""
+	Create      core.Command[WorkflowExecutionAPI, *v1.OptCreateExecutionReq, WorkflowExecutionCreateInput]             "cmd:\"\" name:\"create-execution\" help:\"ワークフローを実行します。対象リビジョンを --revision-id または --revision-alias で指定できます。どちらも未指定のときは最新リビジョンが実行されます。実行にはワークフローの公開設定が必要です。\""
+	List        core.Command[WorkflowExecutionAPI, *v1.ListExecutionsParams, WorkflowExecutionListInput]                "cmd:\"\" name:\"list-executions\" help:\"ワークフローの実行を一覧表示します。ページングと並び順を指定できます。\""
+	Read        core.Command[WorkflowExecutionAPI, core.NoRequest, WorkflowExecutionReadInput]                          "cmd:\"\" name:\"read-execution\" help:\"ID を指定して実行を読み取ります。実行状態、結果、エラーの内容を含みます。\""
+	Cancel      core.Command[WorkflowExecutionAPI, core.NoRequest, WorkflowExecutionCancelInput]                        "cmd:\"\" name:\"cancel-execution\" help:\"実行中のワークフロー実行をキャンセル要求します。実行がキャンセルされると Status が Canceled になります。\""
+	Delete      core.Command[WorkflowExecutionAPI, core.NoRequest, WorkflowExecutionDeleteInput]                        "cmd:\"\" name:\"delete-execution\" help:\"ID を指定して実行記録を削除します。削除前に対象 ID を確認してください。\""
+	ListHistory core.Command[WorkflowExecutionAPI, *v1.ListExecutionHistoriesParams, WorkflowExecutionListHistoryInput] "cmd:\"\" name:\"list-execution-histories\" help:\"実行のステップ履歴を一覧表示します。各ステップの開始・終了時刻と状態を確認できます。\""
 }
 
 type WorkflowExecutionAPI interface {
@@ -31,105 +30,64 @@ type WorkflowExecutionAPI interface {
 
 type WorkflowExecutionAPIFactory func() (WorkflowExecutionAPI, error)
 
-type WorkflowExecutionRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewWorkflowExecutionCommands(runtime WorkflowExecutionRuntime, factory WorkflowExecutionAPIFactory) WorkflowExecutionCommands {
+func NewWorkflowExecutionCommands(runtime core.Runtime, factory WorkflowExecutionAPIFactory) WorkflowExecutionCommands {
 	var commands WorkflowExecutionCommands
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Cancel.runtime = runtime
-	commands.Cancel.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.ListHistory.runtime = runtime
-	commands.ListHistory.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Cancel, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.ListHistory, runtime, factory)
 	return commands
 }
 
-type WorkflowExecutionReadCommand struct {
+// WorkflowExecutionReadInput は Read の入力です。
+type WorkflowExecutionReadInput struct {
 	WorkflowID  string "arg:\"\" name:\"workflow-id\" help:\"読み取る実行が属するワークフロー ID。\""
 	ExecutionID string "arg:\"\" name:\"execution-id\" help:\"読み取る実行 ID。create-execution の出力にある ExecutionId。\""
-	factory     WorkflowExecutionAPIFactory
-	runtime     WorkflowExecutionRuntime
+	core.NoRequestJSON
 }
 
-func (c *WorkflowExecutionReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.WorkflowID, c.ExecutionID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowExecutionReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type WorkflowExecutionCancelCommand struct {
+// Call は API を呼び出します。
+func (in WorkflowExecutionReadInput) Call(ctx context.Context, api WorkflowExecutionAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.WorkflowID, in.ExecutionID)
+}
+
+// WorkflowExecutionCancelInput は Cancel の入力です。
+type WorkflowExecutionCancelInput struct {
 	WorkflowID  string "arg:\"\" name:\"workflow-id\" help:\"キャンセルする実行が属するワークフロー ID。\""
 	ExecutionID string "arg:\"\" name:\"execution-id\" help:\"キャンセルする実行 ID。\""
-	factory     WorkflowExecutionAPIFactory
-	runtime     WorkflowExecutionRuntime
+	core.NoRequestJSON
 }
 
-func (c *WorkflowExecutionCancelCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Cancel(context.Background(), c.WorkflowID, c.ExecutionID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowExecutionCancelInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type WorkflowExecutionDeleteCommand struct {
+// Call は API を呼び出します。
+func (in WorkflowExecutionCancelInput) Call(ctx context.Context, api WorkflowExecutionAPI, _ core.NoRequest) (any, error) {
+	return api.Cancel(ctx, in.WorkflowID, in.ExecutionID)
+}
+
+// WorkflowExecutionDeleteInput は Delete の入力です。
+type WorkflowExecutionDeleteInput struct {
 	WorkflowID  string "arg:\"\" name:\"workflow-id\" help:\"削除する実行が属するワークフロー ID。\""
 	ExecutionID string "arg:\"\" name:\"execution-id\" help:\"削除する実行 ID。\""
-	factory     WorkflowExecutionAPIFactory
-	runtime     WorkflowExecutionRuntime
+	core.NoRequestJSON
 }
 
-func (c *WorkflowExecutionDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.WorkflowID, c.ExecutionID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowExecutionDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in WorkflowExecutionDeleteInput) Call(ctx context.Context, api WorkflowExecutionAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.WorkflowID, in.ExecutionID)
 }

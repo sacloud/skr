@@ -116,34 +116,34 @@ func TestParseServerErrors(t *testing.T) {
 }
 
 func TestCreateRequestFromFlags(t *testing.T) {
-	command := &CreateCommand{
-		Name:                       ptrString("web-lb"),
-		Description:                ptrString("desc"),
-		Tags:                       ptrStrings("web", "production"),
-		IconID:                     ptrInt64(9),
-		Plan:                       ptrInt(100),
-		Region:                     ptrString("anycast"),
-		UseVIPFailover:             ptrBool(true),
-		HealthCheckProtocol:        ptrString("http"),
-		HealthCheckDelayLoop:       ptrInt(10),
-		HealthCheckHost:            ptrString("example.com"),
-		HealthCheckPath:            ptrString("/health"),
-		SorryServerIP:              ptrString("192.0.2.99"),
-		SorryServerPort:            ptrInt(80),
+	command := &CreateInput{
+		Name:                       new("web-lb"),
+		Description:                new("desc"),
+		Tags:                       new([]string{"web", "production"}),
+		IconID:                     new(int64(9)),
+		Plan:                       new(100),
+		Region:                     new("anycast"),
+		UseVIPFailover:             new(true),
+		HealthCheckProtocol:        new("http"),
+		HealthCheckDelayLoop:       new(10),
+		HealthCheckHost:            new("example.com"),
+		HealthCheckPath:            new("/health"),
+		SorryServerIP:              new("192.0.2.99"),
+		SorryServerPort:            new(80),
 		BindPorts:                  []string{"proxy-mode=http,port=80", "proxy-mode=https,port=443,support-http2=true"},
 		Servers:                    []string{"ip-address=192.0.2.10,port=80,enabled=true", "ip-address=192.0.2.11,port=80,proxy-ssl=true"},
-		LetsEncryptEnabled:         ptrBool(true),
-		LetsEncryptCommonName:      ptrString("example.com"),
-		LetsEncryptSubjectAltNames: ptrStrings("www.example.com"),
-		StickySession:              ptrBool(true),
-		Gzip:                       ptrBool(true),
-		BackendHTTPKeepAlive:       ptrString("safe"),
-		ProxyProtocol:              ptrBool(true),
-		SyslogServer:               ptrString("192.0.2.50"),
-		SyslogPort:                 ptrInt(514),
-		TimeoutInactiveSec:         ptrInt(30),
-		MonitoringSuiteLogEnabled:  ptrBool(true),
-		StrictRule:                 ptrBool(true),
+		LetsEncryptEnabled:         new(true),
+		LetsEncryptCommonName:      new("example.com"),
+		LetsEncryptSubjectAltNames: new([]string{"www.example.com"}),
+		StickySession:              new(true),
+		Gzip:                       new(true),
+		BackendHTTPKeepAlive:       new("safe"),
+		ProxyProtocol:              new(true),
+		SyslogServer:               new("192.0.2.50"),
+		SyslogPort:                 new(514),
+		TimeoutInactiveSec:         new(30),
+		MonitoringSuiteLogEnabled:  new(true),
+		StrictRule:                 new(true),
 	}
 
 	request, err := createRequestFromFlags(command)
@@ -191,19 +191,19 @@ func TestCreateRequestFromFlags(t *testing.T) {
 }
 
 func TestUpdateRequestFromFlagsKeepsOmittedFields(t *testing.T) {
-	command := &UpdateCommand{
-		ID:                        ptrInt64(123),
-		Description:               ptrString(""),
-		Plan:                      ptrInt(500),
-		HealthCheckProtocol:       ptrString("tcp"),
-		HealthCheckDelayLoop:      ptrInt(20),
+	command := &UpdateInput{
+		ID:                        new(int64(123)),
+		Description:               new(""),
+		Plan:                      new(500),
+		HealthCheckProtocol:       new("tcp"),
+		HealthCheckDelayLoop:      new(20),
 		BindPorts:                 []string{"proxy-mode=http,port=8080"},
 		Servers:                   []string{"ip-address=192.0.2.12,port=80,enabled=false"},
-		StickySession:             ptrBool(false),
-		Gzip:                      ptrBool(false),
-		ProxyProtocol:             ptrBool(false),
-		StrictRule:                ptrBool(false),
-		MonitoringSuiteLogEnabled: ptrBool(false),
+		StickySession:             new(false),
+		Gzip:                      new(false),
+		ProxyProtocol:             new(false),
+		StrictRule:                new(false),
+		MonitoringSuiteLogEnabled: new(false),
 	}
 
 	request, err := updateRequestFromFlags(command)
@@ -370,12 +370,12 @@ func TestSetCertificatesRequestFromFlags(t *testing.T) {
 	require.NoError(t, os.WriteFile(additionalPath,
 		[]byte(`[{"ServerCertificate":"add-cert","IntermediateCertificate":"add-intermediate","PrivateKey":"add-key"}]`), 0o600))
 
-	command := &SetCertificatesCommand{
-		ID:                  ptrInt64(123),
-		PrimaryCert:         ptrString("@" + certPath),
-		PrimaryKey:          ptrString("@" + keyPath),
-		PrimaryIntermediate: ptrString("@" + intermediatePath),
-		AdditionalCerts:     ptrString("@" + additionalPath),
+	command := &SetCertificatesInput{
+		ID:                  new(int64(123)),
+		PrimaryCert:         new("@" + certPath),
+		PrimaryKey:          new("@" + keyPath),
+		PrimaryIntermediate: new("@" + intermediatePath),
+		AdditionalCerts:     new("@" + additionalPath),
 	}
 	request, err := setCertificatesRequestFromFlags(command)
 	require.NoError(t, err)
@@ -399,24 +399,24 @@ func TestSetCertificatesRequestFromFlagsErrors(t *testing.T) {
 
 	for _, test := range []struct {
 		name    string
-		command *SetCertificatesCommand
+		command *SetCertificatesInput
 	}{
-		{name: "missing both", command: &SetCertificatesCommand{ID: ptrInt64(123)}},
-		{name: "missing key", command: &SetCertificatesCommand{ID: ptrInt64(123), PrimaryCert: ptrString("@" + certPath)}},
-		{name: "missing cert", command: &SetCertificatesCommand{ID: ptrInt64(123), PrimaryKey: ptrString("@" + keyPath)}},
-		{name: "inline cert", command: &SetCertificatesCommand{ID: ptrInt64(123), PrimaryCert: ptrString("inline"), PrimaryKey: ptrString("@" + keyPath)}},
-		{name: "inline key", command: &SetCertificatesCommand{ID: ptrInt64(123), PrimaryCert: ptrString("@" + certPath), PrimaryKey: ptrString("inline")}},
-		{name: "empty @", command: &SetCertificatesCommand{ID: ptrInt64(123), PrimaryCert: ptrString("@"), PrimaryKey: ptrString("@" + keyPath)}},
-		{name: "missing file", command: &SetCertificatesCommand{ID: ptrInt64(123), PrimaryCert: ptrString("@/nonexistent/file.pem"), PrimaryKey: ptrString("@" + keyPath)}},
-		{name: "stdin for cert and key", command: &SetCertificatesCommand{ID: ptrInt64(123), PrimaryCert: ptrString("-"), PrimaryKey: ptrString("-")}},
-		{name: "stdin for key and intermediate", command: &SetCertificatesCommand{ID: ptrInt64(123),
-			PrimaryCert: ptrString("@" + certPath), PrimaryKey: ptrString("-"), PrimaryIntermediate: ptrString("-")}},
-		{name: "stdin for cert and additional certs", command: &SetCertificatesCommand{ID: ptrInt64(123),
-			PrimaryCert: ptrString("-"), PrimaryKey: ptrString("@" + keyPath), AdditionalCerts: ptrString("-")}},
-		{name: "invalid additional certs JSON", command: &SetCertificatesCommand{ID: ptrInt64(123),
-			PrimaryCert: ptrString("@" + certPath), PrimaryKey: ptrString("@" + keyPath), AdditionalCerts: ptrString("@" + badJSONPath)}},
-		{name: "inline additional certs", command: &SetCertificatesCommand{ID: ptrInt64(123),
-			PrimaryCert: ptrString("@" + certPath), PrimaryKey: ptrString("@" + keyPath), AdditionalCerts: ptrString(`[{"PrivateKey":"inline"}]`)}},
+		{name: "missing both", command: &SetCertificatesInput{ID: new(int64(123))}},
+		{name: "missing key", command: &SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("@" + certPath)}},
+		{name: "missing cert", command: &SetCertificatesInput{ID: new(int64(123)), PrimaryKey: new("@" + keyPath)}},
+		{name: "inline cert", command: &SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("inline"), PrimaryKey: new("@" + keyPath)}},
+		{name: "inline key", command: &SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("@" + certPath), PrimaryKey: new("inline")}},
+		{name: "empty @", command: &SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("@"), PrimaryKey: new("@" + keyPath)}},
+		{name: "missing file", command: &SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("@/nonexistent/file.pem"), PrimaryKey: new("@" + keyPath)}},
+		{name: "stdin for cert and key", command: &SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("-"), PrimaryKey: new("-")}},
+		{name: "stdin for key and intermediate", command: &SetCertificatesInput{ID: new(int64(123)),
+			PrimaryCert: new("@" + certPath), PrimaryKey: new("-"), PrimaryIntermediate: new("-")}},
+		{name: "stdin for cert and additional certs", command: &SetCertificatesInput{ID: new(int64(123)),
+			PrimaryCert: new("-"), PrimaryKey: new("@" + keyPath), AdditionalCerts: new("-")}},
+		{name: "invalid additional certs JSON", command: &SetCertificatesInput{ID: new(int64(123)),
+			PrimaryCert: new("@" + certPath), PrimaryKey: new("@" + keyPath), AdditionalCerts: new("@" + badJSONPath)}},
+		{name: "inline additional certs", command: &SetCertificatesInput{ID: new(int64(123)),
+			PrimaryCert: new("@" + certPath), PrimaryKey: new("@" + keyPath), AdditionalCerts: new(`[{"PrivateKey":"inline"}]`)}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := setCertificatesRequestFromFlags(test.command)
@@ -433,11 +433,11 @@ func TestSetCertificatesRequestFromFlagsErrors(t *testing.T) {
 func TestSetCertificatesRequestFromFlagsSingleStdin(t *testing.T) {
 	for _, test := range []struct {
 		name    string
-		command *SetCertificatesCommand
+		command *SetCertificatesInput
 	}{
-		{name: "cert and key", command: &SetCertificatesCommand{ID: ptrInt64(123), PrimaryCert: ptrString("-"), PrimaryKey: ptrString("-")}},
-		{name: "cert and additional certs", command: &SetCertificatesCommand{ID: ptrInt64(123),
-			PrimaryCert: ptrString("-"), PrimaryKey: ptrString("@/nonexistent/file.pem"), AdditionalCerts: ptrString("-")}},
+		{name: "cert and key", command: &SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("-"), PrimaryKey: new("-")}},
+		{name: "cert and additional certs", command: &SetCertificatesInput{ID: new(int64(123)),
+			PrimaryCert: new("-"), PrimaryKey: new("@/nonexistent/file.pem"), AdditionalCerts: new("-")}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := setCertificatesRequestFromFlags(test.command)
@@ -449,9 +449,9 @@ func TestSetCertificatesRequestFromFlagsSingleStdin(t *testing.T) {
 
 func TestBuildMonitorConnectionCondition(t *testing.T) {
 	request := &proxylb.MonitorConnectionRequest{}
-	command := &MonitorConnectionCommand{
-		Start: ptrString("2026-01-01T00:00:00+09:00"),
-		End:   ptrString("2026-01-01T01:00:00+09:00"),
+	command := &MonitorConnectionInput{
+		Start: new("2026-01-01T00:00:00+09:00"),
+		End:   new("2026-01-01T01:00:00+09:00"),
 	}
 	require.NoError(t, buildMonitorConnectionCondition(command, request))
 	expectedStart, err := time.Parse(time.RFC3339, "2026-01-01T00:00:00+09:00")
@@ -461,13 +461,13 @@ func TestBuildMonitorConnectionCondition(t *testing.T) {
 	require.Equal(t, expectedStart, request.Start, "unexpected start")
 	require.Equal(t, expectedEnd, request.End, "unexpected end")
 
-	command = &MonitorConnectionCommand{Start: ptrString("not-a-time")}
+	command = &MonitorConnectionInput{Start: new("not-a-time")}
 	err = buildMonitorConnectionCondition(command, request)
 	require.Error(t, err, "should fail for invalid time")
 
 	// フラグ未指定時は何も設定しない
 	request = &proxylb.MonitorConnectionRequest{}
-	require.NoError(t, buildMonitorConnectionCondition(&MonitorConnectionCommand{}, request))
+	require.NoError(t, buildMonitorConnectionCondition(&MonitorConnectionInput{}, request))
 	require.True(t, request.Start.IsZero(), "start should stay zero")
 	require.True(t, request.End.IsZero(), "end should stay zero")
 }
@@ -477,25 +477,25 @@ func TestBuildHealthCheckRequiresProtocolAndDelayLoop(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, set, "no flags means no health check")
 
-	_, set, err = buildHealthCheck(nil, ptrInt(10), nil, nil)
+	_, set, err = buildHealthCheck(nil, new(10), nil, nil)
 	require.Error(t, err, "missing protocol should fail")
 	require.True(t, set, "set should be true")
 
-	_, set, err = buildHealthCheck(ptrString("http"), nil, nil, nil)
+	_, set, err = buildHealthCheck(new("http"), nil, nil, nil)
 	require.Error(t, err, "missing delay-loop should fail")
 	require.True(t, set, "set should be true")
 
-	_, set, err = buildHealthCheck(ptrString("ping"), ptrInt(10), nil, nil)
+	_, set, err = buildHealthCheck(new("ping"), new(10), nil, nil)
 	require.Error(t, err, "unsupported protocol should fail")
 	require.True(t, set, "set should be true")
 }
 
 func TestBuildSorryServerRequiresBothValues(t *testing.T) {
-	_, set, err := buildSorryServer(ptrString("192.0.2.99"), nil)
+	_, set, err := buildSorryServer(new("192.0.2.99"), nil)
 	require.Error(t, err, "missing port should fail")
 	require.True(t, set, "set should be true")
 
-	_, set, err = buildSorryServer(nil, ptrInt(80))
+	_, set, err = buildSorryServer(nil, new(80))
 	require.Error(t, err, "missing ip should fail")
 	require.True(t, set, "set should be true")
 
@@ -505,11 +505,11 @@ func TestBuildSorryServerRequiresBothValues(t *testing.T) {
 }
 
 func TestBuildLetsEncryptRequiresEnabledAndCommonName(t *testing.T) {
-	_, set, err := buildLetsEncrypt(nil, ptrString("example.com"), nil)
+	_, set, err := buildLetsEncrypt(nil, new("example.com"), nil)
 	require.Error(t, err, "missing enabled should fail")
 	require.True(t, set, "set should be true")
 
-	_, set, err = buildLetsEncrypt(ptrBool(true), nil, nil)
+	_, set, err = buildLetsEncrypt(new(true), nil, nil)
 	require.Error(t, err, "missing common name should fail")
 	require.True(t, set, "set should be true")
 
@@ -519,11 +519,11 @@ func TestBuildLetsEncryptRequiresEnabledAndCommonName(t *testing.T) {
 }
 
 func TestBuildSyslogRequiresBothValues(t *testing.T) {
-	_, set, err := buildSyslog(ptrString("192.0.2.50"), nil)
+	_, set, err := buildSyslog(new("192.0.2.50"), nil)
 	require.Error(t, err, "missing port should fail")
 	require.True(t, set, "set should be true")
 
-	_, set, err = buildSyslog(nil, ptrInt(514))
+	_, set, err = buildSyslog(nil, new(514))
 	require.Error(t, err, "missing server should fail")
 	require.True(t, set, "set should be true")
 
@@ -540,15 +540,4 @@ func TestParsePortRejectsInvalidValues(t *testing.T) {
 	port, err := parsePort("65535")
 	require.NoError(t, err)
 	require.EqualValues(t, 65535, port, "unexpected port")
-}
-
-func ptrString(value string) *string { return &value }
-func ptrInt(value int) *int          { return &value }
-func ptrInt64(value int64) *int64    { return &value }
-func ptrBool(value bool) *bool       { return &value }
-func ptrStrings(values ...string) *[]string {
-	if len(values) == 0 {
-		values = []string{}
-	}
-	return &values
 }

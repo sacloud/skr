@@ -17,85 +17,48 @@ package nfs
 import (
 	"context"
 	"fmt"
-	"os"
-	"os/signal"
-	"syscall"
 
-	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 )
-
-// Runtime は CLI 側から注入する出力処理の集合です。
-type Runtime struct {
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
 
 // ServiceFactory は API クライアントを構築して Service を返します。
 type ServiceFactory func() (*Service, error)
 
-func (r Runtime) validateOutput(kongCtx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(kongCtx)
-}
-
-func (r Runtime) writeOutput(kongCtx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(kongCtx, value)
-}
-
-// newService は factory から Service を構築します。
-func newService(factory ServiceFactory) (*Service, error) {
-	if factory == nil {
-		return nil, fmt.Errorf("API クライアントが設定されていません")
-	}
-	return factory()
-}
-
-// commandContext は NFS コマンド専用の実行境界を作ります。
-// 割り込みシグナルで context がキャンセルされるため、検索の途中で
-// 割り込まれても API 呼び出しが続行しません。
-func commandContext() (context.Context, func()) {
-	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-}
-
 // Commands は skr nfs 配下のコマンド群です。
 type Commands struct {
-	Plans PlansCommand `cmd:"" name:"plans" help:"ゾーンで利用できる NFS プランの一覧を表示します。ストレージ種別 (SSD / HDD) とディスク容量ごとに、skr nfs-api create の --plan-id に指定するプラン ID を出力します。省略時は利用可能 (available) なプランのみを出力し、--all で利用不可 (disabled) のプランも含めます。"`
+	Plans core.Command[*Service, plansRequest, PlansInput] `cmd:"" name:"plans" help:"ゾーンで利用できる NFS プランの一覧を表示します。ストレージ種別 (SSD / HDD) とディスク容量ごとに、skr nfs-api create の --plan-id に指定するプラン ID を出力します。省略時は利用可能 (available) なプランのみを出力し、--all で利用不可 (disabled) のプランも含めます。"`
 }
 
 // NewCommands は runtime と factory を各コマンドへ一括注入します。
-func NewCommands(runtime Runtime, factory ServiceFactory) Commands {
-	return Commands{
-		Plans: PlansCommand{factory: factory, runtime: runtime},
-	}
+func NewCommands(runtime core.Runtime, factory ServiceFactory) Commands {
+	var commands Commands
+	core.Bind(&commands.Plans, runtime, factory)
+	return commands
 }
 
-// PlansCommand はゾーンの NFS プラン一覧を表示します。
-type PlansCommand struct {
+// PlansInput はゾーンの NFS プラン一覧を表示する入力です。
+type PlansInput struct {
+	core.NoRequestJSON
+
 	Zone string `flag:"" name:"zone" required:"" placeholder:"ZONE" help:"必須: プラン一覧を取得するゾーン名 (is1a など)。"`
 	All  bool   `flag:"" name:"all" help:"利用不可 (disabled) のプランも含めて出力します。省略時は利用可能 (available) なプランのみを出力します。"`
-
-	factory ServiceFactory
-	runtime Runtime
 }
 
-func (c *PlansCommand) Run(kongCtx *kong.Context) error {
-	if err := c.runtime.validateOutput(kongCtx); err != nil {
-		return err
+// plansRequest は service 層へ渡す NFS プラン一覧の取得条件です。
+type plansRequest struct {
+	zone string
+	all  bool
+}
+
+// Request は入力を検証して、service 層へのリクエストを組み立てます。
+func (in PlansInput) Request() (plansRequest, error) {
+	if in.Zone == "" {
+		return plansRequest{}, fmt.Errorf("ゾーンを指定してください")
 	}
-	svc, err := newService(c.factory)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := commandContext()
-	defer cancel()
-	plans, err := svc.ListPlans(ctx, c.Zone, c.All)
-	if err != nil {
-		return err
-	}
-	return c.runtime.writeOutput(kongCtx, plans)
+	return plansRequest{zone: in.Zone, all: in.All}, nil
+}
+
+// Call はゾーンの NFS プラン一覧を取得します。
+func (in PlansInput) Call(ctx context.Context, svc *Service, request plansRequest) (any, error) {
+	return svc.ListPlans(ctx, request.zone, request.all)
 }

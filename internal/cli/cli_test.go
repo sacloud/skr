@@ -23,8 +23,8 @@ import (
 	"testing"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
-	"github.com/sacloud/sacloud-sdk-go/common/saclient"
 	eventbusmock "github.com/sacloud/sakumock/eventbus"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/sacloud/skr/version"
 	"github.com/stretchr/testify/require"
 )
@@ -38,11 +38,8 @@ func TestRunVersion(t *testing.T) {
 		t.Run(strings.Join(args, "_"), func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			require.Equal(t, 0, run(args, &stdout, &stderr), "stderr: %s", stderr.String())
-			if got, want := stdout.String(), version.FullVersion()+"\n"; got != want {
-				t.Errorf("stdout = %q, want %q", got, want)
-			}
-			got := stderr.String()
-			require.Empty(t, got, "stderr = %q, want empty", got)
+			require.Equal(t, version.FullVersion()+"\n", stdout.String())
+			require.Empty(t, stderr.String())
 		})
 	}
 }
@@ -85,46 +82,13 @@ func TestRunUnknownCommandDoesNotShowHelp(t *testing.T) {
 	require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
 }
 
-func TestRunConfigCurrent(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	require.NoError(t, profileOp.Create(&saclient.Profile{
-		Name:       "production",
-		Attributes: map[string]any{},
-	}))
-	err = profileOp.SetCurrentName("production")
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "current"}, &stdout, &stderr), "stderr: %s", stderr.String())
-	if got, want := stdout.String(), "production\n"; got != want {
-		t.Errorf("stdout = %q, want %q", got, want)
-	}
-	got := stderr.String()
-	require.Empty(t, got, "stderr = %q, want empty", got)
-}
-
-func TestRunConfigCurrentWithoutSelection(t *testing.T) {
-	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
-
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"config", "current"}, &stdout, &stderr), "run should fail")
-	got := stdout.String()
-	require.Empty(t, got, "stdout = %q, want empty", got)
-	got2 := stderr.String()
-	require.Contains(t, got2, "current", "stderr = %q, want an error mentioning the current profile", got2)
-}
-
 func TestDecodeRequest(t *testing.T) {
 	type request struct {
 		Name string
 	}
 
 	var inline request
-	err := decodeRequest(`{"Name":"inline"}`, &inline)
+	err := core.DecodeRequest(`{"Name":"inline"}`, &inline)
 	require.NoError(t, err)
 	require.Equal(t, "inline", inline.Name, "inline Name = %q, want inline", inline.Name)
 
@@ -132,7 +96,7 @@ func TestDecodeRequest(t *testing.T) {
 	err2 := os.WriteFile(path, []byte(`{"Name":"file"}`), 0o600)
 	require.NoError(t, err2)
 	var fromFile request
-	err3 := decodeRequest("@"+path, &fromFile)
+	err3 := core.DecodeRequest("@"+path, &fromFile)
 	require.NoError(t, err3)
 	require.Equal(t, "file", fromFile.Name, "file Name = %q, want file", fromFile.Name)
 
@@ -145,7 +109,7 @@ func TestDecodeRequest(t *testing.T) {
 	origStdin := os.Stdin
 	os.Stdin = pr
 	var fromStdin request
-	err4 := decodeRequest("-", &fromStdin)
+	err4 := core.DecodeRequest("-", &fromStdin)
 	os.Stdin = origStdin
 	require.NoError(t, pr.Close())
 	require.NoError(t, err4)
@@ -154,8 +118,8 @@ func TestDecodeRequest(t *testing.T) {
 
 func TestDecodeRequestInvalidJSON(t *testing.T) {
 	var got struct{}
-	err := decodeRequest("{", &got)
-	require.Error(t, err, "decodeRequest() error = %v, want JSON decoding error", err)
+	err := core.DecodeRequest("{", &got)
+	require.Error(t, err, "core.DecodeRequest() error = %v, want JSON decoding error", err)
 	require.Contains(t, err.Error(), "decode request JSON", "missing expected text %q", "decode request JSON")
 }
 
@@ -280,15 +244,6 @@ func TestEventbusAPIProcessConfigurationWithSakumock(t *testing.T) {
 	err10 := json.Unmarshal(runCommand("eventbus-api", "update-common-service-item", "--provider-class", "eventbusprocessconfiguration", created.ID, "--request", updateJSON), &updated)
 	require.NoError(t, err10)
 	require.Equal(t, "updated-process-configuration", updated.Name, "updated Name = %q, want updated-process-configuration", updated.Name)
-
-	secretPath := filepath.Join(t.TempDir(), "secret.json")
-	err11 := os.WriteFile(secretPath, []byte(`{"AccessToken":"mock-token","AccessTokenSecret":"mock-secret"}`), 0o600)
-	require.NoError(t, err11)
-	runCommand("eventbus-api", "set-process-configuration-secret", created.ID, "--secret-file", secretPath)
-	storedSecret, ok := server.Secret(created.ID)
-	if !ok || !bytes.Contains(storedSecret, []byte("mock-token")) {
-		t.Errorf("stored secret = %s, want mock-token", storedSecret)
-	}
 
 	runCommand("eventbus-api", "delete-common-service-item", "--provider-class", "eventbusprocessconfiguration", created.ID)
 	items = nil

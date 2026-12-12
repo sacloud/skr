@@ -60,6 +60,7 @@
       "help": "メトリクスストレージを作成します。",
       "method": "Create",
       "request_type": "monitoringsuite.MetricsStorageCreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.MetricsStorage",
       "flags": [
@@ -100,6 +101,7 @@
       "help": "メトリクスストレージを部分更新します。指定した項目だけをリクエストに含めます。",
       "method": "Update",
       "request_type": "monitoringsuite.MetricsStorageUpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.MetricsStorage",
       "arguments": [

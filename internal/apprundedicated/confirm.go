@@ -18,21 +18,11 @@ import (
 	"bufio"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 )
 
-// stdinIsTerminal は標準入力が端末かどうかを返します。
-// パイプやリダイレクトの標準入力では確認プロンプトを出せないため false を返します。
-func stdinIsTerminal() bool {
-	stat, err := os.Stdin.Stat()
-	if err != nil {
-		return false
-	}
-	return stat.Mode()&os.ModeCharDevice != 0
-}
-
-// readConfirm は確認プロンプトへの応答を標準入力から読みます。
+// readConfirm は確認プロンプトへの応答を stdin から読みます。
+// 呼び出し側は Console の Stdin と Stderr を渡します。
 //
 // y を入力すると続行、n または空行を入力すると中止します。それ以外の入力は
 // 再度応答を求めます。入力を読み取れない場合 (EOF) は中止します。

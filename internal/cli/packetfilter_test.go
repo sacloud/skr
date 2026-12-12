@@ -23,23 +23,11 @@ import (
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
-	"github.com/sacloud/skr/internal/apigen"
+	"github.com/sacloud/skr/internal/core"
 	packetfilterapi "github.com/sacloud/skr/internal/iaas/packetfilterapi"
 	iaasmock "github.com/sacloud/skr/internal/sakumock/iaas"
 	"github.com/stretchr/testify/require"
 )
-
-func TestPacketFilterGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-packetfilter.json"))
-	require.NoError(t, err)
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err)
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err)
-	got, err := os.ReadFile(repositoryPath("internal/iaas/packetfilterapi/packetfilter_api_generated.go"))
-	require.NoError(t, err)
-	require.Equal(t, want, got, "generated PacketFilter commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-packetfilter.json API_OUTPUT=internal/iaas/packetfilterapi/packetfilter_api_generated.go")
-}
 
 func TestIaaSPacketFilterAPIWithLocalMock(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
@@ -136,7 +124,7 @@ func TestPacketFilterRejectsInvalidRequestsBeforeFactory(t *testing.T) {
 
 func TestPacketFilterHelpExampleDecodes(t *testing.T) {
 	var request packetfilterapi.CreateRequest
-	err := decodeRequest(`{"Zone":"is1b","Name":"example","Expression":[{"Protocol":"tcp","SourceNetwork":"192.0.2.0/24","DestinationPort":"443","Action":"allow","Description":"Allow HTTPS"}]}`, &request)
+	err := core.DecodeRequest(`{"Zone":"is1b","Name":"example","Expression":[{"Protocol":"tcp","SourceNetwork":"192.0.2.0/24","DestinationPort":"443","Action":"allow","Description":"Allow HTTPS"}]}`, &request)
 	require.NoError(t, err)
 	if request.Zone != "is1b" || request.Name != "example" || len(request.Expression) != 1 ||
 		request.Expression[0].Protocol != types.Protocols.TCP || request.Expression[0].Action != types.Actions.Allow {

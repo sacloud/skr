@@ -8,26 +8,26 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type TracesStorageCommands struct {
-	List             TracesStorageListCommand             "cmd:\"\" name:\"list-trace-storages\" help:\"トレースストレージを一覧表示します。プランなどで絞り込めます。\""
-	Create           TracesStorageCreateCommand           "cmd:\"\" name:\"create-trace-storage\" help:\"トレースストレージを作成します。KMS キーやサービスプリンシパルの指定など、フラグにない項目は --request JSON で指定できます。\""
-	Read             TracesStorageReadCommand             "cmd:\"\" name:\"read-trace-storage\" help:\"ID を指定してトレースストレージを読み取ります。\""
-	Update           TracesStorageUpdateCommand           "cmd:\"\" name:\"patch-trace-storage\" help:\"トレースストレージを部分更新します。指定した項目だけをリクエストに含めます。\""
-	Delete           TracesStorageDeleteCommand           "cmd:\"\" name:\"delete-trace-storage\" help:\"ID を指定してトレースストレージを削除します。削除前に対象 ID を確認してください。\""
-	SetExpire        TracesStorageSetExpireCommand        "cmd:\"\" name:\"set-trace-storage-expire\" help:\"トレースストレージの保存期間を設定します。設定した保存期間を超えるデータは自動的に削除されます。\""
-	ReadDailyStats   TracesStorageReadDailyStatsCommand   "cmd:\"\" name:\"read-trace-storage-stats-daily\" help:\"トレースストレージの日次利用量を取得します。\""
-	ReadMonthlyStats TracesStorageReadMonthlyStatsCommand "cmd:\"\" name:\"read-trace-storage-stats-monthly\" help:\"トレースストレージの月次利用量を取得します。\""
-	ListKeys         TracesStorageListKeysCommand         "cmd:\"\" name:\"list-trace-storage-keys\" help:\"トレースストレージのアクセスキーを一覧表示します。ページングができます。\""
-	CreateKey        TracesStorageCreateKeyCommand        "cmd:\"\" name:\"create-trace-storage-key\" help:\"トレースストレージのアクセスキーを発行します。発行したキーの値は後から取得できないため、出力を保存してください。\""
-	ReadKey          TracesStorageReadKeyCommand          "cmd:\"\" name:\"read-trace-storage-key\" help:\"トレースストレージのアクセスキーを 1 件読み取ります。\""
-	UpdateKey        TracesStorageUpdateKeyCommand        "cmd:\"\" name:\"patch-trace-storage-key\" help:\"トレースストレージのアクセスキーを部分更新します。指定した項目だけをリクエストに含めます。\""
-	DeleteKey        TracesStorageDeleteKeyCommand        "cmd:\"\" name:\"delete-trace-storage-key\" help:\"トレースストレージのアクセスキーを削除します。削除したキーではエージェントが転送できなくなります。\""
+	List             core.Command[TracesStorageAPI, *monitoringsuite.TracesStorageListParams, TracesStorageListInput]     "cmd:\"\" name:\"list-trace-storages\" help:\"トレースストレージを一覧表示します。プランなどで絞り込めます。\""
+	Create           core.Command[TracesStorageAPI, *monitoringsuite.TracesStorageCreateParams, TracesStorageCreateInput] "cmd:\"\" name:\"create-trace-storage\" help:\"トレースストレージを作成します。KMS キーやサービスプリンシパルの指定など、フラグにない項目は --request JSON で指定できます。\""
+	Read             core.Command[TracesStorageAPI, core.NoRequest, TracesStorageReadInput]                               "cmd:\"\" name:\"read-trace-storage\" help:\"ID を指定してトレースストレージを読み取ります。\""
+	Update           core.Command[TracesStorageAPI, *monitoringsuite.TracesStorageUpdateParams, TracesStorageUpdateInput] "cmd:\"\" name:\"patch-trace-storage\" help:\"トレースストレージを部分更新します。指定した項目だけをリクエストに含めます。\""
+	Delete           core.Command[TracesStorageAPI, core.NoRequest, TracesStorageDeleteInput]                             "cmd:\"\" name:\"delete-trace-storage\" help:\"ID を指定してトレースストレージを削除します。削除前に対象 ID を確認してください。\""
+	SetExpire        core.Command[TracesStorageAPI, core.NoRequest, TracesStorageSetExpireInput]                          "cmd:\"\" name:\"set-trace-storage-expire\" help:\"トレースストレージの保存期間を設定します。設定した保存期間を超えるデータは自動的に削除されます。\""
+	ReadDailyStats   core.Command[TracesStorageAPI, core.NoRequest, TracesStorageReadDailyStatsInput]                     "cmd:\"\" name:\"read-trace-storage-stats-daily\" help:\"トレースストレージの日次利用量を取得します。\""
+	ReadMonthlyStats core.Command[TracesStorageAPI, core.NoRequest, TracesStorageReadMonthlyStatsInput]                   "cmd:\"\" name:\"read-trace-storage-stats-monthly\" help:\"トレースストレージの月次利用量を取得します。\""
+	ListKeys         core.Command[TracesStorageAPI, core.NoRequest, TracesStorageListKeysInput]                           "cmd:\"\" name:\"list-trace-storage-keys\" help:\"トレースストレージのアクセスキーを一覧表示します。ページングができます。\""
+	CreateKey        core.Command[TracesStorageAPI, core.NoRequest, TracesStorageCreateKeyInput]                          "cmd:\"\" name:\"create-trace-storage-key\" help:\"トレースストレージのアクセスキーを発行します。発行したキーの値は後から取得できないため、出力を保存してください。\""
+	ReadKey          core.Command[TracesStorageAPI, core.NoRequest, TracesStorageReadKeyInput]                            "cmd:\"\" name:\"read-trace-storage-key\" help:\"トレースストレージのアクセスキーを 1 件読み取ります。\""
+	UpdateKey        core.Command[TracesStorageAPI, core.NoRequest, TracesStorageUpdateKeyInput]                          "cmd:\"\" name:\"patch-trace-storage-key\" help:\"トレースストレージのアクセスキーを部分更新します。指定した項目だけをリクエストに含めます。\""
+	DeleteKey        core.Command[TracesStorageAPI, core.NoRequest, TracesStorageDeleteKeyInput]                          "cmd:\"\" name:\"delete-trace-storage-key\" help:\"トレースストレージのアクセスキーを削除します。削除したキーではエージェントが転送できなくなります。\""
 }
 
 type TracesStorageAPI interface {
@@ -48,517 +48,328 @@ type TracesStorageAPI interface {
 
 type TracesStorageAPIFactory func() (TracesStorageAPI, error)
 
-type TracesStorageRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewTracesStorageCommands(runtime TracesStorageRuntime, factory TracesStorageAPIFactory) TracesStorageCommands {
+func NewTracesStorageCommands(runtime core.Runtime, factory TracesStorageAPIFactory) TracesStorageCommands {
 	var commands TracesStorageCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.SetExpire.runtime = runtime
-	commands.SetExpire.factory = factory
-	commands.ReadDailyStats.runtime = runtime
-	commands.ReadDailyStats.factory = factory
-	commands.ReadMonthlyStats.runtime = runtime
-	commands.ReadMonthlyStats.factory = factory
-	commands.ListKeys.runtime = runtime
-	commands.ListKeys.factory = factory
-	commands.CreateKey.runtime = runtime
-	commands.CreateKey.factory = factory
-	commands.ReadKey.runtime = runtime
-	commands.ReadKey.factory = factory
-	commands.UpdateKey.runtime = runtime
-	commands.UpdateKey.factory = factory
-	commands.DeleteKey.runtime = runtime
-	commands.DeleteKey.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.SetExpire, runtime, factory)
+	core.Bind(&commands.ReadDailyStats, runtime, factory)
+	core.Bind(&commands.ReadMonthlyStats, runtime, factory)
+	core.Bind(&commands.ListKeys, runtime, factory)
+	core.Bind(&commands.CreateKey, runtime, factory)
+	core.Bind(&commands.ReadKey, runtime, factory)
+	core.Bind(&commands.UpdateKey, runtime, factory)
+	core.Bind(&commands.DeleteKey, runtime, factory)
 	return commands
 }
 
-type TracesStorageListCommand struct {
+// TracesStorageListInput は List の入力です。
+type TracesStorageListInput struct {
+	core.NoRequestJSON
 	AccountID            *string "name:\"account-id\" help:\"任意: アカウント ID で絞り込みます。\""
 	BucketClassification *string "name:\"bucket-classification\" help:\"任意: ストレージプランで絞り込みます。shared (共用)、dedicated (専有) のいずれか。\""
 	Count                *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From                 *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	ResourceID           *string "name:\"resource-id\" help:\"任意: リソース ID で絞り込みます。\""
-	factory              TracesStorageAPIFactory
-	runtime              TracesStorageRuntime
 }
 
-func (c *TracesStorageListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageListInput) Request() (*monitoringsuite.TracesStorageListParams, error) {
 	request := &monitoringsuite.TracesStorageListParams{}
-	if c.AccountID != nil {
-		request.AccountID = c.AccountID
+	if in.AccountID != nil {
+		request.AccountID = in.AccountID
 	}
-	if c.BucketClassification != nil {
-		value := v1.ListTraceStoragesLogStorageBucketClassification(*c.BucketClassification)
+	if in.BucketClassification != nil {
+		value := v1.ListTraceStoragesLogStorageBucketClassification(*in.BucketClassification)
 		request.BucketClassification = &value
 	}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.ResourceID != nil {
-		request.ResourceID = c.ResourceID
+	if in.ResourceID != nil {
+		request.ResourceID = in.ResourceID
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type TracesStorageCreateCommand struct {
-	Request            *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Call は API を呼び出します。
+func (in TracesStorageListInput) Call(ctx context.Context, api TracesStorageAPI, request *monitoringsuite.TracesStorageListParams) (any, error) {
+	return api.List(ctx, *request)
+}
+
+// TracesStorageCreateInput は Create の入力です。
+type TracesStorageCreateInput struct {
+	core.PlainRequestFlag
 	Name               *string "name:\"name\" help:\"必須: トレースストレージ名。\""
 	Description        *string "name:\"description\" help:\"任意: 説明。\""
 	Classification     *string "name:\"classification\" help:\"任意: ストレージプラン。shared (共用)、dedicated (専有) のいずれか。既定値は shared です。\""
 	KmsKeyID           *int64  "name:\"kms-key-id\" help:\"任意: データ暗号化に使う KMS キーの ID。null で解除します。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略すると設定しません。\""
-	factory            TracesStorageAPIFactory
-	runtime            TracesStorageRuntime
 }
 
-func (c *TracesStorageCreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageCreateInput) Request() (*monitoringsuite.TracesStorageCreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.Classification != nil
-	flagsSet = flagsSet || c.KmsKeyID != nil
-	flagsSet = flagsSet || c.ServicePrincipalID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.Classification != nil
+	flagsSet = flagsSet || in.KmsKeyID != nil
+	flagsSet = flagsSet || in.ServicePrincipalID != nil
 	request := &monitoringsuite.TracesStorageCreateParams{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
-		if c.Classification != nil {
-			value := v1.TraceStorageCreateRequestClassification(*c.Classification)
+		if in.Classification != nil {
+			value := v1.TraceStorageCreateRequestClassification(*in.Classification)
 			request.Classification = &value
 		}
-		if c.KmsKeyID != nil {
-			value := v1.NewOptNilInt64(*c.KmsKeyID)
+		if in.KmsKeyID != nil {
+			value := v1.NewOptNilInt64(*in.KmsKeyID)
 			request.KmsKeyID = value
 		}
-		if c.ServicePrincipalID != nil {
-			value := v1.NewOptNilInt64(*c.ServicePrincipalID)
+		if in.ServicePrincipalID != nil {
+			value := v1.NewOptNilInt64(*in.ServicePrincipalID)
 			request.ServicePrincipalID = value
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type TracesStorageReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"読み取るトレースストレージのリソース ID。list-trace-storages の出力にある ID。\""
-	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+// Call は API を呼び出します。
+func (in TracesStorageCreateInput) Call(ctx context.Context, api TracesStorageAPI, request *monitoringsuite.TracesStorageCreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *TracesStorageReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// TracesStorageReadInput は Read の入力です。
+type TracesStorageReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"読み取るトレースストレージのリソース ID。list-trace-storages の出力にある ID。\""
+	core.NoRequestJSON
 }
 
-type TracesStorageUpdateCommand struct {
-	ID                 string  "arg:\"\" name:\"id\" help:\"更新するトレースストレージのリソース ID。\""
-	Request            *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in TracesStorageReadInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// TracesStorageUpdateInput は Update の入力です。
+type TracesStorageUpdateInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"更新するトレースストレージのリソース ID。\""
+	core.PlainRequestFlag
 	Name               *string "name:\"name\" help:\"任意: 更新後のトレースストレージ名。省略するとリクエストに含まれません。\""
 	Description        *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略するとリクエストに含まれません。null での解除は --request JSON で {\\\"ServicePrincipalID\\\":null} を指定します。\""
-	factory            TracesStorageAPIFactory
-	runtime            TracesStorageRuntime
 }
 
-func (c *TracesStorageUpdateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageUpdateInput) Request() (*monitoringsuite.TracesStorageUpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.ServicePrincipalID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.ServicePrincipalID != nil
 	request := &monitoringsuite.TracesStorageUpdateParams{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name != nil {
-			request.Name = c.Name
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
-		if c.ServicePrincipalID != nil {
-			value := v1.NewOptNilInt64(*c.ServicePrincipalID)
+		if in.ServicePrincipalID != nil {
+			value := v1.NewOptNilInt64(*in.ServicePrincipalID)
 			request.ServicePrincipalID = value
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type TracesStorageDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除するトレースストレージのリソース ID。\""
-	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+// Call は API を呼び出します。
+func (in TracesStorageUpdateInput) Call(ctx context.Context, api TracesStorageAPI, request *monitoringsuite.TracesStorageUpdateParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *TracesStorageDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// TracesStorageDeleteInput は Delete の入力です。
+type TracesStorageDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除するトレースストレージのリソース ID。\""
+	core.NoRequestJSON
 }
 
-type TracesStorageSetExpireCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"保存期間を設定するトレースストレージのリソース ID。\""
-	Days    int    "name:\"days\" help:\"必須: 保存期間 (日数)。\" required:\"\""
-	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *TracesStorageSetExpireCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.SetExpire(context.Background(), c.ID, c.Days)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Call は API を呼び出します。結果は出力しません。
+func (in TracesStorageDeleteInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }
 
-type TracesStorageReadDailyStatsCommand struct {
+// TracesStorageSetExpireInput は SetExpire の入力です。
+type TracesStorageSetExpireInput struct {
+	ID   string "arg:\"\" name:\"id\" help:\"保存期間を設定するトレースストレージのリソース ID。\""
+	Days int    "name:\"days\" help:\"必須: 保存期間 (日数)。\" required:\"\""
+	core.NoRequestJSON
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageSetExpireInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in TracesStorageSetExpireInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return api.SetExpire(ctx, in.ID, in.Days)
+}
+
+// TracesStorageReadDailyStatsInput は ReadDailyStats の入力です。
+type TracesStorageReadDailyStatsInput struct {
 	ID        string     "arg:\"\" name:\"id\" help:\"利用量を取得するトレースストレージのリソース ID。\""
 	StartDate *time.Time "name:\"start-date\" help:\"任意: 取得範囲の開始日。RFC3339 形式で指定します。\""
 	EndDate   *time.Time "name:\"end-date\" help:\"任意: 取得範囲の終了日。RFC3339 形式で指定します。\""
-	factory   TracesStorageAPIFactory
-	runtime   TracesStorageRuntime
+	core.NoRequestJSON
 }
 
-func (c *TracesStorageReadDailyStatsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadDailyStats(context.Background(), c.ID, c.StartDate, c.EndDate)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageReadDailyStatsInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type TracesStorageReadMonthlyStatsCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"利用量を取得するトレースストレージのリソース ID。\""
-	Year    int    "name:\"year\" help:\"必須: 取得する年。\""
-	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+// Call は API を呼び出します。
+func (in TracesStorageReadDailyStatsInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ReadDailyStats(ctx, in.ID, in.StartDate, in.EndDate)
 }
 
-func (c *TracesStorageReadMonthlyStatsCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadMonthlyStats(context.Background(), c.ID, c.Year)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// TracesStorageReadMonthlyStatsInput は ReadMonthlyStats の入力です。
+type TracesStorageReadMonthlyStatsInput struct {
+	ID   string "arg:\"\" name:\"id\" help:\"利用量を取得するトレースストレージのリソース ID。\""
+	Year int    "name:\"year\" help:\"必須: 取得する年。\""
+	core.NoRequestJSON
 }
 
-type TracesStorageListKeysCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"アクセスキーを一覧表示するトレースストレージのリソース ID。\""
-	Count   *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From    *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageReadMonthlyStatsInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *TracesStorageListKeysCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListKeys(context.Background(), c.ID, c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Call は API を呼び出します。
+func (in TracesStorageReadMonthlyStatsInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ReadMonthlyStats(ctx, in.ID, in.Year)
 }
 
-type TracesStorageCreateKeyCommand struct {
+// TracesStorageListKeysInput は ListKeys の入力です。
+type TracesStorageListKeysInput struct {
+	ID    string "arg:\"\" name:\"id\" help:\"アクセスキーを一覧表示するトレースストレージのリソース ID。\""
+	Count *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From  *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageListKeysInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in TracesStorageListKeysInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ListKeys(ctx, in.ID, in.Count, in.From)
+}
+
+// TracesStorageCreateKeyInput は CreateKey の入力です。
+type TracesStorageCreateKeyInput struct {
 	ID          string  "arg:\"\" name:\"id\" help:\"アクセスキーを発行するトレースストレージのリソース ID。\""
 	Description *string "name:\"description\" help:\"任意: アクセスキーの説明。\""
-	factory     TracesStorageAPIFactory
-	runtime     TracesStorageRuntime
+	core.NoRequestJSON
 }
 
-func (c *TracesStorageCreateKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.CreateKey(context.Background(), c.ID, c.Description)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageCreateKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type TracesStorageReadKeyCommand struct {
-	ID      string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
-	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-trace-storage-keys の出力にある UID。\""
-	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+// Call は API を呼び出します。
+func (in TracesStorageCreateKeyInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return api.CreateKey(ctx, in.ID, in.Description)
 }
 
-func (c *TracesStorageReadKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadKey(context.Background(), c.ID, c.KeyID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// TracesStorageReadKeyInput は ReadKey の入力です。
+type TracesStorageReadKeyInput struct {
+	ID    string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
+	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-trace-storage-keys の出力にある UID。\""
+	core.NoRequestJSON
 }
 
-type TracesStorageUpdateKeyCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageReadKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in TracesStorageReadKeyInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ReadKey(ctx, in.ID, in.KeyID)
+}
+
+// TracesStorageUpdateKeyInput は UpdateKey の入力です。
+type TracesStorageUpdateKeyInput struct {
 	ID          string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
 	KeyID       uuid.UUID "arg:\"\" name:\"key-id\" help:\"更新するアクセスキーの UID。\""
 	Description *string   "name:\"description\" help:\"任意: アクセスキーの説明。省略するとリクエストに含まれません。\""
-	factory     TracesStorageAPIFactory
-	runtime     TracesStorageRuntime
+	core.NoRequestJSON
 }
 
-func (c *TracesStorageUpdateKeyCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.UpdateKey(context.Background(), c.ID, c.KeyID, c.Description)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageUpdateKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type TracesStorageDeleteKeyCommand struct {
-	ID      string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
-	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
-	factory TracesStorageAPIFactory
-	runtime TracesStorageRuntime
+// Call は API を呼び出します。
+func (in TracesStorageUpdateKeyInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return api.UpdateKey(ctx, in.ID, in.KeyID, in.Description)
 }
 
-func (c *TracesStorageDeleteKeyCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.DeleteKey(context.Background(), c.ID, c.KeyID)
+// TracesStorageDeleteKeyInput は DeleteKey の入力です。
+type TracesStorageDeleteKeyInput struct {
+	ID    string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
+	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
+	core.NoRequestJSON
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TracesStorageDeleteKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in TracesStorageDeleteKeyInput) Call(ctx context.Context, api TracesStorageAPI, _ core.NoRequest) (any, error) {
+	return nil, api.DeleteKey(ctx, in.ID, in.KeyID)
 }

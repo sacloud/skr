@@ -7,17 +7,17 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type ApplicationCommands struct {
-	List   ApplicationListCommand   "cmd:\"\" name:\"list-applications\" help:\"アプリケーション一覧を取得します。ページングと並び順はフラグで指定できます。\""
-	Read   ApplicationReadCommand   "cmd:\"\" name:\"read-application\" help:\"アプリケーションの設定と公開 URL を取得します。\""
-	Create ApplicationCreateCommand "cmd:\"\" name:\"create-application\" help:\"コンテナイメージからアプリケーションを作成します。コンテナイメージの設定にはコンポーネント名、CPU、メモリ、レジストリ設定が必要です。認証情報を含む可能性があるためリクエストは保護したファイルまたは標準入力から読み込みます。例: skr apprun-api create-application --request @application.json\""
-	Update ApplicationUpdateCommand "cmd:\"\" name:\"patch-application\" help:\"アプリケーションを部分更新します。リソース構成の変更により新しいバージョンが作成されます。認証情報を含む JSON は保護したファイルまたは標準入力から渡してください。\""
-	Delete ApplicationDeleteCommand "cmd:\"\" name:\"delete-application\" help:\"アプリケーションを削除します。削除前に対象 ID を確認してください。\""
-	Status ApplicationStatusCommand "cmd:\"\" name:\"read-application-status\" help:\"アプリケーションのステータスを取得します。\""
+	List   core.Command[ApplicationAPI, *v1.ListApplicationsParams, ApplicationListInput]  "cmd:\"\" name:\"list-applications\" help:\"アプリケーション一覧を取得します。ページングと並び順はフラグで指定できます。\""
+	Read   core.Command[ApplicationAPI, core.NoRequest, ApplicationReadInput]              "cmd:\"\" name:\"read-application\" help:\"アプリケーションの設定と公開 URL を取得します。\""
+	Create core.Command[ApplicationAPI, *v1.CreateApplicationBody, ApplicationCreateInput] "cmd:\"\" name:\"create-application\" help:\"コンテナイメージからアプリケーションを作成します。コンテナイメージの設定にはコンポーネント名、CPU、メモリ、レジストリ設定が必要です。認証情報を含む可能性があるためリクエストは保護したファイルまたは標準入力から読み込みます。例: skr apprun-api create-application --request @application.json\""
+	Update core.Command[ApplicationAPI, *v1.PatchApplicationBody, ApplicationUpdateInput]  "cmd:\"\" name:\"patch-application\" help:\"アプリケーションを部分更新します。リソース構成の変更により新しいバージョンが作成されます。認証情報を含む JSON は保護したファイルまたは標準入力から渡してください。\""
+	Delete core.Command[ApplicationAPI, core.NoRequest, ApplicationDeleteInput]            "cmd:\"\" name:\"delete-application\" help:\"アプリケーションを削除します。削除前に対象 ID を確認してください。\""
+	Status core.Command[ApplicationAPI, core.NoRequest, ApplicationStatusInput]            "cmd:\"\" name:\"read-application-status\" help:\"アプリケーションのステータスを取得します。\""
 }
 
 type ApplicationAPI interface {
@@ -31,252 +31,149 @@ type ApplicationAPI interface {
 
 type ApplicationAPIFactory func() (ApplicationAPI, error)
 
-type ApplicationRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewApplicationCommands(runtime ApplicationRuntime, factory ApplicationAPIFactory) ApplicationCommands {
+func NewApplicationCommands(runtime core.Runtime, factory ApplicationAPIFactory) ApplicationCommands {
 	var commands ApplicationCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.Status.runtime = runtime
-	commands.Status.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.Status, runtime, factory)
 	return commands
 }
 
-type ApplicationListCommand struct {
+// ApplicationListInput は List の入力です。
+type ApplicationListInput struct {
+	core.NoRequestJSON
 	PageNum   *int    "name:\"page-num\" help:\"取得するページ番号。\""
 	PageSize  *int    "name:\"page-size\" help:\"1ページあたりの項目数。\""
 	SortField *string "name:\"sort-field\" help:\"並び替えに使うフィールド名。\""
 	SortOrder *string "name:\"sort-order\" help:\"並び順。asc または desc。\""
-	factory   ApplicationAPIFactory
-	runtime   ApplicationRuntime
 }
 
-func (c *ApplicationListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplicationListInput) Request() (*v1.ListApplicationsParams, error) {
 	request := &v1.ListApplicationsParams{}
-	if c.PageNum != nil {
-		value := v1.NewOptInt(*c.PageNum)
+	if in.PageNum != nil {
+		value := v1.NewOptInt(*in.PageNum)
 		request.PageNum = value
 	}
-	if c.PageSize != nil {
-		value := v1.NewOptInt(*c.PageSize)
+	if in.PageSize != nil {
+		value := v1.NewOptInt(*in.PageSize)
 		request.PageSize = value
 	}
-	if c.SortField != nil {
-		value := v1.NewOptString(*c.SortField)
+	if in.SortField != nil {
+		value := v1.NewOptString(*in.SortField)
 		request.SortField = value
 	}
-	if c.SortOrder != nil {
-		value := NewOptApplicationSortOrder(*c.SortOrder)
+	if in.SortOrder != nil {
+		value := NewOptApplicationSortOrder(*in.SortOrder)
 		request.SortOrder = value
 	}
 	if err := ValidateApplicationListRequest(request); err != nil {
-		return err
+		return nil, err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type ApplicationReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"取得するアプリケーション ID。\""
-	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+// Call は API を呼び出します。
+func (in ApplicationListInput) Call(ctx context.Context, api ApplicationAPI, request *v1.ListApplicationsParams) (any, error) {
+	return api.List(ctx, request)
 }
 
-func (c *ApplicationReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// ApplicationReadInput は Read の入力です。
+type ApplicationReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"取得するアプリケーション ID。\""
+	core.NoRequestJSON
 }
 
-type ApplicationCreateCommand struct {
-	Request *string "help:\"CreateApplicationBody JSON。name、timeout_seconds、port、min_scale、max_scale、components を指定します。components には name、max_cpu、max_memory、deploy_source.container_registry.image が必要です。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
-	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplicationReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ApplicationCreateCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in ApplicationReadInput) Call(ctx context.Context, api ApplicationAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// ApplicationCreateInput は Create の入力です。
+type ApplicationCreateInput struct {
+	core.ProtectedRequestFlag "set:\"request_help=CreateApplicationBody JSON。name、timeout_seconds、port、min_scale、max_scale、components を指定します。components には name、max_cpu、max_memory、deploy_source.container_registry.image が必要です。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplicationCreateInput) Request() (*v1.CreateApplicationBody, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &v1.CreateApplicationBody{}
-	if c.Request != nil {
-		if *c.Request != "-" && (len(*c.Request) == 0 || (*c.Request)[0] != '@') {
-			return fmt.Errorf("--request には @path.json または -（標準入力）を指定してください")
-		}
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Create(context.Background(), request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type ApplicationUpdateCommand struct {
-	ID      string  "arg:\"\" name:\"id\" help:\"更新するアプリケーション ID。\""
-	Request *string "help:\"PatchApplicationBody JSON。変更する API フィールドを指定します。components を指定するときはコンポーネントの設定を含めてください。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
-	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+// Call は API を呼び出します。
+func (in ApplicationCreateInput) Call(ctx context.Context, api ApplicationAPI, request *v1.CreateApplicationBody) (any, error) {
+	return api.Create(ctx, request)
 }
 
-func (c *ApplicationUpdateCommand) Run(ctx *kong.Context) error {
+// ApplicationUpdateInput は Update の入力です。
+type ApplicationUpdateInput struct {
+	ID                        string "arg:\"\" name:\"id\" help:\"更新するアプリケーション ID。\""
+	core.ProtectedRequestFlag "set:\"request_help=PatchApplicationBody JSON。変更する API フィールドを指定します。components を指定するときはコンポーネントの設定を含めてください。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplicationUpdateInput) Request() (*v1.PatchApplicationBody, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &v1.PatchApplicationBody{}
-	if c.Request != nil {
-		if *c.Request != "-" && (len(*c.Request) == 0 || (*c.Request)[0] != '@') {
-			return fmt.Errorf("--request には @path.json または -（標準入力）を指定してください")
-		}
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Update(context.Background(), c.ID, request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type ApplicationDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除するアプリケーション ID。\""
-	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+// Call は API を呼び出します。
+func (in ApplicationUpdateInput) Call(ctx context.Context, api ApplicationAPI, request *v1.PatchApplicationBody) (any, error) {
+	return api.Update(ctx, in.ID, request)
 }
 
-func (c *ApplicationDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// ApplicationDeleteInput は Delete の入力です。
+type ApplicationDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除するアプリケーション ID。\""
+	core.NoRequestJSON
 }
 
-type ApplicationStatusCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"ステータスを取得するアプリケーション ID。\""
-	factory ApplicationAPIFactory
-	runtime ApplicationRuntime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplicationDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ApplicationStatusCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadStatus(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Call は API を呼び出します。結果は出力しません。
+func (in ApplicationDeleteInput) Call(ctx context.Context, api ApplicationAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
+}
+
+// ApplicationStatusInput は Status の入力です。
+type ApplicationStatusInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"ステータスを取得するアプリケーション ID。\""
+	core.NoRequestJSON
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplicationStatusInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in ApplicationStatusInput) Call(ctx context.Context, api ApplicationAPI, _ core.NoRequest) (any, error) {
+	return api.ReadStatus(ctx, in.ID)
 }

@@ -5,16 +5,15 @@ package securitycontrolapi
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type EvaluationRuleCommands struct {
-	List   EvaluationRuleListCommand   "cmd:\"\" name:\"list-evaluation-rules\" help:\"評価ルールの一覧を取得します。--page-size、--next、--prev でページングできます。\""
-	Read   EvaluationRuleReadCommand   "cmd:\"\" name:\"read-evaluation-rule\" help:\"評価ルール ID を指定してルール設定を読み取ります。rule、description、iamRolesRequired、isEnabled を出力します。\""
-	Update EvaluationRuleUpdateCommand "cmd:\"\" name:\"update-evaluation-rule\" help:\"評価ルール ID を指定してルール設定を更新します。--request または個別フラグで入力します。--service-principal-id と --targets はルールのパラメータを構成し、--is-enabled はルールの有効状態です。--request では API の rule (evaluationRuleId と parameter) と isEnabled を含む JSON を指定します。\""
+	List   core.Command[EvaluationRuleAPI, *v1.ListEvaluationRulesParams, EvaluationRuleListInput] "cmd:\"\" name:\"list-evaluation-rules\" help:\"評価ルールの一覧を取得します。--page-size、--next、--prev でページングできます。\""
+	Read   core.Command[EvaluationRuleAPI, core.NoRequest, EvaluationRuleReadInput]                "cmd:\"\" name:\"read-evaluation-rule\" help:\"評価ルール ID を指定してルール設定を読み取ります。rule、description、iamRolesRequired、isEnabled を出力します。\""
+	Update core.Command[EvaluationRuleAPI, *v1.EvaluationRuleInput, EvaluationRuleUpdateInput]     "cmd:\"\" name:\"update-evaluation-rule\" help:\"評価ルール ID を指定してルール設定を更新します。--request または個別フラグで入力します。--service-principal-id と --targets はルールのパラメータを構成し、--is-enabled はルールの有効状態です。--request では API の rule (evaluationRuleId と parameter) と isEnabled を含む JSON を指定します。\""
 }
 
 type EvaluationRuleAPI interface {
@@ -25,94 +24,57 @@ type EvaluationRuleAPI interface {
 
 type EvaluationRuleAPIFactory func() (EvaluationRuleAPI, error)
 
-type EvaluationRuleRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewEvaluationRuleCommands(runtime EvaluationRuleRuntime, factory EvaluationRuleAPIFactory) EvaluationRuleCommands {
+func NewEvaluationRuleCommands(runtime core.Runtime, factory EvaluationRuleAPIFactory) EvaluationRuleCommands {
 	var commands EvaluationRuleCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
 	return commands
 }
 
-type EvaluationRuleListCommand struct {
+// EvaluationRuleListInput は List の入力です。
+type EvaluationRuleListInput struct {
+	core.NoRequestJSON
 	PageSize *int    "name:\"page-size\" help:\"任意: 1 ページの取得件数。\""
 	Next     *string "name:\"next\" help:\"任意: 前回の list 出力の nextPageToken。次ページを取得します。\""
 	Prev     *string "name:\"prev\" help:\"任意: 前回の list 出力の prevPageToken。前ページを取得します。\""
-	factory  EvaluationRuleAPIFactory
-	runtime  EvaluationRuleRuntime
 }
 
-func (c *EvaluationRuleListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in EvaluationRuleListInput) Request() (*v1.ListEvaluationRulesParams, error) {
 	request := &v1.ListEvaluationRulesParams{}
-	if c.PageSize != nil {
-		value := v1.NewOptInt(*c.PageSize)
+	if in.PageSize != nil {
+		value := v1.NewOptInt(*in.PageSize)
 		request.PageSize = value
 	}
-	if c.Next != nil {
-		value := v1.NewOptString(*c.Next)
+	if in.Next != nil {
+		value := v1.NewOptString(*in.Next)
 		request.Next = value
 	}
-	if c.Prev != nil {
-		value := v1.NewOptString(*c.Prev)
+	if in.Prev != nil {
+		value := v1.NewOptString(*in.Prev)
 		request.Prev = value
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type EvaluationRuleReadCommand struct {
-	ID      string "arg:\"\" name:\"rule-id\" help:\"参照する評価ルール ID。list-evaluation-rules の出力にある evaluationRuleId。例: server-no-public-ip\""
-	factory EvaluationRuleAPIFactory
-	runtime EvaluationRuleRuntime
+// Call は API を呼び出します。
+func (in EvaluationRuleListInput) Call(ctx context.Context, api EvaluationRuleAPI, request *v1.ListEvaluationRulesParams) (any, error) {
+	return api.List(ctx, *request)
 }
 
-func (c *EvaluationRuleReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// EvaluationRuleReadInput は Read の入力です。
+type EvaluationRuleReadInput struct {
+	ID string "arg:\"\" name:\"rule-id\" help:\"参照する評価ルール ID。list-evaluation-rules の出力にある evaluationRuleId。例: server-no-public-ip\""
+	core.NoRequestJSON
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in EvaluationRuleReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in EvaluationRuleReadInput) Call(ctx context.Context, api EvaluationRuleAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
 }

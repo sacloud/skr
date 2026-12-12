@@ -23,7 +23,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,7 +33,7 @@ import (
 type Mode int
 
 const (
-	// ModeIaaS は IaaS API 生成器のモードです。固定名 Commands / API / APIFactory / Runtime と、
+	// ModeIaaS は IaaS API 生成器のモードです。固定名 Commands / API / APIFactory と、
 	// 操作ごとの <操作名>Command を導出します。command_prefix は設定できません。
 	ModeIaaS Mode = iota
 	// ModeOgen は Ogen 系 API 生成器のモードです。設定の command_prefix から
@@ -60,9 +59,6 @@ type Config struct {
 	// ClientFactory は共有クライアントを生成する式です (IaaS: "iaasclient.New")。指定すると 2 段階の
 	// factory クロージャを生成します。
 	ClientFactory string `json:"client_factory,omitempty"`
-	// Decoder は Runtime の DecodeRequest に接続する式です (例: "eventbusapi.DecodeRequest")。
-	// 省略時は internal/cli の共有入力処理 (decodeRequest) を接続します。
-	Decoder string `json:"decoder,omitempty"`
 	// Wiring は配線対象から外す設定を明示します (例: "handwritten")。指定した設定は配線生成から除外され、
 	// internal/cli の手書き init が接続を担当します。
 	Wiring string `json:"wiring,omitempty"`
@@ -78,10 +74,13 @@ type Operation struct {
 	// list 操作など、API リクエスト JSON ではなく個別フラグのみで入力を受ける操作で
 	// 使います。request_type は必須のまま (SDK 呼び出しの型として使う) で、
 	// Request と個別フラグの併用チェック・JSON デコード経路を生成しません。
-	NoRequestFlag    bool   `json:"no_request_flag,omitempty"`
-	RequestByValue   bool   `json:"request_by_value,omitempty"`
-	RequestOptional  bool   `json:"request_optional,omitempty"`
-	RequestFileOnly  bool   `json:"request_file_only,omitempty"`
+	NoRequestFlag   bool `json:"no_request_flag,omitempty"`
+	RequestByValue  bool `json:"request_by_value,omitempty"`
+	RequestOptional bool `json:"request_optional,omitempty"`
+	// RequestInput は --request の扱いの宣言です。--request を生成する操作では必須です。
+	// "plain" はリクエストが秘密情報を含まないことを宣言し、JSON の直接指定を受け付けます。
+	// "protected" はリクエストが秘密情報を含められることを宣言し、@path と - だけを受け付けます。
+	RequestInput     string `json:"request_input,omitempty"`
 	ResponseType     string `json:"response_type,omitempty"`
 	RequestHelp      string `json:"request_help,omitempty"`
 	RequestValidator string `json:"request_validator,omitempty"`
@@ -92,7 +91,17 @@ type Operation struct {
 	// Provider のような必須項目をデコード時に要求し、フラグの値から生 JSON に設定する
 	// 必要がある場合に使います。手書き操作でのみ指定できます。
 	RequestInputTransform string `json:"request_input_transform,omitempty"`
-	Handwritten           bool   `json:"handwritten,omitempty"`
+	// HandwrittenInput は、入力の型 (<操作名>Input) を手書きにする指定です。生成器は入力の型を出力せず、
+	// 親コマンドの core.Command のフィールド、API interface のメソッド、依存の注入だけを生成します。
+	// 入力の型は、生成コードと同じ package に Request と Call を実装して置きます。
+	HandwrittenInput bool `json:"handwritten_input,omitempty"`
+	// factory_arguments を持つ設定では、手書きの入力の型に FactoryArguments メソッドを実装します。
+	// 戻り値は factory の引数と同じ型の並びで、生成コードが factory(in.FactoryArguments()) として呼び出します。
+	// 種別を固定する操作は、フラグを持たずに固定の値を返します。
+	// HandwrittenRequestType は、handwritten_input の操作で Request が返す型を Go の型の式で指定します
+	// (例: "*kms.CreateParams"、"encryptRequest")。省略時は request_type へのポインター、
+	// request_type もなければ core.NoRequest です。
+	HandwrittenRequestType string `json:"handwritten_request_type,omitempty"`
 	// InterfaceExclude は API interface からこの操作を除外します。手書き操作が
 	// 種別ごとの SDK 操作に存在しないメソッド (eventbus の UpdateSecret など) で
 	// 使います。手書き操作でのみ指定できます。
@@ -137,7 +146,12 @@ type importSpec struct {
 // resolvedOperation は操作ごとのコマンド型名を導出した結果を表します。
 type resolvedOperation struct {
 	Operation
-	CommandType string
+	// InputType は生成する入力の型の名前です (例: FindInput)。
+	InputType string
+	// RequestGoType は core.Operation の Req に渡す型です。リクエストを持たない操作は core.NoRequest です。
+	RequestGoType string
+	// RequestFlagType は埋め込む --request フラグの型です (core の PlainRequestFlag など)。
+	RequestFlagType string
 }
 
 // resolvedConfig は生成型名を導出した設定を表します。テンプレートは導出後の型名を参照します。
@@ -146,17 +160,27 @@ type resolvedConfig struct {
 	CommandsType string
 	APIType      string
 	FactoryType  string
-	RuntimeType  string
 	Operations   []resolvedOperation
+}
+
+// request_input に指定できる値です。
+const (
+	requestInputPlain     = "plain"
+	requestInputProtected = "protected"
+)
+
+// generatesRequestFlag は、操作に --request を生成するかを返します。
+func (o Operation) generatesRequestFlag() bool {
+	return !o.HandwrittenInput && o.RequestType != "" && !o.NoRequestFlag
 }
 
 // typeNames は mode に応じてトップレベルの生成型名を導出します。
 // IaaS は固定名、Ogen 系は設定の command_prefix から導出します。
-func (c Config) typeNames(mode Mode) (commands, api, factory, runtime string) {
+func (c Config) typeNames(mode Mode) (commands, api, factory string) {
 	if mode == ModeIaaS {
-		return "Commands", "API", "APIFactory", "Runtime"
+		return "Commands", "API", "APIFactory"
 	}
-	return c.CommandPrefix + "Commands", c.CommandPrefix + "API", c.CommandPrefix + "APIFactory", c.CommandPrefix + "Runtime"
+	return c.CommandPrefix + "Commands", c.CommandPrefix + "API", c.CommandPrefix + "APIFactory"
 }
 
 // commandTypeName は mode に応じて操作ごとのコマンド型名を導出します。
@@ -170,30 +194,42 @@ func (c Config) commandTypeName(mode Mode, operationName string) string {
 
 // resolve は mode に応じて生成型名を導出します。呼び出し前に Validate を行うこと。
 func (c Config) resolve(mode Mode) resolvedConfig {
-	commandsType, apiType, factoryType, runtimeType := c.typeNames(mode)
+	commandsType, apiType, factoryType := c.typeNames(mode)
 	operations := make([]resolvedOperation, 0, len(c.Operations))
 	for _, operation := range c.Operations {
-		operations = append(operations, resolvedOperation{
-			Operation:   operation,
-			CommandType: c.commandTypeName(mode, operation.Name),
-		})
+		commandType := c.commandTypeName(mode, operation.Name)
+		resolved := resolvedOperation{
+			Operation:       operation,
+			InputType:       strings.TrimSuffix(commandType, "Command") + "Input",
+			RequestGoType:   "core.NoRequest",
+			RequestFlagType: "PlainRequestFlag",
+		}
+		if operation.RequestType != "" {
+			resolved.RequestGoType = "*" + operation.RequestType
+		}
+		if operation.HandwrittenInput && operation.HandwrittenRequestType != "" {
+			resolved.RequestGoType = operation.HandwrittenRequestType
+		}
+		if operation.RequestInput == requestInputProtected {
+			resolved.RequestFlagType = "ProtectedRequestFlag"
+		}
+		operations = append(operations, resolved)
 	}
 	return resolvedConfig{
 		Config:       c,
 		CommandsType: commandsType,
 		APIType:      apiType,
 		FactoryType:  factoryType,
-		RuntimeType:  runtimeType,
 		Operations:   operations,
 	}
 }
 
 type templateConfig struct {
 	resolvedConfig
-	Imports                []importSpec
-	FactoryParams          string
-	HasGeneratedOperations bool
-	HasTimeFlag            bool
+	Imports       []importSpec
+	FactoryParams string
+	UsesFmt       bool
+	HasTimeFlag   bool
 }
 
 const sourceTemplate = `// Code generated by internal/apigen; DO NOT EDIT.
@@ -203,14 +239,14 @@ package {{.Package}}
 
 import (
 	"context"
-{{- if .HasGeneratedOperations }}
+{{- if .UsesFmt }}
 	"fmt"
 {{- end }}
 {{- if .HasTimeFlag }}
 	"time"
 {{- end }}
 
-	"github.com/alecthomas/kong"
+	"github.com/sacloud/skr/internal/core"
 {{- range .Imports }}
 	{{.Alias}} {{printf "%q" .Path}}
 {{- end }}
@@ -218,7 +254,7 @@ import (
 
 type {{.CommandsType}} struct {
 {{- range .Operations }}
-	{{.Name}} {{.CommandType}} {{commandTag .CommandName .Help}}
+	{{.Name}} core.Command[{{$.APIType}}, {{.RequestGoType}}, {{.InputType}}] {{commandTag .CommandName .Help}}
 {{- end }}
 }
 
@@ -232,32 +268,31 @@ type {{.APIType}} interface {
 
 type {{.FactoryType}} func({{.FactoryParams}}) ({{.APIType}}, error)
 
-type {{.RuntimeType}} struct {
-	DecodeRequest func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput func(*kong.Context, any) error
-{{- range .Operations }}
-{{- if .RequestTransform }}
-	{{.RequestTransform}} func(*{{.CommandType}}, *{{.RequestType}}) error
-{{- end }}
-{{- if .RequestInputTransform }}
-	{{.RequestInputTransform}} func(*{{.CommandType}}, string) (string, error)
-{{- end }}
-{{- end }}
-}
-
-func New{{.CommandsType}}(runtime {{.RuntimeType}}, factory {{.FactoryType}}) {{.CommandsType}} {
+func New{{.CommandsType}}(runtime core.Runtime, factory {{.FactoryType}}) {{.CommandsType}} {
 	var commands {{.CommandsType}}
 {{- range .Operations }}
-	commands.{{.Name}}.runtime = runtime
-	commands.{{.Name}}.factory = factory
+{{- if $.FactoryArguments }}
+	core.BindWithInput(&commands.{{.Name}}, runtime, func(in {{.InputType}}) ({{$.APIType}}, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+{{- if .HandwrittenInput }}
+		return factory(in.FactoryArguments())
+{{- else }}
+		return factory({{range $.FactoryArguments}}in.{{.Field}}, {{end}})
+{{- end }}
+	})
+{{- else }}
+	core.Bind(&commands.{{.Name}}, runtime, factory)
+{{- end }}
 {{- end }}
 	return commands
 }
 
 {{range .Operations}}
-{{- if not .Handwritten }}
-type {{.CommandType}} struct {
+{{- if not .HandwrittenInput }}
+// {{.InputType}} は {{.Name}} の入力です。
+type {{.InputType}} struct {
 {{- range $.FactoryArguments }}
 	{{.Field}} {{.Type}} {{argumentFlagTag .Name .Help .Required}}
 {{- end }}
@@ -270,7 +305,9 @@ type {{.CommandType}} struct {
 {{- end }}
 {{- if .RequestType }}
 {{- if not .NoRequestFlag }}
-	Request *string {{if .RequestHelp}}{{helpTag .RequestHelp}}{{else}}{{helpTag "API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。"}}{{end}}
+	core.{{.RequestFlagType}}{{if .RequestHelp}} {{requestHelpTag .RequestHelp}}{{end}}
+{{- else }}
+	core.NoRequestJSON
 {{- end }}
 {{- range .Flags }}
 	{{.Field}} *{{.Type}} {{flagTag .Name .Help .Separator}}
@@ -278,185 +315,145 @@ type {{.CommandType}} struct {
 {{- range .RepeatedFlags }}
 	{{.Field}} []string {{flagTag .Name .Help "none"}}
 {{- end }}
+{{- else }}
+	core.NoRequestJSON
 {{- end }}
-	factory {{$.FactoryType}}
-	runtime {{$.RuntimeType}}
 }
 
-func (c *{{.CommandType}}) Run(ctx *kong.Context) error {
-{{- if and .RequestType .NoRequestFlag }}
+// Request は入力を検証して API リクエストを組み立てます。
+func (in {{.InputType}}) Request() ({{.RequestGoType}}, error) {
+{{- if not .RequestType }}
+	return core.NoRequest{}, nil
+{{- else if .NoRequestFlag }}
 	request := &{{.RequestType}}{}
 {{- range .Flags }}
 {{- if .Required }}
-	if c.{{.Field}} == nil {
-		return fmt.Errorf("--{{.Name}} が必要です")
+	if in.{{.Field}} == nil {
+		return nil, fmt.Errorf("--{{.Name}} が必要です")
 	}
 {{- end }}
-	if c.{{.Field}} != nil {
+	if in.{{.Field}} != nil {
 {{- if .Singleton }}
-		request.{{.Field}} = []string{*c.{{.Field}}}
+		request.{{.Field}} = []string{*in.{{.Field}}}
 {{- else if .Conversion }}
-		value := {{.Conversion}}(*c.{{.Field}})
+		value := {{.Conversion}}(*in.{{.Field}})
 {{- if .Pointer }}
 		request.{{.Field}} = &value
 {{- else }}
 		request.{{.Field}} = value
 {{- end }}
 {{- else if .Pointer }}
-		request.{{.Field}} = c.{{.Field}}
+		request.{{.Field}} = in.{{.Field}}
 {{- else }}
-		request.{{.Field}} = *c.{{.Field}}
+		request.{{.Field}} = *in.{{.Field}}
 {{- end }}
 	}
 {{- end }}
 {{- if .RequestTransform }}
-	if c.runtime.{{.RequestTransform}} == nil {
-		return fmt.Errorf("API リクエスト入力変換が設定されていません")
-	}
-	if err := c.runtime.{{.RequestTransform}}(c, request); err != nil {
-		return err
+	if err := {{.RequestTransform}}(&in, request); err != nil {
+		return nil, err
 	}
 {{- end }}
 {{- if .ValidateZone }}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
 {{- end }}
 {{- if .RequestValidator }}
 	if err := {{.RequestValidator}}(request); err != nil {
-		return err
+		return nil, err
 	}
 {{- end }}
-{{- else if .RequestType }}
+	return request, nil
+{{- else }}
 	flagsSet := false
 {{- range .Flags }}
-	flagsSet = flagsSet || c.{{.Field}} != nil
+	flagsSet = flagsSet || in.{{.Field}} != nil
 {{- end }}
 {{- range .RepeatedFlags }}
-	flagsSet = flagsSet || len(c.{{.Field}}) != 0
+	flagsSet = flagsSet || len(in.{{.Field}}) != 0
 {{- end }}
-	if c.Request != nil && flagsSet {
-	return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &{{.RequestType}}{}
-	if c.Request != nil {
-{{- if .RequestFileOnly }}
-		if *c.Request != "-" && (len(*c.Request) == 0 || (*c.Request)[0] != '@') {
-			return fmt.Errorf("--request には @path.json または -（標準入力）を指定してください")
-		}
-{{- end }}
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
+{{- if and .RequestOptional (not .Flags) (not .RepeatedFlags) (not .RequestTransform) (not .RequestInputTransform) }}
+	if _, err := in.DecodeRequest(request, flagsSet); err != nil {
+		return nil, err
+	}
+{{- else }}
 {{- if .RequestInputTransform }}
-		if c.runtime.{{.RequestInputTransform}} == nil {
-			return fmt.Errorf("API リクエスト入力調整が設定されていません")
-		}
-		adjusted, err := c.runtime.{{.RequestInputTransform}}(c, *c.Request)
-		if err != nil {
-			return err
-		}
-		if err := c.runtime.DecodeRequest(adjusted, request); err != nil {
-			return err
-		}
+	adjust := func(input string) (string, error) { return {{.RequestInputTransform}}(&in, input) }
+	decoded, err := in.DecodeAdjustedRequest(adjust, request, flagsSet)
 {{- else }}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
+	decoded, err := in.DecodeRequest(request, flagsSet)
 {{- end }}
-	} else {
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 {{- if or .Flags .RepeatedFlags }}
-		if !flagsSet {
 {{- if not .RequestOptional }}
+		if !flagsSet {
 {{- if .ValidateZone }}
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 {{- else }}
-			return fmt.Errorf("--request または個別フラグが必要です")
-{{- end }}
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 {{- end }}
 		}
+{{- end }}
 {{- else }}
 {{- if not .RequestOptional }}
-		return fmt.Errorf("--request が必要です")
+		return nil, fmt.Errorf("--request が必要です")
 {{- end }}
 {{- end }}
 {{- range .Flags }}
 {{- if .Required }}
-		if c.{{.Field}} == nil {
-			return fmt.Errorf("--{{.Name}} が必要です")
+		if in.{{.Field}} == nil {
+			return nil, fmt.Errorf("--{{.Name}} が必要です")
 		}
 {{- end }}
-		if c.{{.Field}} != nil {
+		if in.{{.Field}} != nil {
 {{- if .Singleton }}
-			request.{{.Field}} = []string{*c.{{.Field}}}
+			request.{{.Field}} = []string{*in.{{.Field}}}
 {{- else if .Conversion }}
-			value := {{.Conversion}}(*c.{{.Field}})
+			value := {{.Conversion}}(*in.{{.Field}})
 {{- if .Pointer }}
 			request.{{.Field}} = &value
 {{- else }}
 			request.{{.Field}} = value
 {{- end }}
 {{- else if .Pointer }}
-			request.{{.Field}} = c.{{.Field}}
+			request.{{.Field}} = in.{{.Field}}
 {{- else }}
-			request.{{.Field}} = *c.{{.Field}}
+			request.{{.Field}} = *in.{{.Field}}
 {{- end }}
 		}
 {{- end }}
 {{- if .RequestTransform }}
-		if c.runtime.{{.RequestTransform}} == nil {
-			return fmt.Errorf("API リクエスト入力変換が設定されていません")
-		}
-		if err := c.runtime.{{.RequestTransform}}(c, request); err != nil {
-			return err
+		if err := {{.RequestTransform}}(&in, request); err != nil {
+			return nil, err
 		}
 {{- end }}
 	}
+{{- end }}
 {{- if .ValidateZone }}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
 {{- end }}
 {{- if .RequestValidator }}
 	if err := {{.RequestValidator}}(request); err != nil {
-		return err
+		return nil, err
 	}
 {{- end }}
+	return request, nil
 {{- end }}
+}
+
+// Call は API を呼び出します。{{if not .ResponseType}}結果は出力しません。{{end}}
+func (in {{.InputType}}) Call(ctx context.Context, api {{$.APIType}}, {{if .RequestType}}request{{else}}_{{end}} {{.RequestGoType}}) (any, error) {
 {{- if .ResponseType }}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-	return err
-	}
-{{- end }}
-	if c.factory == nil {
-	return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory({{range $.FactoryArguments}}c.{{.Field}}, {{end}})
-	if err != nil {
-	return err
-	}
-{{- if .ResponseType }}
-{{- if .RequestType }}
-	result, err := op.{{.Method}}(context.Background(){{range .Arguments}}, c.{{.Field}}{{end}}, {{if .RequestByValue}}*request{{else}}request{{end}})
+	return api.{{.Method}}(ctx{{range .Arguments}}, in.{{.Field}}{{end}}{{if .RequestType}}, {{if .RequestByValue}}*request{{else}}request{{end}}{{end}})
 {{- else }}
-	result, err := op.{{.Method}}(context.Background(){{range .Arguments}}, c.{{.Field}}{{end}})
-{{- end }}
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
-{{- else }}
-{{- if .RequestType }}
-	return op.{{.Method}}(context.Background(){{range .Arguments}}, c.{{.Field}}{{end}}, {{if .RequestByValue}}*request{{else}}request{{end}})
-{{- else }}
-	return op.{{.Method}}(context.Background(){{range .Arguments}}, c.{{.Field}}{{end}})
-{{- end }}
+	return nil, api.{{.Method}}(ctx{{range .Arguments}}, in.{{.Field}}{{end}}{{if .RequestType}}, {{if .RequestByValue}}*request{{else}}request{{end}}{{end}})
 {{- end }}
 }
 {{- end }}
@@ -512,7 +509,7 @@ func (c Config) Validate(mode Mode) error {
 		return fmt.Errorf("at least one operation is required")
 	}
 
-	aliases := map[string]bool{"context": true, "fmt": true, "kong": true}
+	aliases := map[string]bool{"context": true, "core": true, "fmt": true, "kong": true}
 	for _, operation := range c.Operations {
 		if operation.ValidateZone {
 			aliases["zones"] = true
@@ -557,16 +554,17 @@ func (c Config) Validate(mode Mode) error {
 	methods := make(map[string]bool, len(c.Operations))
 	commandNames := make(map[string]bool, len(c.Operations))
 	commandNamesSet := 0
-	commandsType, apiType, factoryType, runtimeType := c.typeNames(mode)
+	commandsType, apiType, factoryType := c.typeNames(mode)
 	commandTypes := make(map[string]bool)
-	for _, name := range []string{commandsType, apiType, factoryType, runtimeType} {
+	for _, name := range []string{commandsType, apiType, factoryType} {
 		if err := registerGeneratedTypeName(commandTypes, name); err != nil {
 			return err
 		}
 	}
-	runtimeFields := map[string]bool{"DecodeRequest": true, "ValidateOutput": true, "WriteOutput": true}
+	// request_transform と request_input_transform は、生成コードが直接呼び出す package 内の関数名です
+	transforms := make(map[string]bool)
 	requestValidatorReservedNames := map[string]bool{
-		"c": true, "ctx": true, "flagsSet": true, "request": true,
+		"in": true, "ctx": true, "api": true, "flagsSet": true, "request": true, "decoded": true, "adjust": true, "err": true,
 	}
 	requestValidators := make(map[string]string)
 	for i, operation := range c.Operations {
@@ -586,6 +584,14 @@ func (c Config) Validate(mode Mode) error {
 		operationType := c.commandTypeName(mode, operation.Name)
 		if operations[operation.Name] {
 			return fmt.Errorf("duplicate operation name %q", operation.Name)
+		}
+		// 入力の型 <操作名>Input は、生成する場合も手書きの場合も同じ package に置きます
+		operationType = strings.TrimSuffix(operationType, "Command") + "Input"
+		if err := validateType(operation.HandwrittenRequestType); err != nil {
+			return fmt.Errorf("operation %q handwritten_request_type: %w", operation.Name, err)
+		}
+		if operation.HandwrittenRequestType != "" && !operation.HandwrittenInput {
+			return fmt.Errorf("operation %q handwritten_request_type requires handwritten_input", operation.Name)
 		}
 		if err := registerGeneratedTypeName(commandTypes, operationType); err != nil {
 			return err
@@ -608,9 +614,6 @@ func (c Config) Validate(mode Mode) error {
 		if operation.RequestOptional && operation.RequestType == "" {
 			return fmt.Errorf("operation %q request_optional requires request_type", operation.Name)
 		}
-		if operation.RequestFileOnly && operation.RequestType == "" {
-			return fmt.Errorf("operation %q request_file_only requires request_type", operation.Name)
-		}
 		// no_request_flag は個別フラグ経路だけで構築できる操作 (query params を受ける list など) のための設定。
 		// 手書き操作や request_type がない操作、フラグがない操作と組み合わせても意味がないため拒否します。
 		if operation.NoRequestFlag {
@@ -620,26 +623,23 @@ func (c Config) Validate(mode Mode) error {
 			if operation.RequestInputTransform != "" {
 				return fmt.Errorf("operation %q no_request_flag cannot be combined with request_input_transform", operation.Name)
 			}
-			if operation.RequestFileOnly {
-				return fmt.Errorf("operation %q no_request_flag cannot be combined with request_file_only", operation.Name)
-			}
-			if operation.Handwritten {
+			if operation.HandwrittenInput {
 				return fmt.Errorf("operation %q no_request_flag cannot be combined with handwritten", operation.Name)
 			}
 			if len(operation.Flags) == 0 && len(operation.RepeatedFlags) == 0 {
 				return fmt.Errorf("operation %q no_request_flag requires flags or repeated_flags", operation.Name)
 			}
 		}
-		if operation.RequestFileOnly && (operation.RequestOptional || operation.Handwritten ||
+		if operation.RequestInput == requestInputProtected && (operation.RequestOptional ||
 			len(operation.Flags) > 0 || len(operation.RepeatedFlags) > 0) {
-			return fmt.Errorf("operation %q request_file_only cannot be combined with request_optional, handwritten, flags, or repeated_flags", operation.Name)
+			return fmt.Errorf("operation %q request_input protected cannot be combined with request_optional, flags, or repeated_flags", operation.Name)
 		}
-		if operation.ValidateZone && (operation.RequestType == "" || operation.Handwritten) {
+		if operation.ValidateZone && (operation.RequestType == "" || operation.HandwrittenInput) {
 			return fmt.Errorf("operation %q validate_zone requires a generated request operation", operation.Name)
 		}
 		// interface_exclude は、手書き操作が SDK 操作ごとに存在しない場合 (eventbus の
 		// UpdateSecret など) に API interface への組み込みを避けるために使います。
-		if operation.InterfaceExclude && !operation.Handwritten {
+		if operation.InterfaceExclude && !operation.HandwrittenInput {
 			return fmt.Errorf("operation %q interface_exclude requires handwritten", operation.Name)
 		}
 		if err := validateType(operation.ResponseType); err != nil {
@@ -668,13 +668,13 @@ func (c Config) Validate(mode Mode) error {
 			if !token.IsIdentifier(operation.RequestTransform) || !token.IsExported(operation.RequestTransform) {
 				return fmt.Errorf("operation %q request_transform must be an exported Go identifier", operation.Name)
 			}
-			if operation.RequestType == "" || operation.Handwritten {
+			if operation.RequestType == "" || operation.HandwrittenInput {
 				return fmt.Errorf("operation %q request_transform requires a generated request operation", operation.Name)
 			}
-			if runtimeFields[operation.RequestTransform] {
-				return fmt.Errorf("duplicate runtime field name %q", operation.RequestTransform)
+			if transforms[operation.RequestTransform] {
+				return fmt.Errorf("duplicate request transform name %q", operation.RequestTransform)
 			}
-			runtimeFields[operation.RequestTransform] = true
+			transforms[operation.RequestTransform] = true
 		}
 		// request_input_transform はデコード前に --request の生 JSON を調整する手書き関数です。
 		// 手書き操作はリクエスト処理を自身で実装するため対象外です。
@@ -682,13 +682,13 @@ func (c Config) Validate(mode Mode) error {
 			if !token.IsIdentifier(operation.RequestInputTransform) || !token.IsExported(operation.RequestInputTransform) {
 				return fmt.Errorf("operation %q request_input_transform must be an exported Go identifier", operation.Name)
 			}
-			if operation.RequestType == "" || operation.Handwritten {
+			if operation.RequestType == "" || operation.HandwrittenInput {
 				return fmt.Errorf("operation %q request_input_transform requires a generated request operation", operation.Name)
 			}
-			if runtimeFields[operation.RequestInputTransform] {
-				return fmt.Errorf("duplicate runtime field name %q", operation.RequestInputTransform)
+			if transforms[operation.RequestInputTransform] {
+				return fmt.Errorf("duplicate request transform name %q", operation.RequestInputTransform)
 			}
-			runtimeFields[operation.RequestInputTransform] = true
+			transforms[operation.RequestInputTransform] = true
 		}
 		if len(operation.RepeatedFlags) > 0 && operation.RequestTransform == "" {
 			return fmt.Errorf("operation %q repeated_flags requires request_transform", operation.Name)
@@ -696,19 +696,24 @@ func (c Config) Validate(mode Mode) error {
 		if operation.RequestType == "" && len(operation.Flags) > 0 {
 			return fmt.Errorf("operation %q cannot define flags without request_type", operation.Name)
 		}
-		if operation.Handwritten && len(operation.Flags) > 0 {
+		if operation.HandwrittenInput && len(operation.Flags) > 0 {
 			return fmt.Errorf("handwritten operation %q cannot define generated flags", operation.Name)
 		}
 		argumentNames := make(map[string]bool, len(operation.Arguments))
 		cliNames := make(map[string]bool, len(operation.Arguments)+len(operation.Flags))
-		fields := map[string]bool{"factory": true, "runtime": true}
+		// 入力の型のメソッドと、埋め込む --request フラグが持つ名前は、フィールド名に使えません
+		fields := map[string]bool{
+			"Request": true, "Call": true,
+			"PlainRequestFlag": true, "ProtectedRequestFlag": true, "NoRequestJSON": true,
+			"AllowUnknownFields": true, "DecodeRequest": true, "DecodeAdjustedRequest": true,
+		}
 		for _, argument := range c.FactoryArguments {
 			cliNames[argument.Name] = true
 			fields[argument.Field] = true
 		}
 		if operation.RequestType != "" {
-			fields["Request"] = true
 			cliNames["request"] = true
+			cliNames["allow-unknown-fields"] = true
 		}
 		for _, argument := range operation.Arguments {
 			if !isKebabName(argument.Name) {
@@ -776,7 +781,7 @@ func (c Config) Validate(mode Mode) error {
 			if !isKebabName(flag.Name) {
 				return fmt.Errorf("operation %q repeated flag name %q must be kebab-case", operation.Name, flag.Name)
 			}
-			if !token.IsIdentifier(flag.Field) || token.Lookup(flag.Field).IsKeyword() || flag.Field == "Run" {
+			if !token.IsIdentifier(flag.Field) || token.Lookup(flag.Field).IsKeyword() {
 				return fmt.Errorf("operation %q repeated flag field %q must be a valid Go field identifier", operation.Name, flag.Field)
 			}
 			if fields[flag.Field] || cliNames[flag.Name] {
@@ -804,8 +809,13 @@ func (c Config) Validate(mode Mode) error {
 		if commandTypes[name] {
 			return fmt.Errorf("request_validator %q conflicts with a generated type name", name)
 		}
-		if runtimeFields[name] {
-			return fmt.Errorf("request_validator %q conflicts with a generated Runtime field", name)
+		if transforms[name] {
+			return fmt.Errorf("request_validator %q conflicts with a request transform", name)
+		}
+	}
+	for name := range transforms {
+		if commandTypes[name] {
+			return fmt.Errorf("request transform %q conflicts with a generated type name", name)
 		}
 	}
 	constructorName := "New" + commandsType
@@ -815,14 +825,29 @@ func (c Config) Validate(mode Mode) error {
 	if requestValidators[constructorName] != "" {
 		return fmt.Errorf("generated constructor %q conflicts with a request_validator", constructorName)
 	}
+	if transforms[constructorName] {
+		return fmt.Errorf("generated constructor %q conflicts with a request transform", constructorName)
+	}
 	if aliases[constructorName] {
 		return fmt.Errorf("generated constructor %q conflicts with an import alias", constructorName)
+	}
+	// --request を生成する操作では、リクエストが秘密情報を含められるかの宣言を必須にします。
+	// 省略時の既定値を設けないため、書き忘れは生成前にエラーになります。
+	// 他の設定の誤りを先に報告するため、最後に検査します
+	for _, operation := range c.Operations {
+		if operation.generatesRequestFlag() {
+			if operation.RequestInput != requestInputPlain && operation.RequestInput != requestInputProtected {
+				return fmt.Errorf("operation %q request_input must be %q or %q", operation.Name, requestInputPlain, requestInputProtected)
+			}
+		} else if operation.RequestInput != "" {
+			return fmt.Errorf("operation %q request_input requires a generated --request flag", operation.Name)
+		}
 	}
 	return nil
 }
 
 // registerGeneratedTypeName は生成型名を一つの名前集合へ順に登録し、重複を拒否します。
-// Commands / API / Factory / Runtime のトップレベル型と操作ごとの型を同じ集合で検査して、
+// Commands / API / Factory のトップレベル型と操作ごとの型を同じ集合で検査して、
 // 型の重複宣言でコンパイルできない生成コードを出力する前にエラーにします。
 func registerGeneratedTypeName(names map[string]bool, name string) error {
 	if names[name] {
@@ -870,10 +895,19 @@ func Generate(config Config, mode Mode) ([]byte, error) {
 		}
 	}
 	sort.Slice(imports, func(i, j int) bool { return imports[i].Alias < imports[j].Alias })
-	hasGeneratedOperations := false
+	// 生成コードが fmt を使うのは、必須の入力がない場合のエラーを返す操作があるときだけです
+	usesFmt := false
 	for _, operation := range config.Operations {
-		if !operation.Handwritten {
-			hasGeneratedOperations = true
+		if operation.HandwrittenInput || operation.RequestType == "" {
+			continue
+		}
+		if !operation.NoRequestFlag && !operation.RequestOptional {
+			usesFmt = true
+		}
+		for _, flag := range operation.Flags {
+			if flag.Required {
+				usesFmt = true
+			}
 		}
 	}
 	// time.Time フラグ・引数は Kong が RFC3339 でデコードするため、生成コードに標準ライブラリの time を含める
@@ -923,8 +957,9 @@ func Generate(config Config, mode Mode) ([]byte, error) {
 			}
 			return strconv.Quote(tag)
 		},
-		"helpTag": func(help string) string {
-			return strconv.Quote("help:" + strconv.Quote(help))
+		// requestHelpTag は、--request のヘルプの末尾に足すコマンドごとの補足を kong の変数として渡します
+		"requestHelpTag": func(help string) string {
+			return strconv.Quote("set:" + strconv.Quote("request_help="+help))
 		},
 	}).Parse(sourceTemplate)
 	if err != nil {
@@ -932,11 +967,11 @@ func Generate(config Config, mode Mode) ([]byte, error) {
 	}
 	var source bytes.Buffer
 	if err := tmpl.Execute(&source, templateConfig{
-		resolvedConfig:         resolved,
-		Imports:                imports,
-		FactoryParams:          strings.Join(factoryParams, ", "),
-		HasGeneratedOperations: hasGeneratedOperations,
-		HasTimeFlag:            hasTimeFlag,
+		resolvedConfig: resolved,
+		Imports:        imports,
+		FactoryParams:  strings.Join(factoryParams, ", "),
+		UsesFmt:        usesFmt,
+		HasTimeFlag:    hasTimeFlag,
 	}); err != nil {
 		return nil, fmt.Errorf("render source: %w", err)
 	}
@@ -945,23 +980,4 @@ func Generate(config Config, mode Mode) ([]byte, error) {
 		return nil, fmt.Errorf("format generated source: %w", err)
 	}
 	return formatted, nil
-}
-
-func GenerateFile(configPath, outputPath string, mode Mode) error {
-	data, err := os.ReadFile(configPath) // #nosec G304 -- The config path is explicitly provided by the local CLI user.
-	if err != nil {
-		return fmt.Errorf("read config %q: %w", configPath, err)
-	}
-	config, err := DecodeConfig(data, mode)
-	if err != nil {
-		return err
-	}
-	source, err := Generate(config, mode)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(outputPath, source, 0o644); err != nil { // #nosec G306 G703 -- The local user selects the output path; generated Go source is non-sensitive and must remain readable.
-		return fmt.Errorf("write generated Go file %q: %w", outputPath, err)
-	}
-	return nil
 }

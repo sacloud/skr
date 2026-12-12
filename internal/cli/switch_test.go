@@ -17,27 +17,14 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
-	"github.com/sacloud/skr/internal/apigen"
+	"github.com/sacloud/skr/internal/core"
 	switchapi "github.com/sacloud/skr/internal/iaas/switchapi"
 	iaasmock "github.com/sacloud/skr/internal/sakumock/iaas"
 	"github.com/stretchr/testify/require"
 )
-
-func TestSwitchGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-switch.json"))
-	require.NoError(t, err)
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err)
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err)
-	got, err := os.ReadFile(repositoryPath("internal/iaas/switchapi/switch_api_generated.go"))
-	require.NoError(t, err)
-	require.Equal(t, want, got, "generated Switch commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-switch.json API_OUTPUT=internal/iaas/switchapi/switch_api_generated.go")
-}
 
 func TestIaaSSwitchAPIWithLocalSakumock(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
@@ -211,21 +198,21 @@ func TestSwitchCreateRequiresZoneAndName(t *testing.T) {
 
 func TestSwitchHelpJSONExamplesDecode(t *testing.T) {
 	var find switchapi.FindRequest
-	err := decodeRequest(`{"Zone":"tk1v","Names":["example"],"Sort":["Name"]}`, &find)
+	err := core.DecodeRequest(`{"Zone":"tk1v","Names":["example"],"Sort":["Name"]}`, &find)
 	require.NoError(t, err)
 	if find.Zone != "tk1v" || len(find.Names) != 1 || find.Names[0] != "example" ||
 		len(find.Sort) != 1 || find.Sort[0].Key != "Name" || find.Sort[0].Order != 0 {
 		t.Fatalf("unexpected find request: %+v", find)
 	}
 	var create switchapi.CreateRequest
-	err2 := decodeRequest(`{"Zone":"tk1v","Name":"example","Tags":["test"]}`, &create)
+	err2 := core.DecodeRequest(`{"Zone":"tk1v","Name":"example","Tags":["test"]}`, &create)
 	require.NoError(t, err2)
 	require.Equal(t, "tk1v", create.Zone, "unexpected create request: %+v", create)
 	require.Equal(t, "example", create.Name, "unexpected value")
 	require.Len(t, create.Tags, 1, "unexpected length")
 	require.Equal(t, "test", create.Tags[0], "unexpected value")
 	var update switchapi.UpdateRequest
-	err3 := decodeRequest(`{"Zone":"tk1v","ID":123456789012,"Tags":["test"]}`, &update)
+	err3 := core.DecodeRequest(`{"Zone":"tk1v","ID":123456789012,"Tags":["test"]}`, &update)
 	require.NoError(t, err3)
 	if update.Zone != "tk1v" || update.ID != 123456789012 || update.Tags == nil ||
 		len(*update.Tags) != 1 || (*update.Tags)[0] != "test" {

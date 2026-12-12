@@ -19,11 +19,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
+	"slices"
 
-	"github.com/alecthomas/kong"
 	securitycontrol "github.com/sacloud/sacloud-sdk-go/api/security-control"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -72,34 +72,6 @@ func newClient(trace bool) (*v1.Client, error) {
 	return securitycontrol.NewClient(client)
 }
 
-func (r EvaluationRuleRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r EvaluationRuleRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
-}
-
-func (r AutomatedActionRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r AutomatedActionRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
-}
-
 // parameterlessRules はパラメータを持たない評価ルール ID です。--service-principal-id は
 // API のパラメータに servicePrincipalId が存在しないため受け付けません。
 var parameterlessRules = map[v1.EvaluationRuleID]bool{
@@ -118,82 +90,53 @@ var targetAcceptingRules = map[v1.EvaluationRuleID]bool{
 	v1.EvaluationRuleIDNosqlEncryptionEnabled:               true,
 }
 
-// EvaluationRuleUpdateCommand は評価ルールの更新コマンドです。--service-principal-id と
+// EvaluationRuleUpdateInput は評価ルールの更新の入力です。--service-principal-id と
 // --targets は SDK の入力補完への補助入力で API リクエストのフィールドに直接対応しないため、
-// 手書きで実装しています。
-type EvaluationRuleUpdateCommand struct {
-	ID                 string   `arg:"" help:"更新する評価ルール ID。例: server-no-public-ip"`
-	Request            *string  `help:"API の rule (evaluationRuleId と parameter) と isEnabled を含む JSON を直接または @path.json で指定します。個別フラグと併用できません。例: --request='{\"rule\":{\"evaluationRuleId\":\"server-no-public-ip\",\"parameter\":{\"servicePrincipalId\":\"112700012345\",\"zones\":[\"is1b\"]}},\"isEnabled\":true}'"`
-	ServicePrincipalID *string  `name:"service-principal-id" help:"任意: 評価対象リソースに対する読み取り権限を持つサービスプリンシパルの ID。省略すると、セキュリティコントロール有効化時に設定されたサービスプリンシパルが使われます。addon-threat-detections と addon-vulnerability-detections では指定できません。"`
-	IsEnabled          *bool    `name:"is-enabled" help:"必須: true の場合、ルールを有効化します。false の場合は無効化します。"`
-	Targets            []string `name:"targets" help:"任意: 評価対象の指定。繰り返し指定できます (--targets is1b --targets tk1b)。ゾーン対象のルールではゾーン、objectstorage-bucket-encryption-enabled ではオブジェクトストレージのサイトを指定します。省略すると全ゾーン・全サイトが対象になります。パラメータに zones や sites を持たないルールでは指定できません。"`
-	factory            EvaluationRuleAPIFactory
-	runtime            EvaluationRuleRuntime
+// 手書きで実装しています。rule の parameter に秘密情報は含まれないため、--request は JSON の直接指定を受け付けます。
+type EvaluationRuleUpdateInput struct {
+	core.PlainRequestFlag `set:"request_help=API の rule (evaluationRuleId と parameter) と isEnabled を含む JSON です。例: --request='{\"rule\":{\"evaluationRuleId\":\"server-no-public-ip\",\"parameter\":{\"servicePrincipalId\":\"112700012345\",\"zones\":[\"is1b\"]}},\"isEnabled\":true}'"`
+	ID                    string   `arg:"" help:"更新する評価ルール ID。例: server-no-public-ip"`
+	ServicePrincipalID    *string  `name:"service-principal-id" help:"任意: 評価対象リソースに対する読み取り権限を持つサービスプリンシパルの ID。省略すると、セキュリティコントロール有効化時に設定されたサービスプリンシパルが使われます。addon-threat-detections と addon-vulnerability-detections では指定できません。"`
+	IsEnabled             *bool    `name:"is-enabled" help:"必須: true の場合、ルールを有効化します。false の場合は無効化します。"`
+	Targets               []string `name:"targets" help:"任意: 評価対象の指定。繰り返し指定できます (--targets is1b --targets tk1b)。ゾーン対象のルールではゾーン、objectstorage-bucket-encryption-enabled ではオブジェクトストレージのサイトを指定します。省略すると全ゾーン・全サイトが対象になります。パラメータに zones や sites を持たないルールでは指定できません。"`
 }
 
-func (c *EvaluationRuleUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
-		return err
-	}
-	request, err := c.buildRequest()
-	if err != nil {
-		return err
-	}
-
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	updated, err := op.Update(context.Background(), c.ID, request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.writeOutput(ctx, updated)
-}
-
-// buildRequest は --request と個別フラグのどちらの経路でも API リクエストを組み立てます。
+// Request は --request と個別フラグのどちらの経路でも API リクエストを組み立てます。
 // 両経路は相互排他です。
-func (c *EvaluationRuleUpdateCommand) buildRequest() (*v1.EvaluationRuleInput, error) {
-	if c.Request != nil {
-		// --targets= のように空配列の明示指定も Kong は非 nil のスライスを設定するため、
-		// 長さではなく nil で「未指定」を判定する
-		if c.ServicePrincipalID != nil || c.IsEnabled != nil || c.Targets != nil {
-			return nil, fmt.Errorf("--request と個別フラグは併用できません")
-		}
-		if c.runtime.DecodeRequest == nil {
-			return nil, fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		var request v1.EvaluationRuleInput
-		if err := c.runtime.DecodeRequest(*c.Request, &request); err != nil {
-			return nil, err
-		}
-		return &request, nil
-	}
-	if c.ServicePrincipalID == nil && c.IsEnabled == nil && c.Targets == nil {
-		return nil, fmt.Errorf("--request または個別フラグが必要です")
-	}
-	if c.IsEnabled == nil {
-		return nil, fmt.Errorf("--is-enabled が必要です")
-	}
-	if err := validateEvaluationRuleID(c.ID); err != nil {
+func (in EvaluationRuleUpdateInput) Request() (*v1.EvaluationRuleInput, error) {
+	var request v1.EvaluationRuleInput
+	// --targets= のように空配列の明示指定も Kong は非 nil のスライスを設定するため、
+	// 長さではなく nil で「未指定」を判定する
+	flagsSet := in.ServicePrincipalID != nil || in.IsEnabled != nil || in.Targets != nil
+	decoded, err := in.DecodeRequest(&request, flagsSet)
+	if err != nil {
 		return nil, err
 	}
-	if err := validateEvaluationRuleFlags(c); err != nil {
+	if decoded {
+		return &request, nil
+	}
+	if !flagsSet {
+		return nil, fmt.Errorf("--request または個別フラグが必要です")
+	}
+	if in.IsEnabled == nil {
+		return nil, fmt.Errorf("--is-enabled が必要です")
+	}
+	if err := validateEvaluationRuleID(in.ID); err != nil {
+		return nil, err
+	}
+	if err := validateEvaluationRuleFlags(in); err != nil {
 		return nil, err
 	}
 	params := &securitycontrol.EvaluationRuleInputParams{
-		ID:      c.ID,
-		Targets: c.Targets,
-		Enabled: *c.IsEnabled,
+		ID:      in.ID,
+		Targets: in.Targets,
+		Enabled: *in.IsEnabled,
 	}
-	if c.ServicePrincipalID != nil {
-		params.ServicePrincipalID = *c.ServicePrincipalID
+	if in.ServicePrincipalID != nil {
+		params.ServicePrincipalID = *in.ServicePrincipalID
 	}
 	input := securitycontrol.SetupEvaluationRuleInput(params)
-	if c.ServicePrincipalID == nil {
+	if in.ServicePrincipalID == nil {
 		// SDK の入力補完は servicePrincipalId を常に設定するため、未指定の場合は
 		// API の「未指定時に有効化時のサービスプリンシパルが使われる」仕様に合わせて省略する
 		clearParameterServicePrincipalID(&input.Rule)
@@ -201,13 +144,16 @@ func (c *EvaluationRuleUpdateCommand) buildRequest() (*v1.EvaluationRuleInput, e
 	return input, nil
 }
 
+// Call は評価ルールを更新します。
+func (in EvaluationRuleUpdateInput) Call(ctx context.Context, api EvaluationRuleAPI, request *v1.EvaluationRuleInput) (any, error) {
+	return api.Update(ctx, in.ID, request)
+}
+
 // validateEvaluationRuleID は評価ルール ID を検証します。SDK の入力補完は未知の
 // ルール ID で panic するため、API に送信する前に CLI で検証します。
 func validateEvaluationRuleID(id string) error {
-	for _, known := range v1.EvaluationRuleID("").AllValues() {
-		if known == v1.EvaluationRuleID(id) {
-			return nil
-		}
+	if slices.Contains(v1.EvaluationRuleID("").AllValues(), v1.EvaluationRuleID(id)) {
+		return nil
 	}
 	return fmt.Errorf("評価ルール ID %q は不正です。list で確認できる evaluationRuleId を指定してください", id)
 }
@@ -215,12 +161,12 @@ func validateEvaluationRuleID(id string) error {
 // validateEvaluationRuleFlags はルール ID と個別フラグの組み合わせを検証します。
 // SDK の入力補完はパラメータを持たないルールへの対応しない値を黙って無視するため、
 // CLI で明示的にエラーにします。
-func validateEvaluationRuleFlags(command *EvaluationRuleUpdateCommand) error {
-	id := v1.EvaluationRuleID(command.ID)
-	if command.ServicePrincipalID != nil && parameterlessRules[id] {
+func validateEvaluationRuleFlags(in EvaluationRuleUpdateInput) error {
+	id := v1.EvaluationRuleID(in.ID)
+	if in.ServicePrincipalID != nil && parameterlessRules[id] {
 		return fmt.Errorf("--service-principal-id は %s では指定できません。このルールにはパラメータがありません", id)
 	}
-	if command.Targets != nil && !targetAcceptingRules[id] {
+	if in.Targets != nil && !targetAcceptingRules[id] {
 		return fmt.Errorf("--targets は %s では指定できません。このルールのパラメータには zones や sites がありません", id)
 	}
 	return nil
@@ -275,91 +221,55 @@ type automatedActionFlags struct {
 	Args                *string `name:"args" help:"任意: 実行時にワークフローへ渡す引数の JSON。--workflow-id と併用します。引数を要求するワークフローでは必須です。引数に秘密情報を含められるため、値を直接指定することはできません。@path で保護したファイルから、- で標準入力から読み込みます。例: --args @args.json"`
 }
 
-// AutomatedActionCreateCommand は自動アクションの作成コマンドです。アクション定義の
+// AutomatedActionCreateInput は自動アクションの作成の入力です。アクション定義の
 // 実行先種別を個別フラグから一意に組み立てるため、手書きで実装しています。
-type AutomatedActionCreateCommand struct {
+// workflows アクションの実行引数に秘密情報を含められるため、--request は JSON の直接指定を拒否します。
+type AutomatedActionCreateInput struct {
+	core.ProtectedRequestFlag `set:"request_help=action.actionType に simpleNotification または workflows を指定します。"`
 	automatedActionFlags
-	Request *string `help:"API リクエスト JSON を @path.json または - (標準入力) で指定します。個別フラグと併用できません。workflows アクションの実行引数に秘密情報を含められるため、JSON を直接指定することはできません。action.actionType に simpleNotification または workflows を指定します。"`
-	factory AutomatedActionAPIFactory
-	runtime AutomatedActionRuntime
 }
 
-func (c *AutomatedActionCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
-		return err
-	}
-	request, err := automatedActionRequest(c.Request, &c.automatedActionFlags, c.runtime.DecodeRequest, os.Stdin)
-	if err != nil {
-		return err
-	}
-
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	created, err := op.Create(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.writeOutput(ctx, created)
+// Request は --request と個別フラグのどちらの経路でも API リクエストを組み立てます。
+// 両経路は相互排他です。
+func (in AutomatedActionCreateInput) Request() (*v1.AutomatedActionInput, error) {
+	return automatedActionRequest(in.DecodeRequest, &in.automatedActionFlags, os.Stdin)
 }
 
-// AutomatedActionUpdateCommand は自動アクションの更新コマンドです。アクション定義の
+// Call は自動アクションを作成します。
+func (in AutomatedActionCreateInput) Call(ctx context.Context, api AutomatedActionAPI, request *v1.AutomatedActionInput) (any, error) {
+	return api.Create(ctx, request)
+}
+
+// AutomatedActionUpdateInput は自動アクションの更新の入力です。アクション定義の
 // 実行先種別を個別フラグから一意に組み立てるため、手書きで実装しています。
-type AutomatedActionUpdateCommand struct {
-	ID string `arg:"" help:"更新する自動アクション ID。automated-actions-list の出力にある automatedActionId。"`
+// workflows アクションの実行引数に秘密情報を含められるため、--request は JSON の直接指定を拒否します。
+type AutomatedActionUpdateInput struct {
+	core.ProtectedRequestFlag `set:"request_help=name、action、executionCondition、isEnabled は自動アクション全体を置き換えます。"`
+	ID                        string `arg:"" help:"更新する自動アクション ID。automated-actions-list の出力にある automatedActionId。"`
 	automatedActionFlags
-	Request *string `help:"API リクエスト JSON を @path.json または - (標準入力) で指定します。個別フラグと併用できません。workflows アクションの実行引数に秘密情報を含められるため、JSON を直接指定することはできません。name、action、executionCondition、isEnabled は自動アクション全体を置き換えます。"`
-	factory AutomatedActionAPIFactory
-	runtime AutomatedActionRuntime
 }
 
-func (c *AutomatedActionUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
-		return err
-	}
-	request, err := automatedActionRequest(c.Request, &c.automatedActionFlags, c.runtime.DecodeRequest, os.Stdin)
-	if err != nil {
-		return err
-	}
+// Request は --request と個別フラグのどちらの経路でも API リクエストを組み立てます。
+// 両経路は相互排他です。
+func (in AutomatedActionUpdateInput) Request() (*v1.AutomatedActionInput, error) {
+	return automatedActionRequest(in.DecodeRequest, &in.automatedActionFlags, os.Stdin)
+}
 
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	updated, err := op.Update(context.Background(), c.ID, request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.writeOutput(ctx, updated)
+// Call は自動アクションを更新します。
+func (in AutomatedActionUpdateInput) Call(ctx context.Context, api AutomatedActionAPI, request *v1.AutomatedActionInput) (any, error) {
+	return api.Update(ctx, in.ID, request)
 }
 
 // automatedActionRequest は --request と個別フラグのどちらの経路でも
 // API リクエストを組み立てます。両経路は相互排他です。
-// --request はワークフロー引数に秘密情報を含められるため、@path か - (標準入力) のみを
-// 受け付け、インラインの JSON は拒否します。
-func automatedActionRequest(requestJSON *string, flags *automatedActionFlags, decode func(string, any) error, stdin io.Reader) (*v1.AutomatedActionInput, error) {
-	if requestJSON != nil {
-		if flags.flagsSet() {
-			return nil, fmt.Errorf("--request と個別フラグは併用できません")
-		}
-		data, err := readProtectedInput(*requestJSON, stdin, "--request", "workflows アクションの実行引数に秘密情報を含められるため、JSON を直接指定することはできません")
-		if err != nil {
-			return nil, err
-		}
-		if decode == nil {
-			return nil, fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		var request v1.AutomatedActionInput
-		if err := decode(string(data), &request); err != nil {
-			return nil, err
-		}
+// --request の読み込みと秘密情報の拒否は decode (ProtectedRequestFlag の DecodeRequest) に任せます。
+func automatedActionRequest(decode func(destination any, flagsSet bool) (bool, error), flags *automatedActionFlags, stdin io.Reader) (*v1.AutomatedActionInput, error) {
+	var request v1.AutomatedActionInput
+	decoded, err := decode(&request, flags.flagsSet())
+	if err != nil {
+		return nil, err
+	}
+	if decoded {
 		return &request, nil
 	}
 	if !flags.flagsSet() {
@@ -369,30 +279,6 @@ func automatedActionRequest(requestJSON *string, flags *automatedActionFlags, de
 		return nil, err
 	}
 	return flags.buildInput(stdin)
-}
-
-// readProtectedInput は @path で始まる入力を保護したファイルから、- を標準入力から
-// 読み込みます。それ以外の形式は、秘密情報を含められる入力をコマンドライン引数に
-// 直接渡させないためのエラーにします。flag と reason はエラーメッセージの説明に使います。
-func readProtectedInput(input string, stdin io.Reader, flag string, reason string) ([]byte, error) {
-	switch {
-	case input == "-":
-		data, err := io.ReadAll(stdin)
-		if err != nil {
-			return nil, fmt.Errorf("%s の標準入力の読み込みに失敗しました: %w", flag, err)
-		}
-		return data, nil
-	case strings.HasPrefix(input, "@"):
-		path := strings.TrimPrefix(input, "@")
-		//nolint:gosec // パスは --request / --args でユーザーが明示的に指定したものです。
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("%s のファイル %q の読み込みに失敗しました: %w", flag, path, err)
-		}
-		return data, nil
-	default:
-		return nil, fmt.Errorf("%s には @path または - (標準入力) を指定してください。%s", flag, reason)
-	}
 }
 
 // flagsSet は --request 以外の個別フラグが指定されているかを返します。
@@ -501,7 +387,7 @@ func (f *automatedActionFlags) buildInput(stdin io.Reader) (*v1.AutomatedActionI
 // 含められるため、@path で保護したファイルか - (標準入力) のみを受け付け、
 // インラインの値は拒否します。
 func workflowArgsValue(input string, stdin io.Reader) (string, error) {
-	data, err := readProtectedInput(input, stdin, "--args", "ワークフロー引数に秘密情報を含められるため、値を直接指定することはできません")
+	data, err := core.SecretFile{Flag: "--args", AtPath: true}.Read(input, stdin)
 	if err != nil {
 		return "", err
 	}

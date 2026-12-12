@@ -18,15 +18,15 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 
 ## パッケージと生成
 
-操作の大半は `api/commands/service-endpoint-gateway.json` で明示します。コマンドコードは `make generate-api` から `internal/serviceendpointgatewayapi/service_endpoint_gateway_api_generated.go` に生成します。生成するのは `list-service-endpoint-gateways`、`read-service-endpoint-gateway`、`update-service-endpoint-gateway`、`apply-service-endpoint-gateway-config`、`delete-service-endpoint-gateway`、`read-service-endpoint-gateway-interface` と、電源操作の 4 操作です。API interface、factory、Runtime も生成します。`internal/cli/` の配線は `make generate-wiring` から生成し、設定との一致を `internal/cli/wiring_test.go` で確認します。
+操作の大半は `api/commands/service-endpoint-gateway.json` で明示します。コマンドコードは `make generate` から `internal/serviceendpointgatewayapi/service_endpoint_gateway_api_generated.go` に生成します。生成するのは `list-service-endpoint-gateways`、`read-service-endpoint-gateway`、`update-service-endpoint-gateway`、`apply-service-endpoint-gateway-config`、`delete-service-endpoint-gateway`、`read-service-endpoint-gateway-interface` と、電源操作の 4 操作です。API interface、factory、Runtime も生成します。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
 
-次の操作は手書きで `internal/serviceendpointgatewayapi/commands.go` に実装します。
+次の操作は設定で `handwritten_input: true` を指定し、入力の型 `<操作名>Input` を `internal/serviceendpointgatewayapi/commands.go` に手書きします。
 
 - `create-service-endpoint-gateway`: 個別フラグと `--request` JSON の両経路を設けるため ([ADR 0070](../adr/0070-service-endpoint-gateway-create-input.md))。
 
-手書き操作でも API interface、factory、Runtime、`Commands` 型のフィールドは生成コードと共有します。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
+手書き操作でも API interface、factory、`Commands` 型のフィールドは生成コードと共有し、Runtime は共有の型 `core.Runtime` を使います。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
 
-生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/serviceendpointgatewayapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
+生成コードを直接編集せず、設定を変更して再生成します。入力の型の処理 (個別フラグと `--request` の排他、既定値の補完、API リクエストの組み立て) は `internal/serviceendpointgatewayapi/` の単体テストで確認します。CLI の配線とヘルプは生成器の設定検証と `make generate` の一致検査で確認します。
 
 ## 入力
 
@@ -56,7 +56,7 @@ $ SKR_E2E=1 go test ./test/e2e/service-endpoint-gateway-api/ -run TestScenarioSe
 
 `read-service-endpoint-gateway-interface` はライブ検証をしていません。openapi の `Appliance.Interfaces` 定義には interface 自身の ID フィールドがなく、パスパラメータの `interfaceID` に指定できる値を応答から取得できないためです (接続先スイッチの ID を指定するとライブ API は 404 を返します)。詳細は [#189](https://github.com/sacloud/skr/issues/189) を参照してください。
 
-sakumock を使った CLI と SDK の統合テストは `internal/cli/service_endpoint_gateway_test.go` で確認します。手書き処理の単体テストは `internal/serviceendpointgatewayapi/commands_test.go` で確認します。
+コマンド単位の統合の確認は `test/e2e/service-endpoint-gateway-api/` のシナリオで行います。手書き処理の単体テストは `internal/serviceendpointgatewayapi/commands_test.go` で確認します。
 
 ## 参考資料
 

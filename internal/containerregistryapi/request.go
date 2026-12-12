@@ -14,76 +14,8 @@
 
 package containerregistryapi
 
-import (
-	"bytes"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
-	"os"
-	"strings"
-)
+import "github.com/sacloud/skr/internal/core"
 
-func DecodeRequest(input string, destination any) error {
-	data, err := requestData(input)
-	if err != nil {
-		return err
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(destination); err != nil {
-		return fmt.Errorf("decode request JSON: %w", err)
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		if err == nil {
-			return fmt.Errorf("decode request JSON: multiple JSON values")
-		}
-		return fmt.Errorf("decode request JSON: %w", err)
-	}
-	return nil
-}
-
-func requestData(input string) ([]byte, error) {
-	if strings.HasPrefix(input, "@") {
-		data, err := os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return nil, fmt.Errorf("read request file: %w", err)
-		}
-		return data, nil
-	}
-	return []byte(input), nil
-}
-
-func ReadPasswordFile(path string) (string, error) {
-	if path == "-" {
-		return readPassword(os.Stdin, "read password from standard input")
-	}
-	file, err := os.Open(path) // #nosec G304 -- パスワードファイルのパスは CLI ユーザーが明示的に指定する。
-	if err != nil {
-		return "", fmt.Errorf("read password file: %w", err)
-	}
-	password, readErr := readPassword(file, "read password file")
-	closeErr := file.Close()
-	if readErr != nil || closeErr != nil {
-		return "", errors.Join(readErr, wrapCloseError(closeErr))
-	}
-	return password, nil
-}
-
-func readPassword(reader io.Reader, operation string) (string, error) {
-	data, err := io.ReadAll(io.LimitReader(reader, 66))
-	if err != nil {
-		return "", fmt.Errorf("%s: %w", operation, err)
-	}
-	password := strings.TrimSuffix(string(data), "\n")
-	password = strings.TrimSuffix(password, "\r")
-	return password, nil
-}
-
-func wrapCloseError(err error) error {
-	if err == nil {
-		return nil
-	}
-	return fmt.Errorf("close password file: %w", err)
-}
+// passwordFile は --password-file の読み込み方です。末尾の改行を 1 個だけ除去します。
+// 長さの上限を超えるパスワードは validatePassword で拒否するため、上限と改行の分だけを読み込みます。
+var passwordFile = core.SecretFile{Flag: "--password-file", Trim: core.SecretTrimOneLineEnding, MaxBytes: 66}

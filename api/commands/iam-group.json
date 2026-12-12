@@ -14,7 +14,7 @@
       "request_type": "group.ListParams",
       "request_by_value": true,
       "response_type": "[]v1.Group",
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "list-groups"
     },
     {
@@ -122,6 +122,7 @@
       "help": "グループの所属ユーザーを置き換えます。現在の所属は保持されず、指定した配列で上書きされます。list-memberships で現在の所属を確認できます。",
       "method": "UpdateMemberships",
       "request_type": "[]int",
+      "request_input": "plain",
       "request_by_value": true,
       "request_help": "ユーザー ID の JSON 配列を直接または @path.json で指定します。例: --request '[1,2,3]'",
       "response_type": "[]v1.GroupMembershipsCompatUsersItem",
@@ -137,6 +138,5 @@
     }
   ],
   "wiring_target": "IAMAPI.Group",
-  "sdk_factory": "iamapi.NewGroupAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewGroupAPI"
 }

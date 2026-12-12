@@ -7,16 +7,16 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type WorkflowRevisionCommands struct {
-	Create      WorkflowRevisionCreateCommand      "cmd:\"\" name:\"create-revision\" help:\"ワークフローに新しい Runbook (YAML) リビジョンを登録します。--runbook-file で Runbook ファイルを指定します。\""
-	List        WorkflowRevisionListCommand        "cmd:\"\" name:\"list-revisions\" help:\"ワークフローのリビジョンを一覧表示します。公開状態の絞り込みとページングができます。\""
-	Read        WorkflowRevisionReadCommand        "cmd:\"\" name:\"read-revision\" help:\"リビジョン番号を指定してリビジョンを読み取ります。Runbook の内容を含みます。\""
-	UpdateAlias WorkflowRevisionUpdateAliasCommand "cmd:\"\" name:\"update-revision-alias\" help:\"リビジョンにエイリアスを設定します。実行時に --revision-alias でこのエイリアスを指定できます。\""
-	DeleteAlias WorkflowRevisionDeleteAliasCommand "cmd:\"\" name:\"delete-revision-alias\" help:\"リビジョンのエイリアスを削除します。リビジョン自体は削除されません。\""
+	Create      core.Command[WorkflowRevisionAPI, *v1.CreateRevisionReq, WorkflowRevisionCreateInput]           "cmd:\"\" name:\"create-revision\" help:\"ワークフローに新しい Runbook (YAML) リビジョンを登録します。--runbook-file で Runbook ファイルを指定します。\""
+	List        core.Command[WorkflowRevisionAPI, *v1.ListRevisionsParams, WorkflowRevisionListInput]           "cmd:\"\" name:\"list-revisions\" help:\"ワークフローのリビジョンを一覧表示します。公開状態の絞り込みとページングができます。\""
+	Read        core.Command[WorkflowRevisionAPI, core.NoRequest, WorkflowRevisionReadInput]                    "cmd:\"\" name:\"read-revision\" help:\"リビジョン番号を指定してリビジョンを読み取ります。Runbook の内容を含みます。\""
+	UpdateAlias core.Command[WorkflowRevisionAPI, *v1.UpdateRevisionAliasReq, WorkflowRevisionUpdateAliasInput] "cmd:\"\" name:\"update-revision-alias\" help:\"リビジョンにエイリアスを設定します。実行時に --revision-alias でこのエイリアスを指定できます。\""
+	DeleteAlias core.Command[WorkflowRevisionAPI, core.NoRequest, WorkflowRevisionDeleteAliasInput]             "cmd:\"\" name:\"delete-revision-alias\" help:\"リビジョンのエイリアスを削除します。リビジョン自体は削除されません。\""
 }
 
 type WorkflowRevisionAPI interface {
@@ -29,126 +29,79 @@ type WorkflowRevisionAPI interface {
 
 type WorkflowRevisionAPIFactory func() (WorkflowRevisionAPI, error)
 
-type WorkflowRevisionRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewWorkflowRevisionCommands(runtime WorkflowRevisionRuntime, factory WorkflowRevisionAPIFactory) WorkflowRevisionCommands {
+func NewWorkflowRevisionCommands(runtime core.Runtime, factory WorkflowRevisionAPIFactory) WorkflowRevisionCommands {
 	var commands WorkflowRevisionCommands
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.UpdateAlias.runtime = runtime
-	commands.UpdateAlias.factory = factory
-	commands.DeleteAlias.runtime = runtime
-	commands.DeleteAlias.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.UpdateAlias, runtime, factory)
+	core.Bind(&commands.DeleteAlias, runtime, factory)
 	return commands
 }
 
-type WorkflowRevisionReadCommand struct {
+// WorkflowRevisionReadInput は Read の入力です。
+type WorkflowRevisionReadInput struct {
 	WorkflowID     string "arg:\"\" name:\"workflow-id\" help:\"読み取るリビジョンが属するワークフロー ID。\""
 	RevisionNumber int    "arg:\"\" name:\"revision-number\" help:\"読み取るリビジョン番号。list-revisions の出力にある RevisionId。\""
-	factory        WorkflowRevisionAPIFactory
-	runtime        WorkflowRevisionRuntime
+	core.NoRequestJSON
 }
 
-func (c *WorkflowRevisionReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.WorkflowID, c.RevisionNumber)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowRevisionReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type WorkflowRevisionUpdateAliasCommand struct {
-	WorkflowID     string  "arg:\"\" name:\"workflow-id\" help:\"エイリアスを設定するリビジョンが属するワークフロー ID。\""
-	RevisionNumber int     "arg:\"\" name:\"revision-number\" help:\"エイリアスを設定するリビジョン番号。\""
-	Request        *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	RevisionAlias  *string "name:\"revision-alias\" help:\"設定するエイリアス名。\""
-	factory        WorkflowRevisionAPIFactory
-	runtime        WorkflowRevisionRuntime
+// Call は API を呼び出します。
+func (in WorkflowRevisionReadInput) Call(ctx context.Context, api WorkflowRevisionAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.WorkflowID, in.RevisionNumber)
 }
 
-func (c *WorkflowRevisionUpdateAliasCommand) Run(ctx *kong.Context) error {
+// WorkflowRevisionUpdateAliasInput は UpdateAlias の入力です。
+type WorkflowRevisionUpdateAliasInput struct {
+	WorkflowID     string "arg:\"\" name:\"workflow-id\" help:\"エイリアスを設定するリビジョンが属するワークフロー ID。\""
+	RevisionNumber int    "arg:\"\" name:\"revision-number\" help:\"エイリアスを設定するリビジョン番号。\""
+	core.PlainRequestFlag
+	RevisionAlias *string "name:\"revision-alias\" help:\"設定するエイリアス名。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowRevisionUpdateAliasInput) Request() (*v1.UpdateRevisionAliasReq, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.RevisionAlias != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.RevisionAlias != nil
 	request := &v1.UpdateRevisionAliasReq{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.RevisionAlias != nil {
-			request.RevisionAlias = *c.RevisionAlias
+		if in.RevisionAlias != nil {
+			request.RevisionAlias = *in.RevisionAlias
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.UpdateAlias(context.Background(), c.WorkflowID, c.RevisionNumber, *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type WorkflowRevisionDeleteAliasCommand struct {
+// Call は API を呼び出します。
+func (in WorkflowRevisionUpdateAliasInput) Call(ctx context.Context, api WorkflowRevisionAPI, request *v1.UpdateRevisionAliasReq) (any, error) {
+	return api.UpdateAlias(ctx, in.WorkflowID, in.RevisionNumber, *request)
+}
+
+// WorkflowRevisionDeleteAliasInput は DeleteAlias の入力です。
+type WorkflowRevisionDeleteAliasInput struct {
 	WorkflowID     string "arg:\"\" name:\"workflow-id\" help:\"エイリアスを削除するリビジョンが属するワークフロー ID。\""
 	RevisionNumber int    "arg:\"\" name:\"revision-number\" help:\"エイリアスを削除するリビジョン番号。\""
-	factory        WorkflowRevisionAPIFactory
-	runtime        WorkflowRevisionRuntime
+	core.NoRequestJSON
 }
 
-func (c *WorkflowRevisionDeleteAliasCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.DeleteAlias(context.Background(), c.WorkflowID, c.RevisionNumber)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowRevisionDeleteAliasInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in WorkflowRevisionDeleteAliasInput) Call(ctx context.Context, api WorkflowRevisionAPI, _ core.NoRequest) (any, error) {
+	return nil, api.DeleteAlias(ctx, in.WorkflowID, in.RevisionNumber)
 }

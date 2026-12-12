@@ -77,6 +77,5 @@
     }
   ],
   "wiring_target": "IAMAPI.ServicePolicy",
-  "sdk_factory": "iamapi.NewServicePolicyAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewServicePolicyAPI"
 }

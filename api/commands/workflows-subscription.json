@@ -25,6 +25,7 @@
       "help": "Workflows のサブスクリプション (契約) を開始します。課金が発生します。利用可能なプランは list-plans で確認してください。",
       "method": "Create",
       "request_type": "v1.CreateSubscriptionReq",
+      "request_input": "plain",
       "request_by_value": true,
       "flags": [
         {

@@ -21,9 +21,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/alecthomas/kong"
 	seg "github.com/sacloud/sacloud-sdk-go/api/service-endpoint-gateway"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/service-endpoint-gateway/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -34,82 +34,14 @@ type Commands struct {
 	Appliance ApplianceCommands `embed:""`
 }
 
-// ApplianceCreateCommand はサービスエンドポイントゲートウェイの作成コマンドです。
-// リクエストが単純なスカラー値 (スイッチ ID、ネットマスク長、ゲートウェイ IP アドレス) のみで
-// 表現できるため、個別フラグと --request JSON の両経路を手書きで実装しています。
-type ApplianceCreateCommand struct {
-	Request        *string  `help:"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。Appliance.Remark に Switch.ID、Network.NetworkMaskLen、Servers[].IPAddress を指定します。Class と Plan は自動的に設定されます。"`
-	SwitchID       *string  `name:"switch-id" help:"必須: 接続先スイッチの ID。スイッチ単体が対象で、ルータ＋スイッチでは利用できません。iaas-api switch list で確認できます。"`
-	NetworkMaskLen *int     `name:"network-mask-len" help:"必須: サービスエンドポイントゲートウェイに割り当てるサブネットマスク長。例: 24"`
-	ServerIPs      []string `name:"server-ip" help:"任意: サービスエンドポイントゲートウェイに割り当てる IPv4 アドレス (ゲートウェイアドレス)。ネットマスク長とともにゲートウェイのサブネットを構成します。例: --server-ip 192.168.2.110"`
-	factory        ApplianceAPIFactory
-	runtime        ApplianceRuntime
-}
-
-func (c *ApplianceCreateCommand) Run(ctx *kong.Context) error {
-	flagsSet := false
-	flagsSet = flagsSet || c.SwitchID != nil
-	flagsSet = flagsSet || c.NetworkMaskLen != nil
-	flagsSet = flagsSet || len(c.ServerIPs) > 0
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
-	var request v1.ModelsApplianceCreateServiceEndpointGatewayRequest
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		var body createRequestBody
-		if err := c.runtime.DecodeRequest(*c.Request, &body); err != nil {
-			return err
-		}
-		request = v1.ModelsApplianceCreateServiceEndpointGatewayRequest{
-			Appliance: v1.ModelsApplianceApplianceCreateBody{Remark: body.Appliance.Remark},
-		}
-	} else {
-		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
-		}
-		if c.SwitchID == nil {
-			return fmt.Errorf("--switch-id が必要です")
-		}
-		if c.NetworkMaskLen == nil {
-			return fmt.Errorf("--network-mask-len が必要です")
-		}
-		// サブネットマスク長は API のフィールド (int32) に収まる範囲で受けます
-		if *c.NetworkMaskLen < 0 || *c.NetworkMaskLen > math.MaxInt32 {
-			return fmt.Errorf("--network-mask-len は 0 から %d の範囲で指定してください", math.MaxInt32)
-		}
-		// Servers は API のリクエストで必須のため、未指定でも空配列を送ります。
-		servers := make([]v1.ModelsRemarkServerRemark, 0, len(c.ServerIPs))
-		for _, ip := range c.ServerIPs {
-			servers = append(servers, v1.ModelsRemarkServerRemark{IPAddress: ip})
-		}
-		request = v1.ModelsApplianceCreateServiceEndpointGatewayRequest{
-			Appliance: v1.ModelsApplianceApplianceCreateBody{
-				Remark: v1.ModelsRemarkApplianceCreateRemark{
-					Switch:  v1.ModelsRemarkSwitchRemark{ID: *c.SwitchID},
-					Network: v1.ModelsRemarkNetworkRemark{NetworkMaskLen: int32(*c.NetworkMaskLen)},
-					Servers: servers,
-				},
-			},
-		}
-	}
-	if err := c.runtime.validateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.writeOutput(ctx, result)
+// ApplianceCreateInput は Create の入力です。リクエストが単純なスカラー値 (スイッチ ID、
+// ネットマスク長、ゲートウェイ IP アドレス) のみで表現できるため、個別フラグと --request の
+// JSON の両経路を受け付けます。
+type ApplianceCreateInput struct {
+	core.PlainRequestFlag `set:"request_help=Appliance.Remark に Switch.ID、Network.NetworkMaskLen、Servers[].IPAddress を指定します。Class と Plan は自動的に設定されます。"`
+	SwitchID              *string  `name:"switch-id" help:"必須: 接続先スイッチの ID。スイッチ単体が対象で、ルータ＋スイッチでは利用できません。iaas-api switch list で確認できます。"`
+	NetworkMaskLen        *int     `name:"network-mask-len" help:"必須: サービスエンドポイントゲートウェイに割り当てるサブネットマスク長。例: 24"`
+	ServerIPs             []string `name:"server-ip" help:"任意: サービスエンドポイントゲートウェイに割り当てる IPv4 アドレス (ゲートウェイアドレス)。ネットマスク長とともにゲートウェイのサブネットを構成します。例: --server-ip 192.168.2.110"`
 }
 
 // createRequestBody は --request JSON のデコード先です。API リクエストの Class と
@@ -119,6 +51,53 @@ type createRequestBody struct {
 	Appliance struct {
 		Remark v1.ModelsRemarkApplianceCreateRemark `json:"Remark"`
 	} `json:"Appliance"`
+}
+
+// Request は、--request の JSON または個別フラグから作成リクエストを組み立てます。
+func (in ApplianceCreateInput) Request() (*v1.ModelsApplianceCreateServiceEndpointGatewayRequest, error) {
+	flagsSet := in.SwitchID != nil || in.NetworkMaskLen != nil || len(in.ServerIPs) > 0
+	var body createRequestBody
+	decoded, err := in.DecodeRequest(&body, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if decoded {
+		return &v1.ModelsApplianceCreateServiceEndpointGatewayRequest{
+			Appliance: v1.ModelsApplianceApplianceCreateBody{Remark: body.Appliance.Remark},
+		}, nil
+	}
+	if !flagsSet {
+		return nil, fmt.Errorf("--request または個別フラグが必要です")
+	}
+	if in.SwitchID == nil {
+		return nil, fmt.Errorf("--switch-id が必要です")
+	}
+	if in.NetworkMaskLen == nil {
+		return nil, fmt.Errorf("--network-mask-len が必要です")
+	}
+	// サブネットマスク長は API のフィールド (int32) に収まる範囲で受けます
+	if *in.NetworkMaskLen < 0 || *in.NetworkMaskLen > math.MaxInt32 {
+		return nil, fmt.Errorf("--network-mask-len は 0 から %d の範囲で指定してください", math.MaxInt32)
+	}
+	// Servers は API のリクエストで必須のため、未指定でも空配列を送ります。
+	servers := make([]v1.ModelsRemarkServerRemark, 0, len(in.ServerIPs))
+	for _, ip := range in.ServerIPs {
+		servers = append(servers, v1.ModelsRemarkServerRemark{IPAddress: ip})
+	}
+	return &v1.ModelsApplianceCreateServiceEndpointGatewayRequest{
+		Appliance: v1.ModelsApplianceApplianceCreateBody{
+			Remark: v1.ModelsRemarkApplianceCreateRemark{
+				Switch:  v1.ModelsRemarkSwitchRemark{ID: *in.SwitchID},
+				Network: v1.ModelsRemarkNetworkRemark{NetworkMaskLen: int32(*in.NetworkMaskLen)},
+				Servers: servers,
+			},
+		},
+	}, nil
+}
+
+// Call はサービスエンドポイントゲートウェイを作成します。
+func (in ApplianceCreateInput) Call(ctx context.Context, api ApplianceAPI, request *v1.ModelsApplianceCreateServiceEndpointGatewayRequest) (any, error) {
+	return api.Create(ctx, *request)
 }
 
 // NewApplianceAPI は Appliance コマンド用の API を構築します。
@@ -132,18 +111,4 @@ func NewApplianceAPI(trace bool) (ApplianceAPI, error) {
 		return nil, err
 	}
 	return seg.NewServiceEndpointGatewayOp(segClient), nil
-}
-
-func (r ApplianceRuntime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r ApplianceRuntime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
 }

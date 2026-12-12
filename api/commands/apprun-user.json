@@ -22,6 +22,5 @@
     }
   ],
   "wiring_target": "AppRunAPI.User",
-  "sdk_factory": "apprunapi.NewUserAPI",
-  "decoder": "apprunapi.DecodeRequest"
+  "sdk_factory": "apprunapi.NewUserAPI"
 }

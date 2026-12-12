@@ -40,7 +40,7 @@ v0.16.0 (2026-12-01) は `sacloud-sdk-go` v0.8.0 への追従が主な変更で�
 
 | 操作 | 差分 | 影響と現状の扱い |
 | --- | --- | --- |
-| `list-suggestions` | ~~sakumock は `Suggests` 要素を `{Id, Name}` で返すが、API 応答スキーマ上は要素に `Count` (1 以上の整数) が必須である。SDK (`ListSuggestionsOKSuggestsItem`) も `Name` と `Count` を必須としてデコードするため、応答のデコードが `Count (field required)` で失敗する。sakumock 自身の応答スキーマ検証 (`validate_gen.go`) も `Count` を必須としており、モック内部の不整合。実 API の要素は `{Name, Count}` で、`Id` は含まない (2026-11-19 ライブ検証)。詳細は [sacloud/sakumock#265](https://github.com/sacloud/sakumock/issues/265) を参照~~ | 解消 (2026-11-24、sakumock v0.15.0 で確認)。sakumock v0.15.0 は要素を `{Name, Count}` で返す ([sacloud/sakumock#266](https://github.com/sacloud/sakumock/issues/266))。CLI 操作テスト (`internal/cli/workflows_test.go`) は sakumock 上で正常系の応答照合を行うように変え、エラー許容と自前テストサーバー (`TestRunWorkflowsAPIListSuggestions`) を撤去した。ライフサイクル E2E (`test/e2e/workflows/scenario_lifecycle_test.go` の `listWorkflowsSuggestions`) も候補の正常系を検証する |
+| `list-suggestions` | ~~sakumock は `Suggests` 要素を `{Id, Name}` で返すが、API 応答スキーマ上は要素に `Count` (1 以上の整数) が必須である。SDK (`ListSuggestionsOKSuggestsItem`) も `Name` と `Count` を必須としてデコードするため、応答のデコードが `Count (field required)` で失敗する。sakumock 自身の応答スキーマ検証 (`validate_gen.go`) も `Count` を必須としており、モック内部の不整合。実 API の要素は `{Name, Count}` で、`Id` は含まない (2026-11-19 ライブ検証)。詳細は [sacloud/sakumock#265](https://github.com/sacloud/sakumock/issues/265) を参照~~ | 解消 (2026-11-24、sakumock v0.15.0 で確認)。sakumock v0.15.0 は要素を `{Name, Count}` で返す ([sacloud/sakumock#266](https://github.com/sacloud/sakumock/issues/266))。CLI 操作テストは sakumock 上で正常系の応答照合を行うように変え (現在は `test/e2e/workflows/` のシナリオが担当)、エラー許容と自前テストサーバー (`TestRunWorkflowsAPIListSuggestions`) を撤去した。ライフサイクル E2E (`test/e2e/workflows/scenario_lifecycle_test.go` の `listWorkflowsSuggestions`) も候補の正常系を検証する |
 
 ### Workflows の動作メモ (差分ではないがテスト設計に関わる事項)
 
@@ -52,7 +52,7 @@ v0.16.0 (2026-12-01) は `sacloud-sdk-go` v0.8.0 への追従が主な変更で�
 
 | 操作 | 差分 | 影響と現状の扱い |
 | --- | --- | --- |
-| `create-cluster` | ~~sakumock は `ports` が空配列 (または要素なし) の作成リクエストを 400 (`at least one port is required`) で拒否する (`apprundedicated/validate.go` の `validateClusterPorts`)。実 API は空配列を受け付け、2026-11-13 のライブ実行で待受ポートなしのクラスタ作成を確認済み。詳細は [sacloud/sakumock#267](https://github.com/sacloud/sakumock/issues/267) を参照~~ | 解消 (2026-11-24、sakumock v0.15.0 で確認)。sakumock v0.15.0 は空配列を受け付ける ([sacloud/sakumock#269](https://github.com/sacloud/sakumock/issues/269))。CLI 操作テスト (`internal/cli/apprundedicated_commands_test.go` の `TestRunAppRunDedicatedCreateClusterWithoutPorts`) に待受ポート省略の作成と削除の検証を追加した。待受ポート省略 (空配列送信) は、service 層の fake テストとライブ E2E に加えて、sakumock の CLI 操作テストでも検証する |
+| `create-cluster` | ~~sakumock は `ports` が空配列 (または要素なし) の作成リクエストを 400 (`at least one port is required`) で拒否する (`apprundedicated/validate.go` の `validateClusterPorts`)。実 API は空配列を受け付け、2026-11-13 のライブ実行で待受ポートなしのクラスタ作成を確認済み。詳細は [sacloud/sakumock#267](https://github.com/sacloud/sakumock/issues/267) を参照~~ | 解消 (2026-11-24、sakumock v0.15.0 で確認)。sakumock v0.15.0 は空配列を受け付ける ([sacloud/sakumock#269](https://github.com/sacloud/sakumock/issues/269))。待受ポート省略 (空配列送信) は、service 層の fake テストとライブ E2E で検証する。sakumock 上では、`internal/apprundedicated` のテスト (`TestDeleteClusterInputCallConfirmation`) が待受ポートを省略したクラスタの作成と削除を通る |
 
 ### Monitoring Suite
 

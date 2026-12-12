@@ -17,6 +17,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +27,7 @@ import (
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/common/saclient"
+	"github.com/sacloud/skr/internal/core"
 	skrSaclient "github.com/sacloud/skr/internal/saclient"
 	"github.com/stretchr/testify/require"
 )
@@ -36,92 +38,185 @@ func (f authenticatedHTTPDoerFunc) Do(request *http.Request) (*http.Response, er
 	return f(request)
 }
 
-func TestRunHTTPCommand(t *testing.T) {
+// callHTTP は、httpInput の Request と Call を呼び出し、標準出力へ書き出した内容とエラーを返します。
+// kong を使わず、入力の型に値を設定して確認します。
+func callHTTP(ctx context.Context, doer authenticatedHTTPDoer, stdin string, input httpInput) (string, error) {
+	request, err := input.Request()
+	if err != nil {
+		return "", err
+	}
+	var stdout bytes.Buffer
+	ctx = core.WithConsole(ctx, core.Console{Stdin: strings.NewReader(stdin), Stdout: &stdout})
+	_, err = input.Call(ctx, doer, request)
+	return stdout.String(), err
+}
+
+// httpResponse は、ステータスと本文だけを持つ応答を返します。
+func httpResponse(statusCode int, status, body string) *http.Response {
+	return &http.Response{StatusCode: statusCode, Status: status, Body: io.NopCloser(strings.NewReader(body))}
+}
+
+func TestHTTPInputSendsRequestAndWritesBodyUnchanged(t *testing.T) {
 	requestBody := filepath.Join(t.TempDir(), "request.json")
-	err := os.WriteFile(requestBody, []byte(`{"name":"sample"}`), 0o600)
+	require.NoError(t, os.WriteFile(requestBody, []byte(`{"name":"sample"}`), 0o600))
+
+	var got *http.Request
+	var gotBody []byte
+	doer := authenticatedHTTPDoerFunc(func(request *http.Request) (*http.Response, error) {
+		got = request
+		body, err := io.ReadAll(request.Body)
+		if err != nil {
+			return nil, err
+		}
+		gotBody = body
+		return httpResponse(http.StatusOK, "200 OK", "{\"id\":\"123\"}\n"), nil
+	})
+
+	data := "@" + requestBody
+	stdout, err := callHTTP(t.Context(), doer, "", httpInput{
+		URL:    "https://api.example.test/v1/resources?limit=2",
+		Method: http.MethodPost,
+		Data:   &data,
+		Header: []string{"Content-Type: application/json", "X-Feature: enabled"},
+	})
 	require.NoError(t, err)
-
-	var gotMethod, gotURL, gotContentType, gotCustomHeader, gotBody string
-	commandLine := newCLI()
-	commandLine.HTTP.doerFactory = func() (authenticatedHTTPDoer, error) {
-		return authenticatedHTTPDoerFunc(func(request *http.Request) (*http.Response, error) {
-			gotMethod = request.Method
-			gotURL = request.URL.String()
-			gotContentType = request.Header.Get("Content-Type")
-			gotCustomHeader = request.Header.Get("X-Feature")
-			body, err := io.ReadAll(request.Body)
-			if err != nil {
-				return nil, err
-			}
-			gotBody = string(body)
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Status:     "200 OK",
-				Body:       io.NopCloser(strings.NewReader("{\"id\":\"123\"}\n")),
-			}, nil
-		}), nil
-	}
-
-	var stdout, stderr bytes.Buffer
-	args := []string{
-		"http",
-		"https://api.example.test/v1/resources?limit=2",
-		"--method", "POST",
-		"-H", "Content-Type: application/json",
-		"--header", "X-Feature: enabled",
-		"--data", "@" + requestBody,
-		"--query", ".id",
-	}
-	require.Equal(t, 0, runCLI(args, &stdout, &stderr, commandLine), "stderr: %s", stderr.String())
-	require.Equal(t, http.MethodPost, gotMethod, "request method = %q, want %q", gotMethod, http.MethodPost)
-	require.Equal(t, "https://api.example.test/v1/resources?limit=2", gotURL, "request URL = %q", gotURL)
-	require.Equal(t, "application/json", gotContentType, "Content-Type = %q, want application/json", gotContentType)
-	require.Equal(t, "enabled", gotCustomHeader, "X-Feature = %q, want enabled", gotCustomHeader)
-	require.Equal(t, `{"name":"sample"}`, gotBody, "request body = %q", gotBody)
-	if got, want := stdout.String(), "{\"id\":\"123\"}\n"; got != want {
-		t.Errorf("response body = %q, want unchanged body %q", got, want)
-	}
-	got := stderr.String()
-	require.Empty(t, got, "stderr = %q, want empty", got)
+	require.Equal(t, http.MethodPost, got.Method)
+	require.Equal(t, "https://api.example.test/v1/resources?limit=2", got.URL.String())
+	require.Equal(t, "application/json", got.Header.Get("Content-Type"))
+	require.Equal(t, "enabled", got.Header.Get("X-Feature"))
+	require.Equal(t, skrSaclient.HTTPUserAgent(), got.Header.Get("User-Agent"))
+	require.JSONEq(t, `{"name":"sample"}`, string(gotBody))
+	require.Equal(t, "{\"id\":\"123\"}\n", stdout, "応答本文は形式を変えずに書き出します")
 }
 
-func TestRunHTTPCommandReturnsErrorForUnsuccessfulStatus(t *testing.T) {
-	commandLine := newCLI()
-	commandLine.HTTP.doerFactory = func() (authenticatedHTTPDoer, error) {
-		return authenticatedHTTPDoerFunc(func(*http.Request) (*http.Response, error) {
-			return &http.Response{
-				StatusCode: http.StatusBadGateway,
-				Status:     "502 Bad Gateway",
-				Body:       io.NopCloser(strings.NewReader("upstream unavailable")),
-			}, nil
-		}), nil
-	}
-
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, runCLI([]string{"http", "https://api.example.test/resource"}, &stdout, &stderr, commandLine), "run should fail")
-	got, want := stdout.String(), "upstream unavailable"
-	require.Equal(t, want, got, "response body = %q, want %q")
-	require.Contains(t, stderr.String(), "502 Bad Gateway", "stderr = %q, want HTTP status", stderr.String())
+func TestHTTPInputDefaultsToGETWithoutBody(t *testing.T) {
+	var got *http.Request
+	doer := authenticatedHTTPDoerFunc(func(request *http.Request) (*http.Response, error) {
+		got = request
+		return httpResponse(http.StatusNoContent, "204 No Content", ""), nil
+	})
+	stdout, err := callHTTP(t.Context(), doer, "", httpInput{URL: "https://api.example.test/resource"})
+	require.NoError(t, err)
+	require.Equal(t, http.MethodGet, got.Method)
+	require.Nil(t, got.Body)
+	require.Empty(t, stdout)
 }
 
-func TestRunHTTPCommandRejectsInvalidURLBeforeInitializingClient(t *testing.T) {
-	commandLine := newCLI()
-	called := false
-	commandLine.HTTP.doerFactory = func() (authenticatedHTTPDoer, error) {
-		called = true
+func TestHTTPInputReadsBody(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "body.bin")
+	binary := []byte{0, 1, 2, 255}
+	require.NoError(t, os.WriteFile(path, binary, 0o600))
+
+	for _, test := range []struct {
+		name  string
+		data  string
+		stdin string
+		want  []byte
+	}{
+		{name: "文字列", data: "inline body", want: []byte("inline body")},
+		{name: "ファイル", data: "@" + path, want: binary},
+		{name: "標準入力", data: "-", stdin: "stdin body", want: []byte("stdin body")},
+		{name: "空の文字列", data: "", want: []byte{}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var gotBody []byte
+			var gotLength int64
+			doer := authenticatedHTTPDoerFunc(func(request *http.Request) (*http.Response, error) {
+				body, err := io.ReadAll(request.Body)
+				if err != nil {
+					return nil, err
+				}
+				gotBody = body
+				gotLength = request.ContentLength
+				return httpResponse(http.StatusOK, "200 OK", ""), nil
+			})
+			_, err := callHTTP(t.Context(), doer, test.stdin, httpInput{
+				URL:    "https://api.example.test/resource",
+				Method: http.MethodPost,
+				Data:   &test.data,
+			})
+			require.NoError(t, err)
+			require.Equal(t, test.want, gotBody)
+			require.EqualValues(t, len(test.want), gotLength)
+		})
+	}
+}
+
+func TestHTTPInputReportsUnreadableBody(t *testing.T) {
+	doer := authenticatedHTTPDoerFunc(func(*http.Request) (*http.Response, error) {
+		t.Fatal("本文を読み込めない場合はリクエストを送りません")
 		return nil, nil
-	}
+	})
 
+	missing := "@" + filepath.Join(t.TempDir(), "missing.json")
+	_, err := httpInput{URL: "https://api.example.test/resource", Data: &missing}.Request()
+	require.ErrorContains(t, err, "read HTTP request body file")
+
+	// 標準入力の読み込み中にキャンセルされた場合も、リクエストを送らずにエラーを返します
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	stdin := "-"
+	input := httpInput{URL: "https://api.example.test/resource", Data: &stdin}
+	request, err := input.Request()
+	require.NoError(t, err)
+	ctx = core.WithConsole(ctx, core.Console{Stdin: core.CancelableReader(ctx, strings.NewReader("body"))})
+	_, err = input.Call(ctx, doer, request)
+	require.ErrorContains(t, err, "read HTTP request body from standard input")
+	require.ErrorIs(t, err, context.Canceled)
+}
+
+func TestHTTPInputWritesBodyBeforeReturningStatusError(t *testing.T) {
+	doer := authenticatedHTTPDoerFunc(func(*http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusBadGateway, "502 Bad Gateway", "upstream unavailable"), nil
+	})
+	stdout, err := callHTTP(t.Context(), doer, "", httpInput{URL: "https://api.example.test/resource"})
+	require.EqualError(t, err, "HTTP request returned 502 Bad Gateway")
+	require.Equal(t, "upstream unavailable", stdout)
+
+	// Status が空の応答では、ステータスコードから文言を補います
+	doer = func(*http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusNotFound, "", ""), nil
+	}
+	_, err = callHTTP(t.Context(), doer, "", httpInput{URL: "https://api.example.test/resource"})
+	require.EqualError(t, err, "HTTP request returned Not Found")
+}
+
+func TestHTTPInputReportsClientFailures(t *testing.T) {
+	input := httpInput{URL: "https://api.example.test/resource"}
+
+	_, err := callHTTP(t.Context(), authenticatedHTTPDoerFunc(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("connection refused")
+	}), "", input)
+	require.EqualError(t, err, "send HTTP request: connection refused")
+
+	_, err = callHTTP(t.Context(), authenticatedHTTPDoerFunc(func(*http.Request) (*http.Response, error) {
+		return nil, nil
+	}), "", input)
+	require.EqualError(t, err, "send HTTP request: received an empty response")
+
+	_, err = callHTTP(t.Context(), authenticatedHTTPDoerFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK}, nil
+	}), "", input)
+	require.EqualError(t, err, "read HTTP response: received an empty body")
+}
+
+func TestHTTPInputRequestRejectsInvalidInput(t *testing.T) {
 	for _, rawURL := range []string{
 		"http://api.example.test/resource",
 		"https:///resource",
 		"https://user:password@api.example.test/resource",
 		"https://api.example.test/resource#section",
 	} {
-		var stdout, stderr bytes.Buffer
-		require.NotEqual(t, 0, runCLI([]string{"http", rawURL}, &stdout, &stderr, commandLine), "run should fail")
+		_, err := httpInput{URL: rawURL}.Request()
+		require.Error(t, err, "URL %q", rawURL)
+		require.NotContains(t, err.Error(), "password", "エラーに URL の内容を含めません")
 	}
-	require.False(t, called, "HTTP client factory was called for an invalid URL")
+
+	_, err := httpInput{URL: "https://api.example.test/resource", Method: "BAD METHOD"}.Request()
+	require.ErrorContains(t, err, "create HTTP request")
+
+	_, err = httpInput{URL: "https://api.example.test/resource", Header: []string{"MissingSeparator"}}.Request()
+	require.ErrorContains(t, err, "invalid --header")
 }
 
 func TestAddHTTPHeadersValidatesInput(t *testing.T) {
@@ -137,43 +232,14 @@ func TestAddHTTPHeadersValidatesInput(t *testing.T) {
 	}
 }
 
-func TestReadHTTPData(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "body.bin")
-	wantFile := []byte{0, 1, 2, 255}
-	err := os.WriteFile(path, wantFile, 0o600)
-	require.NoError(t, err)
-	gotFile, err := readHTTPData("@" + path)
-	require.NoError(t, err)
-	require.Equal(t, wantFile, gotFile, "file data = %v, want %v", gotFile, wantFile)
-
-	reader, writer, err := os.Pipe()
-	require.NoError(t, err)
-	originalStdin := os.Stdin
-	os.Stdin = reader
-	t.Cleanup(func() {
-		os.Stdin = originalStdin
-		err2 := reader.Close()
-		require.NoError(t, err2, "close standard input pipe: %v")
-	})
-	wantStdin := []byte("stdin body")
-	if _, err := writer.Write(wantStdin); err != nil {
-		t.Fatal(err)
-	}
-	err3 := writer.Close()
-	require.NoError(t, err3)
-	gotStdin, err := readHTTPData("-")
-	require.NoError(t, err)
-	require.Equal(t, wantStdin, gotStdin, "standard input data = %q, want %q", gotStdin, wantStdin)
-}
-
-func TestHTTPCommandUsesSDKAuthenticationAndUserAgent(t *testing.T) {
+func TestHTTPInputUsesSDKAuthenticationAndUserAgent(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	t.Setenv("SAKURA_ACCESS_TOKEN", "http-test-token")
 	t.Setenv("SAKURA_ACCESS_TOKEN_SECRET", "http-test-secret")
 
 	for _, test := range []struct {
 		name             string
-		args             []string
+		header           []string
 		wantAgent        string
 		wantAgentPresent bool
 	}{
@@ -184,13 +250,13 @@ func TestHTTPCommandUsesSDKAuthenticationAndUserAgent(t *testing.T) {
 		},
 		{
 			name:             "explicit override",
-			args:             []string{"--header", "User-Agent: custom-agent/1.0"},
+			header:           []string{"User-Agent: custom-agent/1.0"},
 			wantAgent:        "custom-agent/1.0",
 			wantAgentPresent: true,
 		},
 		{
 			name:      "empty override",
-			args:      []string{"--header", "User-Agent:"},
+			header:    []string{"User-Agent:"},
 			wantAgent: "",
 		},
 	} {
@@ -205,53 +271,100 @@ func TestHTTPCommandUsesSDKAuthenticationAndUserAgent(t *testing.T) {
 			}))
 			t.Cleanup(server.Close)
 
-			commandLine := newCLI()
-			commandLine.HTTP.doerFactory = func() (authenticatedHTTPDoer, error) {
-				client, err := skrSaclient.NewHTTP(false)
-				if err != nil {
-					return nil, err
-				}
-				if err := client.SetWith(saclient.WithTestServer(server)); err != nil {
-					return nil, err
-				}
-				return client, nil
-			}
+			// SDK の認証付きクライアントをテストサーバーへ向けて、認証ヘッダーが付くことを確認します
+			client, err := skrSaclient.NewHTTP(false)
+			require.NoError(t, err)
+			require.NoError(t, client.SetWith(saclient.WithTestServer(server)))
 
-			args := append([]string{"http", server.URL}, test.args...)
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, runCLI(args, &stdout, &stderr, commandLine), "stderr: %s", stderr.String())
+			_, err = callHTTP(t.Context(), client, "", httpInput{URL: server.URL, Header: test.header})
+			require.NoError(t, err)
 			require.NotEmpty(t, authorization, "request has no Authorization header")
-			require.Equal(t, test.wantAgent, userAgent, "User-Agent = %q, want %q", userAgent, test.wantAgent)
-			require.Equal(t, test.wantAgentPresent, userAgentPresent, "User-Agent present = %t, want %t", userAgentPresent, test.wantAgentPresent)
+			require.Equal(t, test.wantAgent, userAgent)
+			require.Equal(t, test.wantAgentPresent, userAgentPresent)
 			require.NotContains(t, authorization, "http-test-secret", "request exposed the access token secret")
 		})
 	}
 }
 
-func TestRunHTTPCommandPropagatesCancelToRequest(t *testing.T) {
-	// シグナルに依存せず、newHTTPRequestContext が返す context のキャンセルが
-	// リクエストへ伝播し、エラーとして報告されることを確認する。
-	original := newHTTPRequestContext
-	requestCtx, cancel := context.WithCancel(context.Background())
-	newHTTPRequestContext = func() (context.Context, context.CancelFunc) {
-		return requestCtx, cancel
-	}
-	t.Cleanup(func() {
-		newHTTPRequestContext = original
+func TestHTTPInputPropagatesCancelToRequest(t *testing.T) {
+	// シグナルに依存せず、Call に渡した context のキャンセルがリクエストへ伝播し、
+	// エラーとして報告されることを確認します。
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	doer := authenticatedHTTPDoerFunc(func(request *http.Request) (*http.Response, error) {
 		cancel()
+		// 実際の HTTP クライアントと同じく、キャンセル済み context をエラーとして返します。
+		return nil, request.Context().Err()
 	})
+	_, err := callHTTP(ctx, doer, "", httpInput{URL: "https://api.example.test/resource"})
+	require.ErrorIs(t, err, context.Canceled)
+	require.ErrorContains(t, err, "interrupted by signal")
+}
 
+// canceledBody は、先頭を返したあとの読み込みで context をキャンセルしてエラーを返す応答本文です。
+type canceledBody struct {
+	cancel context.CancelFunc
+	sent   bool
+}
+
+func (b *canceledBody) Read(p []byte) (int, error) {
+	if !b.sent {
+		b.sent = true
+		return copy(p, "partial"), nil
+	}
+	b.cancel()
+	return 0, context.Canceled
+}
+
+func (*canceledBody) Close() error { return nil }
+
+func TestHTTPInputReportsInterruptedResponseBody(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	doer := authenticatedHTTPDoerFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: &canceledBody{cancel: cancel}}, nil
+	})
+	stdout, err := callHTTP(ctx, doer, "", httpInput{URL: "https://api.example.test/resource"})
+	require.ErrorContains(t, err, "write HTTP response body")
+	require.ErrorContains(t, err, "interrupted by signal")
+	require.Equal(t, "partial", stdout, "中断までに受け取った本文は書き出し済みです")
+}
+
+// CLI から起動したときの配線を確認します。http は --query を受け付けますが、応答本文には適用しません。
+// クライアントの構築の失敗は、利用者向けの文言を付けて返します。
+func TestRunHTTPCommandWiring(t *testing.T) {
 	commandLine := newCLI()
-	commandLine.HTTP.doerFactory = func() (authenticatedHTTPDoer, error) {
-		return authenticatedHTTPDoerFunc(func(request *http.Request) (*http.Response, error) {
-			require.Same(t, requestCtx, request.Context(), "request context is not the one from newHTTPRequestContext")
-			cancel()
-			// 実際の HTTP クライアントと同じく、キャンセル済み context をエラーとして返す。
-			return nil, request.Context().Err()
+	bindHTTP(commandLine, func() (authenticatedHTTPDoer, error) {
+		return authenticatedHTTPDoerFunc(func(*http.Request) (*http.Response, error) {
+			return httpResponse(http.StatusOK, "200 OK", "{\"id\":\"123\"}\n"), nil
 		}), nil
+	})
+	for _, query := range []string{".id"} {
+		var stdout, stderr bytes.Buffer
+		args := []string{"http", "https://api.example.test/v1/resources", "--query", query}
+		require.Equal(t, 0, runCLI(args, &stdout, &stderr, commandLine), "stderr: %s", stderr.String())
+		require.Equal(t, "{\"id\":\"123\"}\n", stdout.String())
+		require.Empty(t, stderr.String())
 	}
 
+	called := false
+	bindHTTP(commandLine, func() (authenticatedHTTPDoer, error) {
+		called = true
+		return nil, errors.New("no credentials")
+	})
 	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, runCLI([]string{"http", "https://api.example.test/resource"}, &stdout, &stderr, commandLine), "run should fail")
-	require.Contains(t, stderr.String(), "interrupted by signal", "stderr = %q, want interrupted", stderr.String())
+	require.Equal(t, 1, runCLI([]string{"http", "https://api.example.test/resource"}, &stdout, &stderr, commandLine))
+	require.Equal(t, "initialize authenticated HTTP client: no credentials\n", stderr.String())
+	require.Empty(t, stdout.String())
+
+	// 入力の誤りは、クライアントを構築する前に報告します
+	called = false
+	stderr.Reset()
+	require.Equal(t, 1, runCLI([]string{"http", "http://api.example.test/resource"}, &stdout, &stderr, commandLine))
+	require.False(t, called, "HTTP client factory was called for an invalid URL")
+
+	bindHTTP(commandLine, func() (authenticatedHTTPDoer, error) { return nil, nil })
+	stderr.Reset()
+	require.Equal(t, 1, runCLI([]string{"http", "https://api.example.test/resource"}, &stdout, &stderr, commandLine))
+	require.Equal(t, "initialize authenticated HTTP client: received an empty client\n", stderr.String())
 }

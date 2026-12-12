@@ -222,7 +222,7 @@ func localrouterCreateRequestFixture() *localrouter.CreateRequest {
 }
 
 func TestCreateRequestFromFlags(t *testing.T) {
-	command := &CreateCommand{
+	command := &CreateInput{
 		Name:                      strPtr("lr"),
 		Description:               strPtr("desc"),
 		Tags:                      &[]string{"web", "production"},
@@ -259,7 +259,7 @@ func TestCreateRequestFromFlags(t *testing.T) {
 
 func TestUpdateRequestFromFlags(t *testing.T) {
 	t.Run("メタデータのみ", func(t *testing.T) {
-		command := &UpdateCommand{
+		command := &UpdateInput{
 			ID:          int64Ptr(123),
 			Name:        strPtr("renamed"),
 			Description: strPtr("desc"),
@@ -282,7 +282,7 @@ func TestUpdateRequestFromFlags(t *testing.T) {
 	})
 
 	t.Run("接続設定とスタティックルート", func(t *testing.T) {
-		command := &UpdateCommand{
+		command := &UpdateInput{
 			ID:                        int64Ptr(123),
 			SwitchID:                  strPtr("123456789012"),
 			InterfaceVirtualIPAddress: strPtr("192.0.2.1"),
@@ -301,7 +301,7 @@ func TestUpdateRequestFromFlags(t *testing.T) {
 	})
 
 	t.Run("接続設定の片側だけの指定は service 層が現在値とマージする", func(t *testing.T) {
-		command := &UpdateCommand{
+		command := &UpdateInput{
 			ID:       int64Ptr(123),
 			SwitchID: strPtr("123456789012"),
 		}
@@ -312,7 +312,7 @@ func TestUpdateRequestFromFlags(t *testing.T) {
 	})
 
 	t.Run("スタティックルートの一覧置き換え", func(t *testing.T) {
-		command := &UpdateCommand{
+		command := &UpdateInput{
 			ID:           int64Ptr(123),
 			StaticRoutes: []string{"prefix=10.0.0.0/24,next-hop=192.0.2.254"},
 		}
@@ -325,7 +325,7 @@ func TestUpdateRequestFromFlags(t *testing.T) {
 
 func TestUpdateSettingsRequestFromFlags(t *testing.T) {
 	t.Run("ID だけの入力は有効", func(t *testing.T) {
-		command := &UpdateSettingsCommand{ID: int64Ptr(123)}
+		command := &UpdateSettingsInput{ID: int64Ptr(123)}
 		request, err := updateSettingsRequestFromFlags(command)
 		require.NoError(t, err)
 		require.EqualValues(t, 123, request.ID)
@@ -335,7 +335,7 @@ func TestUpdateSettingsRequestFromFlags(t *testing.T) {
 	})
 
 	t.Run("接続設定の片側だけの指定はアダプターがマージ後に確認する", func(t *testing.T) {
-		command := &UpdateSettingsCommand{
+		command := &UpdateSettingsInput{
 			ID:                        int64Ptr(123),
 			InterfaceVirtualIPAddress: strPtr("192.0.2.1"),
 			InterfaceIPAddress:        []string{"192.0.2.2"},
@@ -349,7 +349,7 @@ func TestUpdateSettingsRequestFromFlags(t *testing.T) {
 	})
 
 	t.Run("スイッチとインターフェースとスタティックルート", func(t *testing.T) {
-		command := &UpdateSettingsCommand{
+		command := &UpdateSettingsInput{
 			ID:                        int64Ptr(123),
 			SwitchID:                  strPtr("123456789012"),
 			InterfaceVirtualIPAddress: strPtr("192.0.2.1"),
@@ -368,7 +368,7 @@ func TestUpdateSettingsRequestFromFlags(t *testing.T) {
 
 func TestBuildMonitorLocalRouterCondition(t *testing.T) {
 	t.Run("未指定は既定値に任せる", func(t *testing.T) {
-		command := &MonitorLocalRouterCommand{}
+		command := &MonitorLocalRouterInput{}
 		request := &localrouter.MonitorLocalRouterRequest{}
 		err := buildMonitorLocalRouterCondition(command, request)
 		require.NoError(t, err)
@@ -377,7 +377,7 @@ func TestBuildMonitorLocalRouterCondition(t *testing.T) {
 	})
 
 	t.Run("指定した時刻を設定する", func(t *testing.T) {
-		command := &MonitorLocalRouterCommand{
+		command := &MonitorLocalRouterInput{
 			Start: strPtr("2026-11-13T09:00:00Z"),
 			End:   strPtr("2026-11-13T10:00:00Z"),
 		}
@@ -389,7 +389,7 @@ func TestBuildMonitorLocalRouterCondition(t *testing.T) {
 	})
 
 	t.Run("RFC3339 以外は拒否する", func(t *testing.T) {
-		command := &MonitorLocalRouterCommand{Start: strPtr("2026-11-13 09:00:00")}
+		command := &MonitorLocalRouterInput{Start: strPtr("2026-11-13 09:00:00")}
 		request := &localrouter.MonitorLocalRouterRequest{}
 		err := buildMonitorLocalRouterCondition(command, request)
 		require.Error(t, err)

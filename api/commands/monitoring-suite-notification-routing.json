@@ -54,6 +54,7 @@
       "help": "通知ルーティングを作成します。通知先 UID とアラートのラベル条件 (MatchLabels) は構造を持つため、--request JSON で指定します。",
       "method": "Create",
       "request_type": "monitoringsuite.NotificationRoutingCreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.NotificationRouting",
       "arguments": [
@@ -92,6 +93,7 @@
       "help": "通知ルーティングを部分更新します。通知先 UID と MatchLabels は構造を持つため、--request JSON で指定します。",
       "method": "Update",
       "request_type": "monitoringsuite.NotificationRoutingUpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.NotificationRouting",
       "arguments": [
@@ -135,6 +137,7 @@
       "help": "通知ルーティングの評価順序を並べ替えます。--request JSON で NotificationRoutingUID と Order の配列を指定します。",
       "method": "Reorder",
       "request_type": "[]v1.NotificationRoutingOrderRequest",
+      "request_input": "plain",
       "request_by_value": true,
       "arguments": [
         {

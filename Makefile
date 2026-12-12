@@ -151,46 +151,11 @@ e2e-coverage:
 	@echo "reporting E2E command coverage..."
 	@$(GO) test ./test/e2e/command-coverage/ -v -run 'TestBaselineCoversAllLeafCommands|TestReportEvidenceCoverage'
 
-.PHONY: generate-api
-generate-api:
-	@test -n "$(API_CONFIG)" || (echo "API_CONFIG is required" >&2; exit 2)
-	@test -n "$(API_OUTPUT)" || (echo "API_OUTPUT is required" >&2; exit 2)
-	$(GO) run ./cmd/apigen-api -config "$(API_CONFIG)" -out "$(API_OUTPUT)"
-
-.PHONY: generate-iaas-api
-generate-iaas-api:
-	@test -n "$(API_CONFIG)" || (echo "API_CONFIG is required" >&2; exit 2)
-	@test -n "$(API_OUTPUT)" || (echo "API_OUTPUT is required" >&2; exit 2)
-	$(GO) run ./cmd/apigen-iaas -config "$(API_CONFIG)" -out "$(API_OUTPUT)"
-
-.PHONY: generate-wiring
-generate-wiring:
-	$(GO) run ./cmd/apigen-wiring -mode iaas -out internal/cli/iaas_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter iaas-%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode iaas -out internal/cli/nfs_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter nfs%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/eventbus_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter eventbus%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/iam_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter iam-%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/kms_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter kms-%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/simplemq_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter simplemq-%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/simple_notification_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter simple-notification%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/apprun_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter apprun-%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/secretmanager_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter secretmanager-%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/service_endpoint_gateway_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter service-endpoint-gateway%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/security_control_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter security-control-%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/workflows_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter workflows-%,$(notdir $(wildcard api/commands/*.json))))
-	$(GO) run ./cmd/apigen-wiring -mode ogen -out internal/cli/monitoring_suite_wiring_generated.go \
-		$(patsubst %,api/commands/%,$(filter monitoring-suite-%,$(notdir $(wildcard api/commands/*.json))))
+# api/commands のすべての設定から、API コマンドと internal/cli の配線コードを再生成します。
+# 生成器のモードと生成先は設定から規約で決まるため、設定ごとの引数や、このファイルへの登録は不要です。
+.PHONY: generate
+generate:
+	$(GO) run ./cmd/apigen
 
 .PHONY: docs-site
 docs-site:

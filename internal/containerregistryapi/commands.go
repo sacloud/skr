@@ -17,14 +17,16 @@ package containerregistryapi
 import (
 	"context"
 	"fmt"
+	"os"
 	"regexp"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	sdk "github.com/sacloud/sacloud-sdk-go/service/iaas/containerregistry"
+	"github.com/sacloud/skr/internal/core"
 )
 
+// API は Container Registry の操作を公開するサービスのインターフェースです。
 type API interface {
 	Find(context.Context, *sdk.FindRequest) ([]*iaas.ContainerRegistry, error)
 	Read(context.Context, *sdk.ReadRequest) (*iaas.ContainerRegistry, error)
@@ -37,85 +39,76 @@ type API interface {
 	DeleteUser(context.Context, types.ID, string) error
 }
 
+// APIFactory は API クライアントを構築する関数です。
 type APIFactory func() (API, error)
 
-type Runtime struct {
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-	ReadPassword   func(string) (string, error)
-}
-
+// Commands は container-registry-api のコマンドです。各コマンドは、入力の型を
+// core.Command に渡して定義します。入力の型が、リクエストの組み立てと API の呼び出しを実装します。
 type Commands struct {
 	Registry RegistryCommands `cmd:"" help:"コンテナレジストリと、その認証に使うユーザーを管理します。"`
 }
 
+// RegistryCommands はコンテナレジストリのコマンド群です。
 type RegistryCommands struct {
-	List   RegistryListCommand   `cmd:"" help:"コンテナレジストリを検索します。"`
-	Create RegistryCreateCommand `cmd:"" help:"コンテナレジストリを作成します。"`
-	Read   RegistryReadCommand   `cmd:"" help:"ID を指定してコンテナレジストリを読み取ります。"`
-	Update RegistryUpdateCommand `cmd:"" help:"コンテナレジストリの説明、タグ、アイコン、独自ドメインを更新します。"`
-	Delete RegistryDeleteCommand `cmd:"" help:"ID を指定してコンテナレジストリを削除します。"`
-	User   UserCommands          `cmd:"" help:"コンテナレジストリの認証ユーザーを管理します。"`
-
-	factory APIFactory
-	runtime Runtime
+	List   core.Command[API, *sdk.FindRequest, RegistryListInput]     `cmd:"" help:"コンテナレジストリを検索します。検索条件は --request の JSON で指定します。例: skr container-registry-api registry list --request '{\"Names\":[\"example-registry\"]}'"`
+	Create core.Command[API, *sdk.CreateRequest, RegistryCreateInput] `cmd:"" help:"コンテナレジストリを作成します。--name と --request のどちらかで指定します。例: skr container-registry-api registry create --name example-registry"`
+	Read   core.Command[API, *sdk.ReadRequest, RegistryReadInput]     `cmd:"" help:"ID を指定してコンテナレジストリを読み取ります。例: skr container-registry-api registry read 123456789012"`
+	Update core.Command[API, *sdk.UpdateRequest, RegistryUpdateInput] `cmd:"" help:"コンテナレジストリの説明、タグ、アイコン、独自ドメインを更新します。指定したフィールドだけを更新し、省略したフィールドは変更しません。例: skr container-registry-api registry update 123456789012 --request @registry-update.json"`
+	Delete core.Command[API, *sdk.DeleteRequest, RegistryDeleteInput] `cmd:"" help:"ID を指定してコンテナレジストリを削除します。"`
+	User   UserCommands                                               `cmd:"" help:"コンテナレジストリの認証ユーザーを管理します。"`
 }
 
-func NewCommands(runtime Runtime, factory APIFactory) Commands {
+// UserCommands はコンテナレジストリの認証ユーザーのコマンド群です。
+type UserCommands struct {
+	List   core.Command[API, core.NoRequest, UserListInput]                             `cmd:"" help:"コンテナレジストリのユーザーを一覧表示します。"`
+	Add    core.Command[API, *iaas.ContainerRegistryUserCreateRequest, UserAddInput]    `cmd:"" help:"認証ユーザーを追加します。パスワードは保護されたファイルまたは標準入力から読み込みます。"`
+	Update core.Command[API, *iaas.ContainerRegistryUserUpdateRequest, UserUpdateInput] `cmd:"" help:"認証ユーザーのパスワードまたは権限を更新します。"`
+	Delete core.Command[API, core.NoRequest, UserDeleteInput]                           `cmd:"" help:"認証ユーザーを削除します。"`
+}
+
+// NewCommands は runtime と factory を各コマンドへ一括注入します。
+func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.Registry.setRuntime(runtime)
-	commands.Registry.setFactory(factory)
+	core.Bind(&commands.Registry.List, runtime, factory)
+	core.Bind(&commands.Registry.Create, runtime, factory)
+	core.Bind(&commands.Registry.Read, runtime, factory)
+	core.Bind(&commands.Registry.Update, runtime, factory)
+	core.Bind(&commands.Registry.Delete, runtime, factory)
+	core.Bind(&commands.Registry.User.List, runtime, factory)
+	core.Bind(&commands.Registry.User.Add, runtime, factory)
+	core.Bind(&commands.Registry.User.Update, runtime, factory)
+	core.Bind(&commands.Registry.User.Delete, runtime, factory)
 	return commands
 }
 
-func (c *RegistryCommands) setRuntime(runtime Runtime) {
-	c.runtime = runtime
-	c.List.runtime = runtime
-	c.Create.runtime = runtime
-	c.Read.runtime = runtime
-	c.Update.runtime = runtime
-	c.Delete.runtime = runtime
-	c.User.setRuntime(runtime)
+// User は認証ユーザーの一覧に表示する項目です。パスワードは含みません。
+type User struct {
+	UserName   string                             `json:"UserName"`
+	Permission types.EContainerRegistryPermission `json:"Permission"`
 }
 
-func (c *RegistryCommands) setFactory(factory APIFactory) {
-	c.factory = factory
-	c.List.factory = factory
-	c.Create.factory = factory
-	c.Read.factory = factory
-	c.Update.factory = factory
-	c.Delete.factory = factory
-	c.User.setFactory(factory)
+// RegistryListInput はコンテナレジストリを検索します。
+type RegistryListInput struct {
+	core.PlainRequestFlag `set:"request_help=省略できます。検索条件の JSON で、Names、Tags、Sort、Count、From を指定できます。例: --request='{\"Names\":[\"example-registry\"]}'"`
 }
 
-type RegistryListCommand struct {
-	Request *string `name:"request" help:"任意: 検索条件の JSON を直接または @path.json で指定します。Names、Tags、Sort、Count、From で検索条件を指定できます。例: --request='{\"Names\":[\"example-registry\"]}'"`
-	factory APIFactory
-	runtime Runtime
-}
-
-func (c *RegistryListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
-		return err
-	}
+// Request は検索条件を組み立てます。
+func (in RegistryListInput) Request() (*sdk.FindRequest, error) {
 	request := &sdk.FindRequest{}
-	if c.Request != nil {
-		if err := DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
+	if _, err := in.DecodeRequest(request, false); err != nil {
+		return nil, err
 	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
-	}
-	result, err := api.Find(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.writeOutput(ctx, result)
+	return request, nil
 }
 
-type RegistryCreateInput struct {
+// Call はコンテナレジストリを検索します。
+func (RegistryListInput) Call(ctx context.Context, api API, request *sdk.FindRequest) (any, error) {
+	return api.Find(ctx, request)
+}
+
+// registryCreateJSON は --request で受け付ける作成リクエストの項目です。
+// SDK の CreateRequest の全項目ではなく、利用者に公開する項目だけを持ちます。
+type registryCreateJSON struct {
 	Name          string     `json:"Name"`
 	Description   string     `json:"Description"`
 	Tags          types.Tags `json:"Tags"`
@@ -123,309 +116,272 @@ type RegistryCreateInput struct {
 	VirtualDomain string     `json:"VirtualDomain"`
 }
 
-type RegistryCreateCommand struct {
-	Request       *string   `name:"request" help:"JSON を直接または @path.json で指定します。個別フラグとは相互排他です。Name は必須で、レジストリ接続名にも使われます。Description、Tags、IconID、VirtualDomain を指定できます。Tags は JSON 専用です。Users、パスワード、廃止された公開設定は指定できません。例: --request @registry.json"`
-	Name          *string   `name:"name" help:"フラグ入力では必須: API の Name とレジストリ接続名です。小文字英字から始まり英数字で終わる小文字英数字・ハイフンの名前です。他ユーザーと重複できず、作成後は変更できません。例: --name example-registry"`
-	Description   *string   `name:"description" help:"任意: API の Description。最大512文字です。--request とは相互排他です。"`
-	IconID        *types.ID `name:"icon-id" help:"任意: API の IconID。--request とは相互排他です。"`
-	VirtualDomain *string   `name:"virtual-domain" help:"任意: API の VirtualDomain。対応する CNAME を設定してください。--request とは相互排他です。"`
-	factory       APIFactory
-	runtime       Runtime
+// RegistryCreateInput はコンテナレジストリを作成します。
+type RegistryCreateInput struct {
+	core.PlainRequestFlag `set:"request_help=Name は必須で、レジストリ接続名にも使われます。Description、Tags、IconID、VirtualDomain を指定できます。Tags は JSON 専用です。Users、パスワード、廃止された公開設定は指定できません。例: --request @registry.json"`
+	Name                  *string   `name:"name" help:"フラグ入力では必須: コンテナレジストリの名前であり、レジストリ接続名にも使われます。小文字英字から始まり英数字で終わる小文字英数字・ハイフンの名前です。他ユーザーと重複できず、作成後は変更できません。"`
+	Description           *string   `name:"description" help:"任意: 説明。最大512文字です。"`
+	IconID                *types.ID `name:"icon-id" help:"任意: アイコン ID。"`
+	VirtualDomain         *string   `name:"virtual-domain" help:"任意: 独自ドメイン。対応する CNAME を設定してください。"`
 }
 
-func (c *RegistryCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
-		return err
+// Request は作成リクエストを組み立てます。
+// --request と個別フラグは同時に指定できず、どちらかで Name を指定します。
+func (in RegistryCreateInput) Request() (*sdk.CreateRequest, error) {
+	var input registryCreateJSON
+	flagsSet := in.Name != nil || in.Description != nil || in.IconID != nil || in.VirtualDomain != nil
+	decoded, err := in.DecodeRequest(&input, flagsSet)
+	if err != nil {
+		return nil, err
 	}
-	var input RegistryCreateInput
-	hasFlags := c.Name != nil || c.Description != nil || c.IconID != nil || c.VirtualDomain != nil
-	if c.Request != nil {
-		if hasFlags {
-			return fmt.Errorf("--request と個別フラグは同時に指定できません")
+	if !decoded {
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name または --request が必要です")
 		}
-		if err := DecodeRequest(*c.Request, &input); err != nil {
-			return err
+		input.Name = *in.Name
+		if in.Description != nil {
+			input.Description = *in.Description
 		}
-	} else {
-		if c.Name == nil {
-			return fmt.Errorf("--name または --request が必要です")
+		if in.IconID != nil {
+			input.IconID = *in.IconID
 		}
-		input.Name = *c.Name
-		if c.Description != nil {
-			input.Description = *c.Description
-		}
-		if c.IconID != nil {
-			input.IconID = *c.IconID
-		}
-		if c.VirtualDomain != nil {
-			input.VirtualDomain = *c.VirtualDomain
+		if in.VirtualDomain != nil {
+			input.VirtualDomain = *in.VirtualDomain
 		}
 	}
 	if err := validateRegistryName(input.Name); err != nil {
-		return err
+		return nil, err
 	}
-	request := &sdk.CreateRequest{
+	return &sdk.CreateRequest{
 		Name:           input.Name,
 		Description:    input.Description,
 		Tags:           input.Tags,
 		IconID:         input.IconID,
 		VirtualDomain:  input.VirtualDomain,
 		SubDomainLabel: input.Name,
-	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
-	}
-	result, err := api.Create(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.writeOutput(ctx, result)
+	}, nil
 }
 
-type RegistryUpdateInput struct {
+// Call はコンテナレジストリを作成します。
+func (RegistryCreateInput) Call(ctx context.Context, api API, request *sdk.CreateRequest) (any, error) {
+	return api.Create(ctx, request)
+}
+
+// registryUpdateJSON は --request で受け付ける更新リクエストの項目です。
+// nil の項目は変更しません。
+type registryUpdateJSON struct {
 	Description   *string     `json:"Description"`
 	Tags          *types.Tags `json:"Tags"`
 	IconID        *types.ID   `json:"IconID"`
 	VirtualDomain *string     `json:"VirtualDomain"`
 }
 
-type RegistryReadCommand struct {
-	ID      types.ID `arg:"" name:"id" help:"読み取るコンテナレジストリ ID。"`
-	factory APIFactory
-	runtime Runtime
+// RegistryReadInput は ID を指定してコンテナレジストリを読み取ります。
+type RegistryReadInput struct {
+	core.NoRequestJSON
+	ID types.ID `arg:"" name:"id" help:"読み取るコンテナレジストリ ID。"`
 }
 
-func (c *RegistryReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
-		return err
-	}
-	api, err := c.newAPI()
+// Request は読み取り対象を組み立てます。
+func (in RegistryReadInput) Request() (*sdk.ReadRequest, error) {
+	return &sdk.ReadRequest{ID: in.ID}, nil
+}
+
+// Call はコンテナレジストリを読み取ります。
+func (RegistryReadInput) Call(ctx context.Context, api API, request *sdk.ReadRequest) (any, error) {
+	return api.Read(ctx, request)
+}
+
+// RegistryUpdateInput は ID を指定してコンテナレジストリを更新します。
+type RegistryUpdateInput struct {
+	core.PlainRequestFlag `set:"request_help=必須です。Description、Tags、IconID、VirtualDomain を指定できます。指定したフィールドだけを更新し、省略したフィールドは変更しません。Name は作成後に変更できません。独自ドメインを使う場合は対応する CNAME も設定します。例: --request @registry-update.json"`
+	ID                    types.ID `arg:"" name:"id" help:"更新するコンテナレジストリ ID。"`
+}
+
+// Request は更新リクエストを組み立てます。--request は必須です。
+func (in RegistryUpdateInput) Request() (*sdk.UpdateRequest, error) {
+	var input registryUpdateJSON
+	decoded, err := in.DecodeRequest(&input, false)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := api.Read(context.Background(), &sdk.ReadRequest{ID: c.ID})
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.writeOutput(ctx, result)
-}
-
-type RegistryUpdateCommand struct {
-	ID      types.ID `arg:"" name:"id" help:"更新するコンテナレジストリ ID。"`
-	Request string   `name:"request" required:"" help:"必須: JSON を直接または @path.json で指定します。Description、Tags、IconID、VirtualDomain を指定できます。指定したフィールドだけを更新し、省略したフィールドは変更しません。Name は作成後に変更できません。独自ドメインを使う場合は対応する CNAME も設定します。例: --request @registry-update.json"`
-	factory APIFactory
-	runtime Runtime
-}
-
-func (c *RegistryUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
-		return err
-	}
-	var input RegistryUpdateInput
-	if err := DecodeRequest(c.Request, &input); err != nil {
-		return err
-	}
-	request := &sdk.UpdateRequest{
-		ID:            c.ID,
+	return &sdk.UpdateRequest{
+		ID:            in.ID,
 		Description:   input.Description,
 		Tags:          input.Tags,
 		IconID:        input.IconID,
 		VirtualDomain: input.VirtualDomain,
-	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
-	}
-	result, err := api.Update(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.writeOutput(ctx, result)
+	}, nil
 }
 
-type RegistryDeleteCommand struct {
-	ID      types.ID `arg:"" name:"id" help:"削除するコンテナレジストリ ID。"`
-	factory APIFactory
-	runtime Runtime
+// Call はコンテナレジストリを更新します。
+func (RegistryUpdateInput) Call(ctx context.Context, api API, request *sdk.UpdateRequest) (any, error) {
+	return api.Update(ctx, request)
 }
 
-func (c *RegistryDeleteCommand) Run(ctx *kong.Context) error {
-	api, err := c.newAPI()
-	if err != nil {
-		return err
-	}
-	return api.Delete(context.Background(), &sdk.DeleteRequest{ID: c.ID})
+// RegistryDeleteInput は ID を指定してコンテナレジストリを削除します。
+type RegistryDeleteInput struct {
+	core.NoRequestJSON
+	ID types.ID `arg:"" name:"id" help:"削除するコンテナレジストリ ID。"`
 }
 
-type UserCommands struct {
-	List   UserListCommand   `cmd:"" help:"コンテナレジストリのユーザーを一覧表示します。"`
-	Add    UserAddCommand    `cmd:"" help:"認証ユーザーを追加します。パスワードは保護されたファイルまたは標準入力から読み込みます。"`
-	Update UserUpdateCommand `cmd:"" help:"認証ユーザーのパスワードまたは権限を更新します。"`
-	Delete UserDeleteCommand `cmd:"" help:"認証ユーザーを削除します。"`
-
-	factory APIFactory
-	runtime Runtime
+// Request は削除対象を組み立てます。
+func (in RegistryDeleteInput) Request() (*sdk.DeleteRequest, error) {
+	return &sdk.DeleteRequest{ID: in.ID}, nil
 }
 
-func (c *UserCommands) setRuntime(runtime Runtime) {
-	c.runtime = runtime
-	c.List.runtime = runtime
-	c.Add.runtime = runtime
-	c.Update.runtime = runtime
-	c.Delete.runtime = runtime
+// Call はコンテナレジストリを削除します。結果は出力しません。
+func (RegistryDeleteInput) Call(ctx context.Context, api API, request *sdk.DeleteRequest) (any, error) {
+	return nil, api.Delete(ctx, request)
 }
 
-func (c *UserCommands) setFactory(factory APIFactory) {
-	c.factory = factory
-	c.List.factory = factory
-	c.Add.factory = factory
-	c.Update.factory = factory
-	c.Delete.factory = factory
-}
-
-type User struct {
-	UserName   string                             `json:"UserName"`
-	Permission types.EContainerRegistryPermission `json:"Permission"`
-}
-
-type UserListCommand struct {
+// UserListInput はコンテナレジストリの認証ユーザーを一覧表示します。
+type UserListInput struct {
+	core.NoRequestJSON
 	RegistryID types.ID `arg:"" name:"registry-id" help:"ユーザーを一覧表示するコンテナレジストリ ID。"`
-	factory    APIFactory
-	runtime    Runtime
 }
 
-func (c *UserListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.validateOutput(ctx); err != nil {
-		return err
-	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
-	}
-	result, err := api.ListUsers(context.Background(), c.RegistryID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.writeOutput(ctx, result)
+// Request は入力を検証します。この操作は API リクエストを持ちません。
+func (UserListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type UserAddCommand struct {
+// Call はユーザーを一覧表示します。
+func (in UserListInput) Call(ctx context.Context, api API, _ core.NoRequest) (any, error) {
+	return api.ListUsers(ctx, in.RegistryID)
+}
+
+// UserAddInput は認証ユーザーを追加します。パスワードはファイルまたは標準入力から読み込みます。
+type UserAddInput struct {
+	core.NoRequestJSON
 	RegistryID   types.ID `arg:"" name:"registry-id" help:"ユーザーを追加するコンテナレジストリ ID。"`
 	UserName     string   `name:"user-name" required:"" help:"必須: 1〜63文字。英数字と - + . @ _ を指定できます。"`
 	PasswordFile string   `name:"password-file" required:"" help:"必須: 1〜63文字のパスワードが入った保護されたファイル。- を指定すると標準入力から読み込みます。秘密情報を引数に直接指定しないでください。"`
 	Permission   string   `name:"permission" required:"" help:"必須: all、readwrite、readonly のいずれか。"`
-	factory      APIFactory
-	runtime      Runtime
 }
 
-func (c *UserAddCommand) Run(ctx *kong.Context) error {
-	if err := validateUserName(c.UserName); err != nil {
-		return err
+// Request は入力を検証し、パスワードを読み込んで API リクエストを組み立てます。
+func (in UserAddInput) Request() (*iaas.ContainerRegistryUserCreateRequest, error) {
+	if err := validateUserName(in.UserName); err != nil {
+		return nil, err
 	}
-	permission, err := parsePermission(c.Permission)
+	permission, err := parsePermission(in.Permission)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	password, err := c.runtime.readPassword(c.PasswordFile)
+	data, err := passwordFile.Read(in.PasswordFile, os.Stdin)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	password := string(data)
 	if err := validatePassword(password); err != nil {
-		return err
+		return nil, err
 	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
-	}
-	return api.AddUser(context.Background(), c.RegistryID, &iaas.ContainerRegistryUserCreateRequest{
-		UserName:   c.UserName,
+	return &iaas.ContainerRegistryUserCreateRequest{
+		UserName:   in.UserName,
 		Password:   password,
 		Permission: permission,
-	})
+	}, nil
 }
 
-type UserUpdateCommand struct {
+// Call はユーザーを追加します。結果は出力しません。
+func (in UserAddInput) Call(ctx context.Context, api API, request *iaas.ContainerRegistryUserCreateRequest) (any, error) {
+	return nil, api.AddUser(ctx, in.RegistryID, request)
+}
+
+// UserUpdateInput は認証ユーザーのパスワードまたは権限を更新します。
+type UserUpdateInput struct {
+	core.NoRequestJSON
 	RegistryID   types.ID `arg:"" name:"registry-id" help:"ユーザーを更新するコンテナレジストリ ID。"`
 	UserName     string   `arg:"" name:"user-name" help:"更新するユーザー名。"`
 	PasswordFile *string  `name:"password-file" help:"任意: 新しい1〜63文字のパスワードが入った保護されたファイル。- を指定すると標準入力から読み込みます。秘密情報を引数に直接指定しないでください。"`
 	Permission   *string  `name:"permission" help:"任意: 変更後の権限 all、readwrite、readonly。"`
-	factory      APIFactory
-	runtime      Runtime
 }
 
-func (c *UserUpdateCommand) Run(ctx *kong.Context) error {
-	if err := validateUserName(c.UserName); err != nil {
-		return err
+// Request は入力を検証し、パスワードを読み込んで API リクエストを組み立てます。
+// 権限を指定しない場合の現在の権限は Call で読み取ります。
+func (in UserUpdateInput) Request() (*iaas.ContainerRegistryUserUpdateRequest, error) {
+	if err := validateUserName(in.UserName); err != nil {
+		return nil, err
 	}
-	if c.PasswordFile == nil && c.Permission == nil {
-		return fmt.Errorf("--password-file または --permission が必要です")
+	if in.PasswordFile == nil && in.Permission == nil {
+		return nil, fmt.Errorf("--password-file または --permission が必要です")
 	}
 	request := &iaas.ContainerRegistryUserUpdateRequest{}
-	if c.PasswordFile != nil {
-		password, err := c.runtime.readPassword(*c.PasswordFile)
+	if in.PasswordFile != nil {
+		data, err := passwordFile.Read(*in.PasswordFile, os.Stdin)
 		if err != nil {
-			return err
+			return nil, err
 		}
+		password := string(data)
 		if err := validatePassword(password); err != nil {
-			return err
+			return nil, err
 		}
 		request.Password = password
 	}
-	if c.Permission != nil {
-		permission, err := parsePermission(*c.Permission)
+	if in.Permission != nil {
+		permission, err := parsePermission(*in.Permission)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		request.Permission = permission
 	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
-	}
-	if c.Permission == nil {
-		users, err := api.ListUsers(context.Background(), c.RegistryID)
-		if err != nil {
-			return err
-		}
-		found := false
-		for _, user := range users {
-			if user.UserName != c.UserName {
-				continue
-			}
-			if found {
-				return fmt.Errorf("対象ユーザーが重複しています")
-			}
-			permission, err := parsePermission(string(user.Permission))
-			if err != nil {
-				return err
-			}
-			request.Permission = permission
-			found = true
-		}
-		if !found {
-			return fmt.Errorf("対象ユーザーが見つかりません")
-		}
-	}
-	return api.UpdateUser(context.Background(), c.RegistryID, c.UserName, request)
+	return request, nil
 }
 
-type UserDeleteCommand struct {
+// Call はユーザーを更新します。権限を指定しない場合は、現在の権限を読み取って保持します。
+func (in UserUpdateInput) Call(ctx context.Context, api API, request *iaas.ContainerRegistryUserUpdateRequest) (any, error) {
+	if in.Permission == nil {
+		permission, err := currentPermission(ctx, api, in.RegistryID, in.UserName)
+		if err != nil {
+			return nil, err
+		}
+		request.Permission = permission
+	}
+	return nil, api.UpdateUser(ctx, in.RegistryID, in.UserName, request)
+}
+
+// currentPermission は対象ユーザーの現在の権限を返します。
+// ユーザーが見つからない場合と重複する場合はエラーにします。
+func currentPermission(ctx context.Context, api API, registryID types.ID, userName string) (types.EContainerRegistryPermission, error) {
+	users, err := api.ListUsers(ctx, registryID)
+	if err != nil {
+		return "", err
+	}
+	var matched []User
+	for _, user := range users {
+		if user.UserName == userName {
+			matched = append(matched, user)
+		}
+	}
+	switch len(matched) {
+	case 0:
+		return "", fmt.Errorf("対象ユーザーが見つかりません")
+	case 1:
+		return parsePermission(string(matched[0].Permission))
+	default:
+		return "", fmt.Errorf("対象ユーザーが重複しています")
+	}
+}
+
+// UserDeleteInput は認証ユーザーを削除します。
+type UserDeleteInput struct {
+	core.NoRequestJSON
 	RegistryID types.ID `arg:"" name:"registry-id" help:"ユーザーを削除するコンテナレジストリ ID。"`
 	UserName   string   `arg:"" name:"user-name" help:"削除するユーザー名。"`
-	factory    APIFactory
-	runtime    Runtime
 }
 
-func (c *UserDeleteCommand) Run(ctx *kong.Context) error {
-	if err := validateUserName(c.UserName); err != nil {
-		return err
-	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
-	}
-	return api.DeleteUser(context.Background(), c.RegistryID, c.UserName)
+// Request は入力を検証します。この操作は API リクエストを持ちません。
+func (in UserDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, validateUserName(in.UserName)
+}
+
+// Call はユーザーを削除します。結果は出力しません。
+func (in UserDeleteInput) Call(ctx context.Context, api API, _ core.NoRequest) (any, error) {
+	return nil, api.DeleteUser(ctx, in.RegistryID, in.UserName)
 }
 
 var (
@@ -462,42 +418,4 @@ func parsePermission(value string) (types.EContainerRegistryPermission, error) {
 	default:
 		return "", fmt.Errorf("権限は all、readwrite、readonly のいずれかを指定してください")
 	}
-}
-
-func (c *RegistryListCommand) newAPI() (API, error)   { return openAPI(c.factory) }
-func (c *RegistryCreateCommand) newAPI() (API, error) { return openAPI(c.factory) }
-func (c *RegistryReadCommand) newAPI() (API, error)   { return openAPI(c.factory) }
-func (c *RegistryUpdateCommand) newAPI() (API, error) { return openAPI(c.factory) }
-func (c *RegistryDeleteCommand) newAPI() (API, error) { return openAPI(c.factory) }
-func (c *UserListCommand) newAPI() (API, error)       { return openAPI(c.factory) }
-func (c *UserAddCommand) newAPI() (API, error)        { return openAPI(c.factory) }
-func (c *UserUpdateCommand) newAPI() (API, error)     { return openAPI(c.factory) }
-func (c *UserDeleteCommand) newAPI() (API, error)     { return openAPI(c.factory) }
-
-func openAPI(factory APIFactory) (API, error) {
-	if factory == nil {
-		return nil, fmt.Errorf("API クライアントが設定されていません")
-	}
-	return factory()
-}
-
-func (r Runtime) validateOutput(ctx *kong.Context) error {
-	if r.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.ValidateOutput(ctx)
-}
-
-func (r Runtime) writeOutput(ctx *kong.Context, value any) error {
-	if r.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return r.WriteOutput(ctx, value)
-}
-
-func (r Runtime) readPassword(path string) (string, error) {
-	if r.ReadPassword == nil {
-		return "", fmt.Errorf("パスワード入力処理が設定されていません")
-	}
-	return r.ReadPassword(path)
 }

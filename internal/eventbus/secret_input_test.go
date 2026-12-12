@@ -80,7 +80,7 @@ func TestLoadSecretInputRejectsInputs(t *testing.T) {
 		{name: "inline JSON", input: `{"APIKey":"SECRET-VALUE-123"}`, want: "@path", notWant: "SECRET-VALUE-123"},
 		{name: "env reference", input: "$SECRET_ENV", want: "@path", notWant: "SECRET_ENV"},
 		{name: "at sign only", input: "@", want: "パス"},
-		{name: "missing file", input: "@/does/not/exist.json", want: "開けません"},
+		{name: "missing file", input: "@/does/not/exist.json", want: "ファイルを読み込めません"},
 		{name: "empty", input: "", want: "--secret-file"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

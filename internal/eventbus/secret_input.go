@@ -22,10 +22,10 @@ import (
 	"io"
 	"os"
 	"sort"
-	"strings"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
 	saclient "github.com/sacloud/sacloud-sdk-go/common/saclient"
+	"github.com/sacloud/skr/internal/core"
 )
 
 // LoadSecretInput は set-secret コマンドの secret 入力を読み込みます。
@@ -37,43 +37,12 @@ import (
 // 末尾の余分なデータを拒否します。
 // 読み込んだ値や入力本文をエラーメッセージへ含めません。
 func LoadSecretInput(input string) (v1.SetSecretRequestSecret, error) {
-	data, err := readProtectedInput(input)
+	// 入力の検証は Request で行うため、標準入力は os.Stdin から読み込みます。
+	data, err := core.SecretFile{Flag: "--secret-file", AtPath: true}.Read(input, os.Stdin)
 	if err != nil {
 		return v1.SetSecretRequestSecret{}, err
 	}
 	return parseSecretInput(data)
-}
-
-// readProtectedInput は @path または - から secret の本文を読み込みます。
-// それ以外の指定は受け付けません。
-func readProtectedInput(input string) ([]byte, error) {
-	if input == "" {
-		return nil, fmt.Errorf("--secret-file を指定してください。@path で保護したファイル、- で標準入力から読み込みます")
-	}
-	if input == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("--secret-file - の標準入力を読み込めません: %w", err)
-		}
-		return data, nil
-	}
-	if !strings.HasPrefix(input, "@") {
-		return nil, fmt.Errorf("--secret-file には @path で保護したファイル、または - (標準入力) を指定してください。値を引数に含めることはできません")
-	}
-	path := strings.TrimPrefix(input, "@")
-	if path == "" {
-		return nil, fmt.Errorf("--secret-file @ の後ろにファイルのパスを指定してください")
-	}
-	file, err := os.Open(path) // #nosec G304 -- パスは --secret-file で利用者が明示的に指定したものです。
-	if err != nil {
-		return nil, fmt.Errorf("--secret-file のファイル %q を開けません: %w", path, err)
-	}
-	defer file.Close() //nolint:errcheck // 読み取り専用のファイルのクローズエラーは読み込みエラーに含まれません。
-	data, err := io.ReadAll(file)
-	if err != nil {
-		return nil, fmt.Errorf("--secret-file のファイル %q を読み込めません: %w", path, err)
-	}
-	return data, nil
 }
 
 // parseSecretInput は secret 入力の JSON を厳密に解釈して SetSecretRequestSecret を構築します。

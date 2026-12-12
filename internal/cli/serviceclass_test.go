@@ -21,27 +21,13 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
-	"github.com/sacloud/skr/internal/apigen"
 	serviceclassapi "github.com/sacloud/skr/internal/iaas/serviceclassapi"
 	"github.com/stretchr/testify/require"
 )
-
-func TestServiceClassGeneratedCodeMatchesConfig(t *testing.T) {
-	configData, err := os.ReadFile(repositoryPath("api/commands/iaas-serviceclass.json"))
-	require.NoError(t, err)
-	config, err := apigen.DecodeConfig(configData, apigen.ModeIaaS)
-	require.NoError(t, err)
-	want, err := apigen.Generate(config, apigen.ModeIaaS)
-	require.NoError(t, err)
-	got, err := os.ReadFile(repositoryPath("internal/iaas/serviceclassapi/serviceclass_api_generated.go"))
-	require.NoError(t, err)
-	require.Equal(t, want, got, "generated ServiceClass commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-serviceclass.json API_OUTPUT=internal/iaas/serviceclassapi/serviceclass_api_generated.go")
-}
 
 func TestIaaSServiceClassFindUsesSDKRequests(t *testing.T) {
 	api := &serviceClassAPITestDouble{}

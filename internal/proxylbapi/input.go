@@ -17,7 +17,6 @@ package proxylbapi
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 	"strconv"
@@ -27,9 +26,10 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/sacloud-sdk-go/service/iaas/proxylb"
+	"github.com/sacloud/skr/internal/core"
 )
 
-func createRequestFromFlags(command *CreateCommand) (*proxylb.CreateRequest, error) {
+func createRequestFromFlags(command *CreateInput) (*proxylb.CreateRequest, error) {
 	request := &proxylb.CreateRequest{
 		Name: *command.Name,
 		Plan: types.EProxyLBPlan(*command.Plan),
@@ -127,7 +127,7 @@ func createRequestFromFlags(command *CreateCommand) (*proxylb.CreateRequest, err
 	return request, nil
 }
 
-func updateRequestFromFlags(command *UpdateCommand) (*proxylb.UpdateRequest, error) {
+func updateRequestFromFlags(command *UpdateInput) (*proxylb.UpdateRequest, error) {
 	request := &proxylb.UpdateRequest{ID: types.ID(*command.ID)}
 	if command.Name != nil {
 		request.Name = command.Name
@@ -516,7 +516,7 @@ func parseServer(input string) (*iaas.ProxyLBServer, error) {
 	return server, nil
 }
 
-func setCertificatesRequestFromFlags(command *SetCertificatesCommand) (*proxylb.SetCertificatesRequest, error) {
+func setCertificatesRequestFromFlags(command *SetCertificatesInput) (*proxylb.SetCertificatesRequest, error) {
 	// 標準入力は1項目に制限します。複数の項目に - を指定すると最初の読み込みが
 	// 入力全体を消費し、後続の入力が空になるため、一式を渡す場合は --request - を案内します
 	stdinCount := 0
@@ -599,29 +599,10 @@ func decodeProtectedJSON(input string, destination any) error {
 }
 
 func readProtectedBytes(input, flag string) ([]byte, error) {
-	switch {
-	case input == "-":
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("%s: 標準入力を読み込めません: %w", flag, err)
-		}
-		return data, nil
-	case strings.HasPrefix(input, "@"):
-		path := strings.TrimPrefix(input, "@")
-		if path == "" {
-			return nil, fmt.Errorf("%s: ファイルパスが空です", flag)
-		}
-		data, err := os.ReadFile(path) // #nosec G304 -- パスはユーザーが明示的に指定する。
-		if err != nil {
-			return nil, fmt.Errorf("%s: ファイルを読み込めません: %w", flag, err)
-		}
-		return data, nil
-	default:
-		return nil, fmt.Errorf("%s は秘密情報を含むため、@path または -（標準入力）で指定してください", flag)
-	}
+	return core.SecretFile{Flag: flag, AtPath: true}.Read(input, os.Stdin)
 }
 
-func buildMonitorConnectionCondition(command *MonitorConnectionCommand, request *proxylb.MonitorConnectionRequest) error {
+func buildMonitorConnectionCondition(command *MonitorConnectionInput, request *proxylb.MonitorConnectionRequest) error {
 	if command.Start == nil && command.End == nil {
 		return nil
 	}
