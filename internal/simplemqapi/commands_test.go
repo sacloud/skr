@@ -128,7 +128,7 @@ func TestQueueCreateInputRequest(t *testing.T) {
 		input.PlainRequestFlag.Request = new(`{"CommonServiceItem":{"Name":"json-queue","Provider":{"Class":"other","Unknown":1}}}`)
 		// Provider の Class を補正しても、他の未知の項目は検査の対象に残します
 		_, err := input.Request()
-		require.Error(t, err)
+		require.ErrorContains(t, err, "--allow-unknown-fields")
 	})
 
 	t.Run("unknown field is rejected unless allowed", func(t *testing.T) {
