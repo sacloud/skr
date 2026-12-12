@@ -479,8 +479,8 @@ create では周期指定 (`--recurring-step` と `--recurring-unit` の組) と
 
 ### CLI と SDK 通信のテスト
 
-- ライブラリの通信テスト (service/eventbus-service-go/service_sdk_test.go) が sakumock の EventBus サーバへ実際の SDK を接続し、wire 形式と操作の流れを検証します。`internal/cli` にはコマンド登録、factory と Runtime の接続、共通出力と `--query` のテストを置き、sakumock の EventBus サーバで 16 個の末端コマンドそれぞれの正常系を検証します。service の fake だけで通信経路の検証を代替しません。sakumock の対応不足があれば、SDK が読むステータスと応答型を再現する HTTP テストサーバーで補います。
-- CLI 固有の処理 (--condition の構文解析、secret の入力読み込み、Runtime の検査) は `internal/eventbus` の単体テストで検証します。
+- ライブラリの通信テスト (service/eventbus-service-go/service_sdk_test.go) が sakumock の EventBus サーバへ実際の SDK を接続し、wire 形式と操作の流れを検証します。16 個の末端コマンドの正常系は、E2E シナリオを sakumock の EventBus サーバに対して実行して検証します。service の fake だけで通信経路の検証を代替しません。sakumock の対応不足があれば、SDK が読むステータスと応答型を再現する HTTP テストサーバーで補います。
+- CLI 固有の処理 (--condition の構文解析、--starts-at の解析、secret の入力読み込み、service 層へのリクエストの組み立て) は `internal/eventbus` の単体テストで検証します。入力の型に値を設定して `Request` を直接呼び出し、CLI は起動しません。
 - エラー系: `--condition` の構文エラーと検証エラー、`--starts-at` の解析エラー、create で周期指定が両方・片方とも指定なしの場合のエラー、`--destination` と宛先別フラグの不整合。
 - 条件構文: `key`・`op` の重複、`value` の反復、空要素、区切りだけの値、追加の `=` の保持、カンマを含む不正指定、暗黙の空白補正がないこと、Kong が指定を先にカンマ分割しないことを確認します。
 - 出力: `Parameters` の既知フィールドへの射影と未知キーの非表示、StartsAt の整数・整数文字列とミリ秒精度、不正応答のエラー、null と空配列、list の空配列出力、変更成功後の射影失敗を確認します。

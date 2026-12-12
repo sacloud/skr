@@ -16,6 +16,9 @@ package core
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/alecthomas/kong"
 )
@@ -76,7 +79,12 @@ func (c *Command[A, Req, Op]) Run(ctx *kong.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := c.Input.Call(context.Background(), api, request)
+	// 割り込みシグナルで context をキャンセルし、API 呼び出しや反映待ちを中断できるようにします
+	callCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// キャンセル後はシグナルの既定の動作に戻し、2 回目の割り込みでプロセスを終了できるようにします
+	context.AfterFunc(callCtx, stop)
+	result, err := c.Input.Call(callCtx, api, request)
 	if err != nil {
 		return err
 	}
