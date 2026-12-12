@@ -15,7 +15,7 @@ import (
 
 type NotificationTargetCommands struct {
 	List   core.Command[NotificationTargetAPI, *monitoringsuite.NotificationTargetsListParams, NotificationTargetListInput]    "cmd:\"\" name:\"list-alert-project-notification-targets\" help:\"アラートプロジェクトの通知先を一覧表示します。サービス種別で絞り込めます。\""
-	Create NotificationTargetCreateCommand                                                                                     "cmd:\"\" name:\"create-alert-project-notification-target\" help:\"アラートの通知先を作成します。\""
+	Create core.Command[NotificationTargetAPI, NotificationTargetCreateRequest, NotificationTargetCreateInput]                 "cmd:\"\" name:\"create-alert-project-notification-target\" help:\"アラートの通知先を作成します。\""
 	Read   core.Command[NotificationTargetAPI, core.NoRequest, NotificationTargetReadInput]                                    "cmd:\"\" name:\"read-alert-project-notification-target\" help:\"通知先を 1 件読み取ります。\""
 	Update core.Command[NotificationTargetAPI, *monitoringsuite.NotificationTargetUpdateParams, NotificationTargetUpdateInput] "cmd:\"\" name:\"patch-alert-project-notification-target\" help:\"通知先を部分更新します。指定した項目だけをリクエストに含めます。\""
 	Delete core.Command[NotificationTargetAPI, core.NoRequest, NotificationTargetDeleteInput]                                  "cmd:\"\" name:\"delete-alert-project-notification-target\" help:\"通知先を削除します。削除前に対象 ID を確認してください。\""
@@ -34,8 +34,7 @@ type NotificationTargetAPIFactory func() (NotificationTargetAPI, error)
 func NewNotificationTargetCommands(runtime core.Runtime, factory NotificationTargetAPIFactory) NotificationTargetCommands {
 	var commands NotificationTargetCommands
 	core.Bind(&commands.List, runtime, factory)
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
 	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)

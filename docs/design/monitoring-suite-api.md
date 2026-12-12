@@ -6,13 +6,13 @@
 
 ## コマンド構成
 
-`monitoring-suite-api` は SDK がラッパー層で公開する 90 操作のうち 88 操作を生成器で生成し、2 操作を手書きする ([ADR 0074](../adr/0074-api-command-name-structure.md))。生成コードと SDK アダプタは `internal/monitoringsuiteapi/` に置き、CLI 登録と SDK factory の接続は `internal/cli/` が担当する。
+`monitoring-suite-api` は SDK がラッパー層で公開する 90 操作のうち 88 操作を生成器で生成し、2 操作は入力の型を手書きする ([ADR 0074](../adr/0074-api-command-name-structure.md)、[ADR 0114](../adr/0114-handwritten-input-in-generated-commands.md))。生成コードと SDK アダプタは `internal/monitoringsuiteapi/` に置き、CLI 登録と SDK factory の接続は `internal/cli/` が担当する。
 
 | リソース | 操作 | 備考 |
 | --- | --- | --- |
-| alert-project | list / read / create / patch / delete | `list-alert-project-histories` は手書き |
+| alert-project | list / read / create / patch / delete | `list-alert-project-histories` は入力を手書き |
 | alert-project rule | list / read / create / patch / delete | `--alert-query` (PromQL)。history の一覧もあり |
-| alert-project notification-target | list / read / create / patch / delete | create は手書き (URL 検証) |
+| alert-project notification-target | list / read / create / patch / delete | create は入力を手書き (URL 検証。`--request` は `@path` と `-` のみ) |
 | alert-project notification-routing | list / read / create / delete | create は `--request` のみ。並べ替え (`reorder-*`) は `--request` のみ |
 | alert-project log-measure-rule | list / read / create / patch / delete | create と patch は `--request` のみ |
 | dashboard | list / read / create / patch / delete | create の `--description` は必須 |
@@ -33,6 +33,7 @@
 独立した単純スカラー値で有効なリクエストになる操作は個別フラグを設ける。配列やネストした構造を要求する操作は `--request` JSON 経路のみとする ([ADR 0007](../adr/0007-api-request-input.md))。
 
 - `--request` の JSON キーは SDK パラメータ型のフィールド名 (例: `NotificationTargetUID`) に従う。ogen 型由来の構造を持つリクエスト (reorder、initialize-provisioning) は API の JSON 名 (例: `notification_routing_uid`) に従う。
+- 通知先の作成の `--request` は通知先 URL を含むため、JSON の直接指定を拒否し、`@path` (ファイル) と `-` (標準入力) のみ受け付ける。API リクエストにないフィールドはエラーにし、無視する指定 (`--allow-unknown-fields`) は持たない。
 - 通知ルーティングの作成は `--request '{"NotificationTargetUID":"...","MatchLabels":[{"name":"severity","value":"critical"}]}'`。並べ替えは `--request '[{"notification_routing_uid":"...","order":3}]'`。
 - プロビジョニング初期化は `--request '{"Logs":{"system_exist":true,"user_exist":true},"Metrics":{"system_exist":true,"user_exist":true}}'`。
 - ログ計測ルールの作成は version 付きの構造化クエリを含むため `--request` のみ。`"Rule":{"version":"v1","query":{...}}` の形で送る。
@@ -53,7 +54,7 @@
 
 ## テストとライブ E2E
 
-`internal/cli/` のテスト (`monitoring_suite_test.go`) は sakumock v0.14.0 の `monitoringsuite` モックサーバーを使い、全コマンドのライフサイクル、JSON／フラグ相互排他、URL 検証、ヘルプを確認する。sakumock は実 API より入力検証が緩いため、実 API の入力規則 (前節) はライブ E2E とヘルプで補う。
+手書きの入力 (履歴の絞り込み、通知先の `--request` と個別フラグの相互排他、必須項目、URL 検証) は `internal/monitoringsuiteapi/` の単体テストで確認する。入力の型に値を設定して `Request` と `Call` を直接呼び出し、API はテストダブルで置き換える。生成コマンドの登録と配線は生成器と `internal/cli` で確認し、CLI からコマンドを起動するテストは置かない。全コマンドのライフサイクルは `test/e2e/monitoring-suite/` のシナリオで確認する。sakumock は実 API より入力検証が緩いため、実 API の入力規則 (前節) はライブ E2E とヘルプで補う。
 
 `test/e2e/monitoring-suite/scenario_lifecycle_test.go` は testing.T ベースのシナリオテストである ([ADR 0062](../adr/0062-e2e-testing-t-based-scenario.md))。`SKR_E2E=1` を設定して `go test` を実行すると `skr-e2e` プロファイルでライブ実行し、通常の `go test` では実行環境を変更しない。
 

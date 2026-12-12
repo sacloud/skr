@@ -124,7 +124,7 @@
       "name": "ListHistories",
       "help": "アラートプロジェクトのアラート履歴を一覧表示します。状態や重要度、発生日時で絞り込めます。",
       "method": "ListHistories",
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "list-alert-project-histories",
       "arguments": [
         {
