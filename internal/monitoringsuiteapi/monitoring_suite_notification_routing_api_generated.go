@@ -47,9 +47,10 @@ func NewNotificationRoutingCommands(runtime core.Runtime, factory NotificationRo
 // NotificationRoutingListInput は List の入力です。
 type NotificationRoutingListInput struct {
 	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	Count     *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From      *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	Target    *int   "name:\"target\" help:\"任意: 通知先のリソース ID で絞り込みます。\""
+	core.NoRequestJSON
+	Count  *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From   *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	Target *int "name:\"target\" help:\"任意: 通知先のリソース ID で絞り込みます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -75,7 +76,7 @@ func (in NotificationRoutingListInput) Call(ctx context.Context, api Notificatio
 // NotificationRoutingCreateInput は Create の入力です。
 type NotificationRoutingCreateInput struct {
 	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -101,6 +102,7 @@ func (in NotificationRoutingCreateInput) Call(ctx context.Context, api Notificat
 type NotificationRoutingReadInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取る通知ルーティングの UID。list-alert-project-notification-routings の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -117,7 +119,7 @@ func (in NotificationRoutingReadInput) Call(ctx context.Context, api Notificatio
 type NotificationRoutingUpdateInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"更新する通知ルーティングの UID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -143,6 +145,7 @@ func (in NotificationRoutingUpdateInput) Call(ctx context.Context, api Notificat
 type NotificationRoutingDeleteInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"削除する通知ルーティングの UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -158,7 +161,7 @@ func (in NotificationRoutingDeleteInput) Call(ctx context.Context, api Notificat
 // NotificationRoutingReorderInput は Reorder の入力です。
 type NotificationRoutingReorderInput struct {
 	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

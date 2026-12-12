@@ -43,6 +43,7 @@ func NewLogRoutingCommands(runtime core.Runtime, factory LogRoutingAPIFactory) L
 
 // LogRoutingListInput は List の入力です。
 type LogRoutingListInput struct {
+	core.NoRequestJSON
 	Count         *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From          *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	PublisherCode *string "name:\"publisher-code\" help:\"任意: Publisher コードで絞り込みます。list-publishers で確認できます。\""
@@ -78,7 +79,7 @@ func (in LogRoutingListInput) Call(ctx context.Context, api LogRoutingAPI, reque
 
 // LogRoutingCreateInput は Create の入力です。
 type LogRoutingCreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	PublisherCode *string "name:\"publisher-code\" help:\"必須: Publisher コード。list-publishers で確認できます。\""
 	ResourceID    *string "name:\"resource-id\" help:\"任意: 対象リソースの ID。指定しない場合はアカウント全体が対象です。\""
 	Variant       *string "name:\"variant\" help:\"必須: ルーティングの種別。Publisher の対応する種別を指定します。\""
@@ -134,6 +135,7 @@ func (in LogRoutingCreateInput) Call(ctx context.Context, api LogRoutingAPI, req
 // LogRoutingReadInput は Read の入力です。
 type LogRoutingReadInput struct {
 	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取るログルーティングの UID。list-log-routings の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -149,7 +151,7 @@ func (in LogRoutingReadInput) Call(ctx context.Context, api LogRoutingAPI, _ cor
 // LogRoutingUpdateInput は Update の入力です。
 type LogRoutingUpdateInput struct {
 	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"更新するログルーティングの UID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	PublisherCode *string "name:\"publisher-code\" help:\"任意: Publisher コード。省略するとリクエストに含まれません。\""
 	ResourceID    *string "name:\"resource-id\" help:\"任意: 対象リソースの ID。省略するとリクエストに含まれません。\""
 	Variant       *string "name:\"variant\" help:\"任意: ルーティングの種別。省略するとリクエストに含まれません。\""
@@ -196,6 +198,7 @@ func (in LogRoutingUpdateInput) Call(ctx context.Context, api LogRoutingAPI, req
 // LogRoutingDeleteInput は Delete の入力です。
 type LogRoutingDeleteInput struct {
 	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"削除するログルーティングの UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

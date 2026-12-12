@@ -46,7 +46,7 @@ func sampleWiringConfigJSON(wiringTarget, sdkFactory string) string {
       "name": "Find",
       "help": "検索します。",
       "method": "FindWithContext",
-      "request_type": "example.FindRequest",
+      "request_type": "example.FindRequest","request_input":"plain",
       "response_type": "[]string"
     }
   ]
@@ -64,7 +64,7 @@ func handwrittenWiringConfigJSON() string {
       "name": "Find",
       "help": "検索します。",
       "method": "FindWithContext",
-      "request_type": "example.FindRequest",
+      "request_type": "example.FindRequest","request_input":"plain",
       "response_type": "[]string"
     }
   ]
@@ -84,7 +84,7 @@ func sampleOgenWiringConfigJSON(wiringTarget, sdkFactory string) string {
       "name": "Find",
       "help": "検索します。",
       "method": "FindWithContext",
-      "request_type": "example.FindRequest",
+      "request_type": "example.FindRequest","request_input":"plain",
       "response_type": "[]string"
     }
   ]
@@ -210,10 +210,10 @@ func TestValidateWiring(t *testing.T) {
 					"exampleapi": "github.com/sacloud/skr/internal/exampleapi",
 				},
 				Operations: []Operation{{
-					Name:         "Find",
-					Help:         "検索します。",
-					Method:       "FindWithContext",
-					RequestType:  "example.FindRequest",
+					Name:        "Find",
+					Help:        "検索します。",
+					Method:      "FindWithContext",
+					RequestType: "example.FindRequest", RequestInput: "plain",
 					ResponseType: "[]string",
 				}},
 			}

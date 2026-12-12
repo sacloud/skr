@@ -50,7 +50,8 @@ func NewLogMeasureRuleCommands(runtime core.Runtime, factory LogMeasureRuleAPIFa
 
 // LogMeasureRuleListInput は List の入力です。
 type LogMeasureRuleListInput struct {
-	ProjectID        string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	core.NoRequestJSON
 	Count            *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From             *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	LogStorageID     *string "name:\"log-storage-id\" help:\"任意: 対象のログストレージのリソース ID で絞り込みます。\""
@@ -83,7 +84,7 @@ func (in LogMeasureRuleListInput) Call(ctx context.Context, api LogMeasureRuleAP
 // LogMeasureRuleCreateInput は Create の入力です。
 type LogMeasureRuleCreateInput struct {
 	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -109,6 +110,7 @@ func (in LogMeasureRuleCreateInput) Call(ctx context.Context, api LogMeasureRule
 type LogMeasureRuleReadInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"読み取るログ計測ルールの UID。list-alert-project-log-measure-rules の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -125,7 +127,7 @@ func (in LogMeasureRuleReadInput) Call(ctx context.Context, api LogMeasureRuleAP
 type LogMeasureRuleUpdateInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"更新するログ計測ルールの UID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -151,6 +153,7 @@ func (in LogMeasureRuleUpdateInput) Call(ctx context.Context, api LogMeasureRule
 type LogMeasureRuleDeleteInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"削除するログ計測ルールの UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -165,12 +168,13 @@ func (in LogMeasureRuleDeleteInput) Call(ctx context.Context, api LogMeasureRule
 
 // LogMeasureRuleListHistoriesInput は ListHistories の入力です。
 type LogMeasureRuleListHistoriesInput struct {
-	ProjectID string     "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	Count     *int       "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From      *int       "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	Open      *bool      "name:\"open\" help:\"任意: 未解決アラートのみを取得します。\""
-	Severity  *string    "name:\"severity\" help:\"任意: 重要度で絞り込みます。critical、warning のいずれか。\""
-	StartsAt  *time.Time "name:\"starts-at\" help:\"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。\""
+	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	core.NoRequestJSON
+	Count    *int       "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From     *int       "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	Open     *bool      "name:\"open\" help:\"任意: 未解決アラートのみを取得します。\""
+	Severity *string    "name:\"severity\" help:\"任意: 重要度で絞り込みます。critical、warning のいずれか。\""
+	StartsAt *time.Time "name:\"starts-at\" help:\"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -204,6 +208,7 @@ func (in LogMeasureRuleListHistoriesInput) Call(ctx context.Context, api LogMeas
 type LogMeasureRuleReadHistoryInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	HistoryID uuid.UUID "arg:\"\" name:\"history-id\" help:\"読み取る履歴の UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

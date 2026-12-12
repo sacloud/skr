@@ -63,6 +63,7 @@ func NewServicePrincipalCommands(runtime core.Runtime, factory ServicePrincipalA
 
 // ServicePrincipalListInput は List の入力です。
 type ServicePrincipalListInput struct {
+	core.NoRequestJSON
 	Page      *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage   *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	ProjectID *int    "name:\"project-id\" help:\"任意: プロジェクト ID で絞り込みます。\""
@@ -95,10 +96,10 @@ func (in ServicePrincipalListInput) Call(ctx context.Context, api ServicePrincip
 
 // ServicePrincipalCreateInput は Create の入力です。
 type ServicePrincipalCreateInput struct {
-	core.CustomRequestFlag "set:\"request_help=サービスプリンシパル作成 JSON。直接指定するか @path.json で読み込みます。\""
-	ProjectID              *int    "name:\"project-id\" help:\"必須: 対象プロジェクト ID。\""
-	Name                   *string "name:\"name\" help:\"必須: サービスプリンシパル名。\""
-	Description            *string "name:\"description\" help:\"必須: サービスプリンシパルの説明。\""
+	core.PlainCustomRequestFlag "set:\"request_help=サービスプリンシパル作成 JSON。直接指定するか @path.json で読み込みます。\""
+	ProjectID                   *int    "name:\"project-id\" help:\"必須: 対象プロジェクト ID。\""
+	Name                        *string "name:\"name\" help:\"必須: サービスプリンシパル名。\""
+	Description                 *string "name:\"description\" help:\"必須: サービスプリンシパルの説明。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -146,6 +147,7 @@ func (in ServicePrincipalCreateInput) Call(ctx context.Context, api ServicePrinc
 // ServicePrincipalReadInput は Read の入力です。
 type ServicePrincipalReadInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"読み取るサービスプリンシパル ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -160,10 +162,10 @@ func (in ServicePrincipalReadInput) Call(ctx context.Context, api ServicePrincip
 
 // ServicePrincipalUpdateInput は Update の入力です。
 type ServicePrincipalUpdateInput struct {
-	ID                     int "arg:\"\" name:\"id\" help:\"更新するサービスプリンシパル ID。\""
-	core.CustomRequestFlag "set:\"request_help=更新後のサービスプリンシパル設定を含む JSON。name と description は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
-	Name                   *string "name:\"name\" help:\"必須: 更新後のサービスプリンシパル名。\""
-	Description            *string "name:\"description\" help:\"必須: 更新後のサービスプリンシパルの説明。\""
+	ID                          int "arg:\"\" name:\"id\" help:\"更新するサービスプリンシパル ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=更新後のサービスプリンシパル設定を含む JSON。name と description は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
+	Name                        *string "name:\"name\" help:\"必須: 更新後のサービスプリンシパル名。\""
+	Description                 *string "name:\"description\" help:\"必須: 更新後のサービスプリンシパルの説明。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -205,6 +207,7 @@ func (in ServicePrincipalUpdateInput) Call(ctx context.Context, api ServicePrinc
 // ServicePrincipalDeleteInput は Delete の入力です。
 type ServicePrincipalDeleteInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"削除するサービスプリンシパル ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -219,7 +222,8 @@ func (in ServicePrincipalDeleteInput) Call(ctx context.Context, api ServicePrinc
 
 // ServicePrincipalListKeysInput は ListKeys の入力です。
 type ServicePrincipalListKeysInput struct {
-	ID       int     "arg:\"\" name:\"id\" help:\"キーを一覧表示するサービスプリンシパル ID。\""
+	ID int "arg:\"\" name:\"id\" help:\"キーを一覧表示するサービスプリンシパル ID。\""
+	core.NoRequestJSON
 	Page     *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage  *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Ordering *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
@@ -250,6 +254,7 @@ func (in ServicePrincipalListKeysInput) Call(ctx context.Context, api ServicePri
 type ServicePrincipalEnableKeyInput struct {
 	ID    int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
 	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"有効化するキー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -266,6 +271,7 @@ func (in ServicePrincipalEnableKeyInput) Call(ctx context.Context, api ServicePr
 type ServicePrincipalDisableKeyInput struct {
 	ID    int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
 	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"無効化するキー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -282,6 +288,7 @@ func (in ServicePrincipalDisableKeyInput) Call(ctx context.Context, api ServiceP
 type ServicePrincipalDeleteKeyInput struct {
 	ID    int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
 	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するキー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

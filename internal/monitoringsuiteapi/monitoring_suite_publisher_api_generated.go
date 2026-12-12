@@ -33,6 +33,7 @@ func NewPublisherCommands(runtime core.Runtime, factory PublisherAPIFactory) Pub
 type PublisherListInput struct {
 	Count *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -48,6 +49,7 @@ func (in PublisherListInput) Call(ctx context.Context, api PublisherAPI, _ core.
 // PublisherReadInput は Read の入力です。
 type PublisherReadInput struct {
 	Code string "arg:\"\" name:\"code\" help:\"読み取る Publisher のコード。list-publishers の出力にある Code。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

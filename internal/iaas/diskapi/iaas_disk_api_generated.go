@@ -43,12 +43,12 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: skr iaas-api disk find --zone is1b --name example\""
-	Names            *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Count            *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From             *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: skr iaas-api disk find --zone is1b --name example\""
+	Names                 *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Count                 *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From                  *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -101,9 +101,9 @@ func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (an
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: ディスク ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: ディスク ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -147,7 +147,7 @@ func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (an
 
 // CreateInput は Create の入力です。
 type CreateInput struct {
-	core.RequestFlag           "set:\"request_help=必須: Zone、Name、DiskPlanID、Connection、SizeGB。個別フラグではこれらに加えて API のスカラー値と Tags を指定できます。DistantFrom (ID 配列) は JSON で指定します。Tags は JSON では文字列配列です。DiskPlanID、Connection、SizeGB は対象ゾーンで利用できる値を指定してください。OSType、EditParameter、NoWait は指定できません。コピー元アーカイブは SourceArchiveID で指定してください。例: --request @disk-create.json。JSON 例: {\\\"Zone\\\":\\\"ZONE\\\",\\\"Name\\\":\\\"DISK-NAME\\\",\\\"DiskPlanID\\\":4,\\\"Connection\\\":\\\"virtio\\\",\\\"SizeGB\\\":20,\\\"Tags\\\":[\\\"production\\\",\\\"web\\\"]}。\""
+	core.PlainRequestFlag      "set:\"request_help=必須: Zone、Name、DiskPlanID、Connection、SizeGB。個別フラグではこれらに加えて API のスカラー値と Tags を指定できます。DistantFrom (ID 配列) は JSON で指定します。Tags は JSON では文字列配列です。DiskPlanID、Connection、SizeGB は対象ゾーンで利用できる値を指定してください。OSType、EditParameter、NoWait は指定できません。コピー元アーカイブは SourceArchiveID で指定してください。例: --request @disk-create.json。JSON 例: {\\\"Zone\\\":\\\"ZONE\\\",\\\"Name\\\":\\\"DISK-NAME\\\",\\\"DiskPlanID\\\":4,\\\"Connection\\\":\\\"virtio\\\",\\\"SizeGB\\\":20,\\\"Tags\\\":[\\\"production\\\",\\\"web\\\"]}。\""
 	Zone                       *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
 	Name                       *string   "name:\"name\" help:\"必須: ディスク名。\""
 	DiskPlanID                 *int64    "name:\"disk-plan-id\" help:\"必須: 対象ゾーンで利用できるディスクプラン ID (数値)。\""
@@ -271,14 +271,14 @@ func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest)
 
 // UpdateInput は Update の入力です。
 type UpdateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone、ID。Name、Description、Tags、IconID、Connection は個別フラグまたは JSON で指定します。省略した項目は API の更新リクエストどおりに扱われます。EditParameter と NoWait は指定できません。JSON 例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"UPDATED-DISK-NAME\\\"}'。Zone と ID は実際の値に置き換えます。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64    "name:\"id\" help:\"必須: 更新対象のディスク ID (数値)。\""
-	Name             *string   "name:\"name\" help:\"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。\""
-	Description      *string   "name:\"description\" help:\"任意: 新しい説明 (最大512文字)。未指定時は空の値を API リクエストへ送信します。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。\" sep:\",\""
-	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。未指定時は 0 を API リクエストへ送信します。\""
-	Connection       *string   "name:\"connection\" help:\"任意: 接続インターフェース。virtio または ide を指定します。未指定時は空の値を API リクエストへ送信します。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone、ID。Name、Description、Tags、IconID、Connection は個別フラグまたは JSON で指定します。省略した項目は API の更新リクエストどおりに扱われます。EditParameter と NoWait は指定できません。JSON 例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"UPDATED-DISK-NAME\\\"}'。Zone と ID は実際の値に置き換えます。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64    "name:\"id\" help:\"必須: 更新対象のディスク ID (数値)。\""
+	Name                  *string   "name:\"name\" help:\"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。\""
+	Description           *string   "name:\"description\" help:\"任意: 新しい説明 (最大512文字)。未指定時は空の値を API リクエストへ送信します。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。\" sep:\",\""
+	IconID                *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。未指定時は 0 を API リクエストへ送信します。\""
+	Connection            *string   "name:\"connection\" help:\"任意: 接続インターフェース。virtio または ide を指定します。未指定時は空の値を API リクエストへ送信します。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -345,10 +345,10 @@ func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest)
 
 // DeleteInput は Delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。FailIfNotFound は任意です。サーバ接続中のディスクは削除できません。削除後は復旧できないため、対象 ID と接続状態を確認してください。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: 削除対象のディスク ID (数値)。\""
-	FailIfNotFound   *bool   "name:\"fail-if-not-found\" help:\"任意: 対象ディスクが見つからない場合にエラーにします。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。FailIfNotFound は任意です。サーバ接続中のディスクは削除できません。削除後は復旧できないため、対象 ID と接続状態を確認してください。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: 削除対象のディスク ID (数値)。\""
+	FailIfNotFound        *bool   "name:\"fail-if-not-found\" help:\"任意: 対象ディスクが見つからない場合にエラーにします。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

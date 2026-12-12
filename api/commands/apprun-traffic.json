@@ -26,6 +26,7 @@
       "help": "最大4バージョンへのトラフィック分散割合を更新します。最新バージョンを対象にする場合は is_latest_version を指定します。",
       "method": "Update",
       "request_type": "v1.UpdateTrafficBody",
+      "request_input": "plain",
       "response_type": "*v1.HandlerUpdateTraffic",
       "request_help": "UpdateTrafficBody JSON 配列。各要素は is_latest_version と percent、または version_name と percent の組です。percent はトラフィック分散割合です。最新バージョンに分散する場合は is_latest_version を指定します。直接指定、@path.json、または -（標準入力）に対応します。",
       "arguments": [

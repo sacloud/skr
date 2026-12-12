@@ -43,6 +43,7 @@ type SecretListInput struct {
 	VaultID string "arg:\"\" name:\"vault-id\" help:\"シークレットを一覧表示する Vault のリソース ID。\""
 	Count   *int   "name:\"count\" help:\"任意: 1 ページの取得件数。\""
 	From    *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -59,6 +60,7 @@ func (in SecretListInput) Call(ctx context.Context, api SecretAPI, _ core.NoRequ
 type SecretDeleteInput struct {
 	VaultID string "arg:\"\" name:\"vault-id\" help:\"シークレットが属する Vault のリソース ID。\""
 	Name    string "arg:\"\" name:\"name\" help:\"削除するシークレット名。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

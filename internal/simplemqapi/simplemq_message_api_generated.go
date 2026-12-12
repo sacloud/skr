@@ -60,6 +60,7 @@ type MessageSendInput struct {
 	QueueName  string "name:\"queue-name\" help:\"対象キュー名 (5〜64文字の英数字またはハイフン)。\" required:\"\""
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	Content    string "name:\"content\" help:\"メッセージ本文。API 定義では英数字と + / = の文字で最大256000文字です。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -76,6 +77,7 @@ func (in MessageSendInput) Call(ctx context.Context, api MessageAPI, _ core.NoRe
 type MessageReceiveInput struct {
 	QueueName  string "name:\"queue-name\" help:\"対象キュー名 (5〜64文字の英数字またはハイフン)。\" required:\"\""
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -93,6 +95,7 @@ type MessageExtendTimeoutInput struct {
 	QueueName  string "name:\"queue-name\" help:\"対象キュー名 (5〜64文字の英数字またはハイフン)。\" required:\"\""
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	MessageID  string "arg:\"\" name:\"message-id\" help:\"receive-message の出力にあるメッセージ ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -110,6 +113,7 @@ type MessageDeleteInput struct {
 	QueueName  string "name:\"queue-name\" help:\"対象キュー名 (5〜64文字の英数字またはハイフン)。\" required:\"\""
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	MessageID  string "arg:\"\" name:\"message-id\" help:\"削除するメッセージ ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

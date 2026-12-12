@@ -45,8 +45,8 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: ID (数値)。例: --request='{\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	ID               *int64 "name:\"id\" help:\"必須: 読み取るアイコンの ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: ID (数値)。例: --request='{\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	ID                    *int64 "name:\"id\" help:\"必須: 読み取るアイコンの ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -80,9 +80,9 @@ func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (an
 
 // DeleteInput は Delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag "set:\"request_help=必須: ID (数値)。FailIfNotFound は任意です。例: --request='{\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
-	ID               *int64 "name:\"id\" help:\"必須: 削除するアイコンの ID (数値)。\""
-	FailIfNotFound   *bool  "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします。\""
+	core.PlainRequestFlag "set:\"request_help=必須: ID (数値)。FailIfNotFound は任意です。例: --request='{\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
+	ID                    *int64 "name:\"id\" help:\"必須: 削除するアイコンの ID (数値)。\""
+	FailIfNotFound        *bool  "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

@@ -61,6 +61,7 @@
       "help": "IAM プロジェクトを作成します。既存のフォルダ内に作成する場合は --parent-folder-id を指定してください。",
       "method": "Create",
       "request_type": "project.CreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "request_help": "プロジェクトコード、名前、説明を含む JSON。直接指定するか @path.json で読み込みます。コード、名前、説明は必須です。",
       "response_type": "*v1.Project",

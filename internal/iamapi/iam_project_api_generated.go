@@ -45,6 +45,7 @@ func NewProjectCommands(runtime core.Runtime, factory ProjectAPIFactory) Project
 
 // ProjectListInput は List の入力です。
 type ProjectListInput struct {
+	core.NoRequestJSON
 	Page           *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage        *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Ordering       *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
@@ -81,11 +82,11 @@ func (in ProjectListInput) Call(ctx context.Context, api ProjectAPI, request *pr
 
 // ProjectCreateInput は Create の入力です。
 type ProjectCreateInput struct {
-	core.CustomRequestFlag "set:\"request_help=プロジェクトコード、名前、説明を含む JSON。直接指定するか @path.json で読み込みます。コード、名前、説明は必須です。\""
-	Code                   *string "name:\"code\" help:\"必須: プロジェクトコード。\""
-	Name                   *string "name:\"name\" help:\"必須: プロジェクト名。\""
-	Description            *string "name:\"description\" help:\"必須: プロジェクトの説明。\""
-	ParentFolderID         *int    "name:\"parent-folder-id\" help:\"任意: 親フォルダ ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=プロジェクトコード、名前、説明を含む JSON。直接指定するか @path.json で読み込みます。コード、名前、説明は必須です。\""
+	Code                        *string "name:\"code\" help:\"必須: プロジェクトコード。\""
+	Name                        *string "name:\"name\" help:\"必須: プロジェクト名。\""
+	Description                 *string "name:\"description\" help:\"必須: プロジェクトの説明。\""
+	ParentFolderID              *int    "name:\"parent-folder-id\" help:\"任意: 親フォルダ ID。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -137,6 +138,7 @@ func (in ProjectCreateInput) Call(ctx context.Context, api ProjectAPI, request *
 // ProjectReadInput は Read の入力です。
 type ProjectReadInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"読み取るプロジェクト ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -154,6 +156,7 @@ type ProjectUpdateInput struct {
 	ID          int    "arg:\"\" name:\"id\" help:\"更新するプロジェクト ID。\""
 	Name        string "name:\"name\" help:\"更新後のプロジェクト名。\" required:\"\""
 	Description string "name:\"description\" help:\"更新後の説明。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -170,6 +173,7 @@ func (in ProjectUpdateInput) Call(ctx context.Context, api ProjectAPI, _ core.No
 type ProjectMoveInput struct {
 	IDs            []int "name:\"ids\" help:\"移動するプロジェクト ID をカンマ区切りで指定します。\" required:\"\""
 	ParentFolderID *int  "name:\"parent-folder-id\" help:\"必須: 移動先フォルダ ID。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -185,6 +189,7 @@ func (in ProjectMoveInput) Call(ctx context.Context, api ProjectAPI, _ core.NoRe
 // ProjectDeleteInput は Delete の入力です。
 type ProjectDeleteInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"削除するプロジェクト ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

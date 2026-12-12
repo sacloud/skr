@@ -23,12 +23,13 @@ import (
 	"strings"
 )
 
-// RequestFlag は、API リクエストを JSON で受け取る --request フラグです。
-// --request を受け付ける入力の構造体に埋め込みます。
+// PlainRequestFlag は、秘密情報を含まない API リクエストを JSON で受け取る --request フラグです。
+// JSON の直接指定を受け付けます。埋め込むことで、この操作のリクエストに秘密情報 (パスワード、
+// トークン、秘密鍵など) を含められないことを宣言します。含められる操作には ProtectedRequestFlag を使います。
 //
 // コマンドごとの補足 (必須のフィールドや例) は、埋め込むフィールドのタグに
 // set:"request_help=..." を付けると、ヘルプの末尾に追加されます。
-type RequestFlag struct {
+type PlainRequestFlag struct {
 	Request            *string `name:"request" help:"API リクエストの JSON を直接、@path (ファイル)、- (標準入力) のいずれかで指定します。リクエストの内容を指定する個別フラグとは併用できません。API リクエストにないフィールドを含む JSON はエラーにします。${request_help=}"`
 	AllowUnknownFields bool    `name:"allow-unknown-fields" help:"--request の JSON に含まれる、API リクエストにないフィールドを無視します。read の出力を編集して渡す場合などに指定します。"`
 }
@@ -39,26 +40,26 @@ type RequestFlag struct {
 //
 // destination の型にないフィールドは、項目名の誤りを黙って無視しないようにエラーにします。
 // --allow-unknown-fields を指定した場合は無視します。
-func (r RequestFlag) DecodeRequest(destination any, flagsSet bool) (bool, error) {
+func (r PlainRequestFlag) DecodeRequest(destination any, flagsSet bool) (bool, error) {
 	return decodeRequestFlag(r.Request, r.AllowUnknownFields, nil, destination, flagsSet)
 }
 
 // DecodeAdjustedRequest は DecodeRequest と同じ判定をし、デコードの前に adjust で入力を加工します。
 // adjust は --request の値 (JSON、@path、-) を受け取り、加工後の JSON を返します。
 // フラグの値を API の必須項目として JSON に設定する場合などに使います。
-func (r RequestFlag) DecodeAdjustedRequest(adjust func(input string) (string, error), destination any, flagsSet bool) (bool, error) {
+func (r PlainRequestFlag) DecodeAdjustedRequest(adjust func(input string) (string, error), destination any, flagsSet bool) (bool, error) {
 	return decodeRequestFlag(r.Request, r.AllowUnknownFields, adjust, destination, flagsSet)
 }
 
 // ProtectedRequestFlag は、秘密情報を含められる API リクエストを JSON で受け取る --request フラグです。
 // 秘密情報をコマンドの引数に残さないため、JSON の直接指定を受け付けず、@path (ファイル) と - (標準入力) に限ります。
-// それ以外の扱いは RequestFlag と同じです。
+// それ以外の扱いは PlainRequestFlag と同じです。
 type ProtectedRequestFlag struct {
 	Request            *string `name:"request" help:"API リクエストの JSON を @path (ファイル) または - (標準入力) で指定します。秘密情報を含められるため、JSON を直接は指定できません。リクエストの内容を指定する個別フラグとは併用できません。API リクエストにないフィールドを含む JSON はエラーにします。${request_help=}"`
 	AllowUnknownFields bool    `name:"allow-unknown-fields" help:"--request の JSON に含まれる、API リクエストにないフィールドを無視します。read の出力を編集して渡す場合などに指定します。"`
 }
 
-// DecodeRequest は RequestFlag.DecodeRequest と同じ判定をします。JSON が直接指定された場合はエラーにします。
+// DecodeRequest は PlainRequestFlag.DecodeRequest と同じ判定をします。JSON が直接指定された場合はエラーにします。
 func (r ProtectedRequestFlag) DecodeRequest(destination any, flagsSet bool) (bool, error) {
 	if err := r.requireProtectedSource(); err != nil {
 		return false, err
@@ -66,7 +67,7 @@ func (r ProtectedRequestFlag) DecodeRequest(destination any, flagsSet bool) (boo
 	return decodeRequestFlag(r.Request, r.AllowUnknownFields, nil, destination, flagsSet)
 }
 
-// DecodeAdjustedRequest は RequestFlag.DecodeAdjustedRequest と同じ処理をします。
+// DecodeAdjustedRequest は PlainRequestFlag.DecodeAdjustedRequest と同じ処理をします。
 // JSON が直接指定された場合は、adjust を呼ぶ前にエラーにします。
 func (r ProtectedRequestFlag) DecodeAdjustedRequest(adjust func(input string) (string, error), destination any, flagsSet bool) (bool, error) {
 	if err := r.requireProtectedSource(); err != nil {
@@ -82,16 +83,16 @@ func (r ProtectedRequestFlag) requireProtectedSource() error {
 	return nil
 }
 
-// CustomRequestFlag は、API リクエストの JSON を独自の処理でデコードする操作の --request フラグです。
+// PlainCustomRequestFlag は、API リクエストの JSON を独自の処理でデコードする操作の --request フラグです。
 // JSON の項目名が SDK の型と異なるなど、共通のデコードを使えない操作に限って使います。
 // 未知のフィールドの扱いはデコードする処理が決めるため、--allow-unknown-fields は持ちません。
-type CustomRequestFlag struct {
+type PlainCustomRequestFlag struct {
 	Request *string `name:"request" help:"API リクエストの JSON を直接または @path (ファイル) で指定します。リクエストの内容を指定する個別フラグとは併用できません。${request_help=}"`
 }
 
 // DecodeRequest は、--request が指定されていれば decode で destination へデコードして true を返します。
-// --request の有無と個別フラグとの排他の判定は RequestFlag.DecodeRequest と同じです。
-func (r CustomRequestFlag) DecodeRequest(decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
+// --request の有無と個別フラグとの排他の判定は PlainRequestFlag.DecodeRequest と同じです。
+func (r PlainCustomRequestFlag) DecodeRequest(decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
 	if r.Request == nil {
 		return false, nil
 	}
@@ -105,31 +106,31 @@ func (r CustomRequestFlag) DecodeRequest(decode func(input string, destination a
 }
 
 // ProtectedCustomRequestFlag は、秘密情報を含められる API リクエストを独自の処理でデコードする操作の
-// --request フラグです。CustomRequestFlag と同じくデコードは指定した処理に任せ、JSON の直接指定を拒否します。
+// --request フラグです。PlainCustomRequestFlag と同じくデコードは指定した処理に任せ、JSON の直接指定を拒否します。
 type ProtectedCustomRequestFlag struct {
 	Request *string `name:"request" help:"API リクエストの JSON を @path (ファイル) または - (標準入力) で指定します。秘密情報を含められるため、JSON を直接は指定できません。リクエストの内容を指定する個別フラグとは併用できません。${request_help=}"`
 }
 
-// DecodeRequest は CustomRequestFlag.DecodeRequest と同じ処理をします。
+// DecodeRequest は PlainCustomRequestFlag.DecodeRequest と同じ処理をします。
 // JSON が直接指定された場合は、入力の値を含まないエラーを返します。
 func (r ProtectedCustomRequestFlag) DecodeRequest(decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
 	if err := (ProtectedRequestFlag{Request: r.Request}).requireProtectedSource(); err != nil {
 		return false, err
 	}
-	return CustomRequestFlag(r).DecodeRequest(decode, destination, flagsSet)
+	return PlainCustomRequestFlag(r).DecodeRequest(decode, destination, flagsSet)
 }
 
-// DecodeAdjustedRequest は CustomRequestFlag.DecodeAdjustedRequest と同じ処理をします。
+// DecodeAdjustedRequest は PlainCustomRequestFlag.DecodeAdjustedRequest と同じ処理をします。
 // JSON が直接指定された場合は、adjust を呼ぶ前にエラーにします。
 func (r ProtectedCustomRequestFlag) DecodeAdjustedRequest(adjust func(input string) (string, error), decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
 	if err := (ProtectedRequestFlag{Request: r.Request}).requireProtectedSource(); err != nil {
 		return false, err
 	}
-	return CustomRequestFlag(r).DecodeAdjustedRequest(adjust, decode, destination, flagsSet)
+	return PlainCustomRequestFlag(r).DecodeAdjustedRequest(adjust, decode, destination, flagsSet)
 }
 
 // DecodeAdjustedRequest は DecodeRequest と同じ判定をし、デコードの前に adjust で入力を加工します。
-func (r CustomRequestFlag) DecodeAdjustedRequest(adjust func(input string) (string, error), decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
+func (r PlainCustomRequestFlag) DecodeAdjustedRequest(adjust func(input string) (string, error), decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
 	if r.Request == nil {
 		return false, nil
 	}
@@ -236,3 +237,29 @@ func readRequest(input string) ([]byte, error) {
 	}
 	return []byte(input), nil
 }
+
+// requestInputDeclaration は、--request の扱いの宣言です。
+// 入力の型は、PlainRequestFlag、ProtectedRequestFlag、PlainCustomRequestFlag、ProtectedCustomRequestFlag、
+// NoRequestJSON のいずれか 1 つを埋め込んで実装します。メソッドが非公開のため、ほかの方法では実装できません。
+// 宣言のない入力の型と、複数を埋め込んだ入力の型は、コマンドとしてコンパイルできません。
+type requestInputDeclaration interface {
+	requestInput()
+}
+
+var (
+	_ requestInputDeclaration = NoRequestJSON{}
+	_ requestInputDeclaration = PlainRequestFlag{}
+	_ requestInputDeclaration = ProtectedRequestFlag{}
+	_ requestInputDeclaration = PlainCustomRequestFlag{}
+	_ requestInputDeclaration = ProtectedCustomRequestFlag{}
+)
+
+// NoRequestJSON は、--request を持たない操作の宣言です。
+// 引数と個別フラグだけから入力を受け取る操作の入力の型に埋め込みます。
+type NoRequestJSON struct{}
+
+func (NoRequestJSON) requestInput()              {}
+func (PlainRequestFlag) requestInput()           {}
+func (ProtectedRequestFlag) requestInput()       {}
+func (PlainCustomRequestFlag) requestInput()     {}
+func (ProtectedCustomRequestFlag) requestInput() {}

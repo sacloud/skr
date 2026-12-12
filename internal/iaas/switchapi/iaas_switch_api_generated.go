@@ -43,11 +43,11 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一のゾーン名)。任意: Tags は --tags でカンマ区切り、または JSON 配列で指定できます。Count と From は個別フラグ、Names (名前の文字列配列) と Sort は JSON で指定します。Sort は昇順が \\\"Name\\\"、降順が \\\"-Name\\\" の文字列配列です (例: [\\\"-CreatedAt\\\"])。有効なキーは対象 API の仕様で確認してください。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"Names\\\":[\\\"example\\\"]}'。フラグ例: skr iaas-api switch find --zone tk1v --tags production,web\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Count            *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From             *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一のゾーン名)。任意: Tags は --tags でカンマ区切り、または JSON 配列で指定できます。Count と From は個別フラグ、Names (名前の文字列配列) と Sort は JSON で指定します。Sort は昇順が \\\"Name\\\"、降順が \\\"-Name\\\" の文字列配列です (例: [\\\"-CreatedAt\\\"])。有効なキーは対象 API の仕様で確認してください。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"Names\\\":[\\\"example\\\"]}'。フラグ例: skr iaas-api switch find --zone tk1v --tags production,web\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Count                 *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From                  *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -96,9 +96,9 @@ func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (an
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: 作成結果の ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: 作成結果の ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -142,14 +142,14 @@ func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (an
 
 // CreateInput は Create の入力です。
 type CreateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、Name (名前)。任意: Description (説明、最大512文字)、Tags (--tags でカンマ区切り、JSON 経路では文字列配列)、IconID (数値)、NetworkMaskLen (整数)、DefaultRoute (文字列)。JSON 例: {\\\"Zone\\\":\\\"tk1v\\\",\\\"Name\\\":\\\"example\\\",\\\"Tags\\\":[\\\"test\\\"]}。フラグ例: skr iaas-api switch create --zone tk1v --name example --tags production,web\""
-	Zone             *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
-	Name             *string   "name:\"name\" help:\"必須: スイッチの名前。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Description      *string   "name:\"description\" help:\"任意: 説明 (最大512文字)。\""
-	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
-	NetworkMaskLen   *int      "name:\"network-mask-len\" help:\"任意: ネットワークマスク長 (整数)。\""
-	DefaultRoute     *string   "name:\"default-route\" help:\"任意: デフォルトルート (文字列)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、Name (名前)。任意: Description (説明、最大512文字)、Tags (--tags でカンマ区切り、JSON 経路では文字列配列)、IconID (数値)、NetworkMaskLen (整数)、DefaultRoute (文字列)。JSON 例: {\\\"Zone\\\":\\\"tk1v\\\",\\\"Name\\\":\\\"example\\\",\\\"Tags\\\":[\\\"test\\\"]}。フラグ例: skr iaas-api switch create --zone tk1v --name example --tags production,web\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
+	Name                  *string   "name:\"name\" help:\"必須: スイッチの名前。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Description           *string   "name:\"description\" help:\"任意: 説明 (最大512文字)。\""
+	IconID                *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
+	NetworkMaskLen        *int      "name:\"network-mask-len\" help:\"任意: ネットワークマスク長 (整数)。\""
+	DefaultRoute          *string   "name:\"default-route\" help:\"任意: デフォルトルート (文字列)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -214,15 +214,15 @@ func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest)
 
 // UpdateInput は Update の入力です。
 type UpdateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: Name (名前)、Description (説明、最大512文字)、Tags (--tags でカンマ区切り、JSON 経路では文字列配列)、IconID (数値)、NetworkMaskLen (整数)、DefaultRoute (文字列)。省略した項目は変更しません。JSON 例: {\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"Tags\\\":[\\\"test\\\"]}。フラグ例: skr iaas-api switch update --zone tk1v --id 123456789012 --tags production,web。ID は実際の値に置き換えます。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64    "name:\"id\" help:\"必須: 更新対象の ID (数値)。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定なら変更しません。\" sep:\",\""
-	Name             *string   "name:\"name\" help:\"任意: 新しい名前。未指定なら変更しません。\""
-	Description      *string   "name:\"description\" help:\"任意: 新しい説明 (最大512文字)。空文字列も指定できます。\""
-	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
-	NetworkMaskLen   *int      "name:\"network-mask-len\" help:\"任意: ネットワークマスク長 (整数)。0 も明示できます。\""
-	DefaultRoute     *string   "name:\"default-route\" help:\"任意: デフォルトルート (文字列)。空文字列も指定できます。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: Name (名前)、Description (説明、最大512文字)、Tags (--tags でカンマ区切り、JSON 経路では文字列配列)、IconID (数値)、NetworkMaskLen (整数)、DefaultRoute (文字列)。省略した項目は変更しません。JSON 例: {\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"Tags\\\":[\\\"test\\\"]}。フラグ例: skr iaas-api switch update --zone tk1v --id 123456789012 --tags production,web。ID は実際の値に置き換えます。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64    "name:\"id\" help:\"必須: 更新対象の ID (数値)。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定なら変更しません。\" sep:\",\""
+	Name                  *string   "name:\"name\" help:\"任意: 新しい名前。未指定なら変更しません。\""
+	Description           *string   "name:\"description\" help:\"任意: 新しい説明 (最大512文字)。空文字列も指定できます。\""
+	IconID                *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
+	NetworkMaskLen        *int      "name:\"network-mask-len\" help:\"任意: ネットワークマスク長 (整数)。0 も明示できます。\""
+	DefaultRoute          *string   "name:\"default-route\" help:\"任意: デフォルトルート (文字列)。空文字列も指定できます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -292,7 +292,7 @@ func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest)
 
 // DeleteInput は Delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag      "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、WaitForRelease (真偽値)、WaitForReleaseTimeout (秒の整数)、WaitForReleaseTick (秒の整数)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、WaitForRelease (真偽値)、WaitForReleaseTimeout (秒の整数)、WaitForReleaseTick (秒の整数)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
 	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
 	ID                    *int64  "name:\"id\" help:\"必須: 削除対象の ID (数値)。\""
 	FailIfNotFound        *bool   "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします (真偽値)。\""

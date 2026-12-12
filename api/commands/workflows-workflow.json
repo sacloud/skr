@@ -146,6 +146,7 @@
       "help": "ワークフローを部分更新します。指定した項目だけをリクエストに含めます。--tags を省略した場合は Tags をリクエストに含めません。既存のタグを維持・変更する場合は --request JSON で現在値を指定してください。",
       "method": "Update",
       "request_type": "v1.PatchWorkflowReq",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.PatchWorkflowOKWorkflow",
       "arguments": [

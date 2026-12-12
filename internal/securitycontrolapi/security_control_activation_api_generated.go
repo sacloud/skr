@@ -35,6 +35,7 @@ func NewActivationCommands(runtime core.Runtime, factory ActivationAPIFactory) A
 // ActivationCreateInput は Create の入力です。
 type ActivationCreateInput struct {
 	ServicePrincipalID string "name:\"service-principal-id\" help:\"必須: プロジェクトに紐づけるサービスプリンシパル ID。評価対象リソースへのアクセス権限を付与します。例: 112700012345\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -49,6 +50,7 @@ func (in ActivationCreateInput) Call(ctx context.Context, api ActivationAPI, _ c
 
 // ActivationReadInput は Read の入力です。
 type ActivationReadInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -65,6 +67,7 @@ func (in ActivationReadInput) Call(ctx context.Context, api ActivationAPI, _ cor
 type ActivationUpdateInput struct {
 	ServicePrincipalID string "name:\"service-principal-id\" help:\"必須: プロジェクトに紐づけるサービスプリンシパル ID。評価対象リソースへのアクセス権限を付与します。例: 112700012345\" required:\"\""
 	IsActive           bool   "name:\"is-active\" help:\"必須: true の場合、セキュリティコントロールを有効化します。false の場合は無効化します。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

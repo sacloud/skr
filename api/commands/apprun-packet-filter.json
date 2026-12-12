@@ -26,6 +26,7 @@
       "help": "パケットフィルターの有効状態と IPv4 アドレス設定を更新します。",
       "method": "Update",
       "request_type": "v1.PatchPacketFilterBody",
+      "request_input": "plain",
       "response_type": "*v1.HandlerPatchPacketFilter",
       "request_help": "PatchPacketFilterBody JSON。is_enabled と settings（from_ip、from_ip_prefix_length）の形式です。直接指定、@path.json、または -（標準入力）に対応します。",
       "arguments": [

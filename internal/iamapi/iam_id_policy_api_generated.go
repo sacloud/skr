@@ -32,6 +32,7 @@ func NewIDPolicyCommands(runtime core.Runtime, factory IDPolicyAPIFactory) IDPol
 
 // IDPolicyReadOrganizationInput は ReadOrganization の入力です。
 type IDPolicyReadOrganizationInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -46,7 +47,7 @@ func (in IDPolicyReadOrganizationInput) Call(ctx context.Context, api IDPolicyAP
 
 // IDPolicyUpdateOrganizationInput は UpdateOrganization の入力です。
 type IDPolicyUpdateOrganizationInput struct {
-	core.CustomRequestFlag "set:\"request_help=組織の ID ポリシー全体を表す JSON 配列。直接指定するか @path.json で読み込みます。既存設定全体を置き換えるため、更新前に read-organization で確認してください。\""
+	core.PlainCustomRequestFlag "set:\"request_help=組織の ID ポリシー全体を表す JSON 配列。直接指定するか @path.json で読み込みます。既存設定全体を置き換えるため、更新前に read-organization で確認してください。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

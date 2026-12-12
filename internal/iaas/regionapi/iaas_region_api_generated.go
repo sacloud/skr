@@ -34,8 +34,8 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: ID (数値)。--id または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
-	ID               *int64 "name:\"id\" help:\"必須: 参照するリージョン ID です。\""
+	core.PlainRequestFlag "set:\"request_help=必須: ID (数値)。--id または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
+	ID                    *int64 "name:\"id\" help:\"必須: 参照するリージョン ID です。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

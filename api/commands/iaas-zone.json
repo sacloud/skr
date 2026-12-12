@@ -20,6 +20,7 @@
       "help": "指定した ID のゾーン情報を取得します。例: skr iaas-api zone read --id ZONE-ID",
       "method": "ReadWithContext",
       "request_type": "ReadRequest",
+      "request_input": "plain",
       "response_type": "*iaas.Zone",
       "request_help": "必須: ID (数値)。--id または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。",
       "flags": [

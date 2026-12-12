@@ -43,10 +43,10 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一のゾーン名)。任意: Names (名前の文字列配列) は JSON、Count と From は個別フラグで指定します。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"Names\\\":[\\\"example\\\"]}'。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	Count            *int    "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From             *int    "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一のゾーン名)。任意: Names (名前の文字列配列) は JSON、Count と From は個別フラグで指定します。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"Names\\\":[\\\"example\\\"]}'。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	Count                 *int    "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From                  *int    "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -90,9 +90,9 @@ func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (an
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: パケットフィルタの ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: パケットフィルタの ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -136,11 +136,11 @@ func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (an
 
 // CreateInput は Create の入力です。
 type CreateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone、Name。任意: Description (最大512文字)、Expression (ルールの配列)。ルールは個別フラグ経路では --expressions に JSON 配列を直接、または @path.json で指定できます。各要素は Protocol、SourceNetwork、SourcePort、DestinationPort、Action、Description を持ちます。Protocol は http、https、tcp、udp、icmp、fragment、ip、Action は allow または deny です。ポートは 0〜65535 の数値または範囲です。例: --expressions '[{\\\"Protocol\\\":\\\"tcp\\\",\\\"SourceNetwork\\\":\\\"192.0.2.0/24\\\",\\\"DestinationPort\\\":\\\"443\\\",\\\"Action\\\":\\\"allow\\\",\\\"Description\\\":\\\"Allow HTTPS\\\"}]'。\""
-	Zone             *string  "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
-	Name             *string  "name:\"name\" help:\"必須: パケットフィルタの名前。\""
-	Description      *string  "name:\"description\" help:\"任意: 説明 (最大512文字)。\""
-	Expression       []string "name:\"expressions\" help:\"任意: ルールの JSON 配列を直接、または @path.json で指定します。1回だけ指定できます。\" sep:\"none\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone、Name。任意: Description (最大512文字)、Expression (ルールの配列)。ルールは個別フラグ経路では --expressions に JSON 配列を直接、または @path.json で指定できます。各要素は Protocol、SourceNetwork、SourcePort、DestinationPort、Action、Description を持ちます。Protocol は http、https、tcp、udp、icmp、fragment、ip、Action は allow または deny です。ポートは 0〜65535 の数値または範囲です。例: --expressions '[{\\\"Protocol\\\":\\\"tcp\\\",\\\"SourceNetwork\\\":\\\"192.0.2.0/24\\\",\\\"DestinationPort\\\":\\\"443\\\",\\\"Action\\\":\\\"allow\\\",\\\"Description\\\":\\\"Allow HTTPS\\\"}]'。\""
+	Zone                  *string  "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
+	Name                  *string  "name:\"name\" help:\"必須: パケットフィルタの名前。\""
+	Description           *string  "name:\"description\" help:\"任意: 説明 (最大512文字)。\""
+	Expression            []string "name:\"expressions\" help:\"任意: ルールの JSON 配列を直接、または @path.json で指定します。1回だけ指定できます。\" sep:\"none\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -191,7 +191,7 @@ func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest)
 
 // UpdateInput は Update の入力です。
 type UpdateInput struct {
-	core.RequestFlag       "set:\"request_help=必須: Zone、ID。Name、Description は個別フラグまたは JSON で指定できます。Expression はルール配列で、個別フラグ経路では --expressions に JSON 配列を直接、または @path.json で指定できます。Expression を更新する場合は OriginalExpressionHash (文字列) に read で得た ExpressionHash を必ず指定してください。JSON または --original-expression-hash で指定します。省略した項目は API リクエストの既定値で送信します。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"updated\\\",\\\"Description\\\":\\\"example\\\"}'。ID は実際の値に置き換えます。\""
+	core.PlainRequestFlag  "set:\"request_help=必須: Zone、ID。Name、Description は個別フラグまたは JSON で指定できます。Expression はルール配列で、個別フラグ経路では --expressions に JSON 配列を直接、または @path.json で指定できます。Expression を更新する場合は OriginalExpressionHash (文字列) に read で得た ExpressionHash を必ず指定してください。JSON または --original-expression-hash で指定します。省略した項目は API リクエストの既定値で送信します。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"updated\\\",\\\"Description\\\":\\\"example\\\"}'。ID は実際の値に置き換えます。\""
 	Zone                   *string  "name:\"zone\" help:\"必須: 対象ゾーン名。\""
 	ID                     *int64   "name:\"id\" help:\"必須: 更新対象の ID (数値)。\""
 	Name                   *string  "name:\"name\" help:\"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。\""
@@ -257,7 +257,7 @@ func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest)
 
 // DeleteInput は Delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag      "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (対象がない場合にエラー)、WaitForRelease (他リソースから参照されている間の削除待機)、WaitForReleaseTimeout (秒)、WaitForReleaseTick (秒)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (対象がない場合にエラー)、WaitForRelease (他リソースから参照されている間の削除待機)、WaitForReleaseTimeout (秒)、WaitForReleaseTick (秒)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
 	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
 	ID                    *int64  "name:\"id\" help:\"必須: 削除対象の ID (数値)。\""
 	FailIfNotFound        *bool   "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします。\""

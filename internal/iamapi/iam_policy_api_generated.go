@@ -44,6 +44,7 @@ func NewPolicyCommands(runtime core.Runtime, factory PolicyAPIFactory) PolicyCom
 
 // PolicyReadOrganizationInput は ReadOrganization の入力です。
 type PolicyReadOrganizationInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -58,7 +59,7 @@ func (in PolicyReadOrganizationInput) Call(ctx context.Context, api PolicyAPI, _
 
 // PolicyUpdateOrganizationInput は UpdateOrganization の入力です。
 type PolicyUpdateOrganizationInput struct {
-	core.CustomRequestFlag "set:\"request_help=現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
+	core.PlainCustomRequestFlag "set:\"request_help=現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -83,6 +84,7 @@ func (in PolicyUpdateOrganizationInput) Call(ctx context.Context, api PolicyAPI,
 // PolicyReadProjectInput は ReadProject の入力です。
 type PolicyReadProjectInput struct {
 	ProjectID int "arg:\"\" name:\"project-id\" help:\"対象のプロジェクト ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -97,8 +99,8 @@ func (in PolicyReadProjectInput) Call(ctx context.Context, api PolicyAPI, _ core
 
 // PolicyUpdateProjectInput は UpdateProject の入力です。
 type PolicyUpdateProjectInput struct {
-	ProjectID              int "arg:\"\" name:\"project-id\" help:\"対象のプロジェクト ID。\""
-	core.CustomRequestFlag "set:\"request_help=現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
+	ProjectID                   int "arg:\"\" name:\"project-id\" help:\"対象のプロジェクト ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -123,6 +125,7 @@ func (in PolicyUpdateProjectInput) Call(ctx context.Context, api PolicyAPI, requ
 // PolicyReadFolderInput は ReadFolder の入力です。
 type PolicyReadFolderInput struct {
 	FolderID int "arg:\"\" name:\"folder-id\" help:\"対象のフォルダ ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -137,8 +140,8 @@ func (in PolicyReadFolderInput) Call(ctx context.Context, api PolicyAPI, _ core.
 
 // PolicyUpdateFolderInput は UpdateFolder の入力です。
 type PolicyUpdateFolderInput struct {
-	FolderID               int "arg:\"\" name:\"folder-id\" help:\"対象のフォルダ ID。\""
-	core.CustomRequestFlag "set:\"request_help=現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
+	FolderID                    int "arg:\"\" name:\"folder-id\" help:\"対象のフォルダ ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

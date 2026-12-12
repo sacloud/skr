@@ -28,7 +28,7 @@ import (
 )
 
 // signalOperation は、Call の中で自プロセスへシグナルを送り、context のキャンセルを待つ入力です。
-type signalOperation struct{}
+type signalOperation struct{ NoRequestJSON }
 
 func (signalOperation) Request() (NoRequest, error) { return NoRequest{}, nil }
 

@@ -48,6 +48,7 @@ func NewWorkflowExecutionCommands(runtime core.Runtime, factory WorkflowExecutio
 type WorkflowExecutionReadInput struct {
 	WorkflowID  string "arg:\"\" name:\"workflow-id\" help:\"読み取る実行が属するワークフロー ID。\""
 	ExecutionID string "arg:\"\" name:\"execution-id\" help:\"読み取る実行 ID。create-execution の出力にある ExecutionId。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -64,6 +65,7 @@ func (in WorkflowExecutionReadInput) Call(ctx context.Context, api WorkflowExecu
 type WorkflowExecutionCancelInput struct {
 	WorkflowID  string "arg:\"\" name:\"workflow-id\" help:\"キャンセルする実行が属するワークフロー ID。\""
 	ExecutionID string "arg:\"\" name:\"execution-id\" help:\"キャンセルする実行 ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -80,6 +82,7 @@ func (in WorkflowExecutionCancelInput) Call(ctx context.Context, api WorkflowExe
 type WorkflowExecutionDeleteInput struct {
 	WorkflowID  string "arg:\"\" name:\"workflow-id\" help:\"削除する実行が属するワークフロー ID。\""
 	ExecutionID string "arg:\"\" name:\"execution-id\" help:\"削除する実行 ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

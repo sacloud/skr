@@ -77,10 +77,13 @@ type Operation struct {
 	// list 操作など、API リクエスト JSON ではなく個別フラグのみで入力を受ける操作で
 	// 使います。request_type は必須のまま (SDK 呼び出しの型として使う) で、
 	// Request と個別フラグの併用チェック・JSON デコード経路を生成しません。
-	NoRequestFlag    bool   `json:"no_request_flag,omitempty"`
-	RequestByValue   bool   `json:"request_by_value,omitempty"`
-	RequestOptional  bool   `json:"request_optional,omitempty"`
-	RequestFileOnly  bool   `json:"request_file_only,omitempty"`
+	NoRequestFlag   bool `json:"no_request_flag,omitempty"`
+	RequestByValue  bool `json:"request_by_value,omitempty"`
+	RequestOptional bool `json:"request_optional,omitempty"`
+	// RequestInput は --request の扱いの宣言です。--request を生成する操作では必須です。
+	// "plain" はリクエストが秘密情報を含まないことを宣言し、JSON の直接指定を受け付けます。
+	// "protected" はリクエストが秘密情報を含められることを宣言し、@path と - だけを受け付けます。
+	RequestInput     string `json:"request_input,omitempty"`
 	ResponseType     string `json:"response_type,omitempty"`
 	RequestHelp      string `json:"request_help,omitempty"`
 	RequestValidator string `json:"request_validator,omitempty"`
@@ -141,7 +144,7 @@ type resolvedOperation struct {
 	InputType string
 	// RequestGoType は core.Operation の Req に渡す型です。リクエストを持たない操作は core.NoRequest です。
 	RequestGoType string
-	// RequestFlagType は埋め込む --request フラグの型です (core の RequestFlag など)。
+	// RequestFlagType は埋め込む --request フラグの型です (core の PlainRequestFlag など)。
 	RequestFlagType string
 	// DecoderExpr は設定の decoder を、生成先 package から呼び出す式にしたものです。未指定は空です。
 	DecoderExpr string
@@ -154,6 +157,17 @@ type resolvedConfig struct {
 	APIType      string
 	FactoryType  string
 	Operations   []resolvedOperation
+}
+
+// request_input に指定できる値です。
+const (
+	requestInputPlain     = "plain"
+	requestInputProtected = "protected"
+)
+
+// generatesRequestFlag は、操作に --request を生成するかを返します。
+func (o Operation) generatesRequestFlag() bool {
+	return !o.Handwritten && o.RequestType != "" && !o.NoRequestFlag
 }
 
 // typeNames は mode に応じてトップレベルの生成型名を導出します。
@@ -185,7 +199,7 @@ func (c Config) resolve(mode Mode) resolvedConfig {
 			CommandType:     commandType,
 			InputType:       strings.TrimSuffix(commandType, "Command") + "Input",
 			RequestGoType:   "core.NoRequest",
-			RequestFlagType: "RequestFlag",
+			RequestFlagType: "PlainRequestFlag",
 		}
 		if operation.RequestType != "" {
 			resolved.RequestGoType = "*" + operation.RequestType
@@ -193,11 +207,11 @@ func (c Config) resolve(mode Mode) resolvedConfig {
 		if c.Decoder != "" {
 			// 独自のデコード処理は生成先と同じ package に置くため、package の修飾を外して呼び出します
 			resolved.DecoderExpr = strings.TrimPrefix(c.Decoder, c.Package+".")
-			resolved.RequestFlagType = "CustomRequestFlag"
-			if operation.RequestFileOnly {
+			resolved.RequestFlagType = "PlainCustomRequestFlag"
+			if operation.RequestInput == requestInputProtected {
 				resolved.RequestFlagType = "ProtectedCustomRequestFlag"
 			}
-		} else if operation.RequestFileOnly {
+		} else if operation.RequestInput == requestInputProtected {
 			resolved.RequestFlagType = "ProtectedRequestFlag"
 		}
 		operations = append(operations, resolved)
@@ -296,6 +310,8 @@ type {{.InputType}} struct {
 {{- if .RequestType }}
 {{- if not .NoRequestFlag }}
 	core.{{.RequestFlagType}}{{if .RequestHelp}} {{requestHelpTag .RequestHelp}}{{end}}
+{{- else }}
+	core.NoRequestJSON
 {{- end }}
 {{- range .Flags }}
 	{{.Field}} *{{.Type}} {{flagTag .Name .Help .Separator}}
@@ -303,6 +319,8 @@ type {{.InputType}} struct {
 {{- range .RepeatedFlags }}
 	{{.Field}} []string {{flagTag .Name .Help "none"}}
 {{- end }}
+{{- else }}
+	core.NoRequestJSON
 {{- end }}
 }
 
@@ -596,9 +614,6 @@ func (c Config) Validate(mode Mode) error {
 		if operation.RequestOptional && operation.RequestType == "" {
 			return fmt.Errorf("operation %q request_optional requires request_type", operation.Name)
 		}
-		if operation.RequestFileOnly && operation.RequestType == "" {
-			return fmt.Errorf("operation %q request_file_only requires request_type", operation.Name)
-		}
 		// no_request_flag は個別フラグ経路だけで構築できる操作 (query params を受ける list など) のための設定。
 		// 手書き操作や request_type がない操作、フラグがない操作と組み合わせても意味がないため拒否します。
 		if operation.NoRequestFlag {
@@ -608,9 +623,6 @@ func (c Config) Validate(mode Mode) error {
 			if operation.RequestInputTransform != "" {
 				return fmt.Errorf("operation %q no_request_flag cannot be combined with request_input_transform", operation.Name)
 			}
-			if operation.RequestFileOnly {
-				return fmt.Errorf("operation %q no_request_flag cannot be combined with request_file_only", operation.Name)
-			}
 			if operation.Handwritten {
 				return fmt.Errorf("operation %q no_request_flag cannot be combined with handwritten", operation.Name)
 			}
@@ -618,9 +630,9 @@ func (c Config) Validate(mode Mode) error {
 				return fmt.Errorf("operation %q no_request_flag requires flags or repeated_flags", operation.Name)
 			}
 		}
-		if operation.RequestFileOnly && (operation.RequestOptional || operation.Handwritten ||
+		if operation.RequestInput == requestInputProtected && (operation.RequestOptional ||
 			len(operation.Flags) > 0 || len(operation.RepeatedFlags) > 0) {
-			return fmt.Errorf("operation %q request_file_only cannot be combined with request_optional, handwritten, flags, or repeated_flags", operation.Name)
+			return fmt.Errorf("operation %q request_input protected cannot be combined with request_optional, flags, or repeated_flags", operation.Name)
 		}
 		if operation.ValidateZone && (operation.RequestType == "" || operation.Handwritten) {
 			return fmt.Errorf("operation %q validate_zone requires a generated request operation", operation.Name)
@@ -692,7 +704,7 @@ func (c Config) Validate(mode Mode) error {
 		// 入力の型のメソッドと、埋め込む --request フラグが持つ名前は、フィールド名に使えません
 		fields := map[string]bool{
 			"Request": true, "Call": true,
-			"RequestFlag": true, "ProtectedRequestFlag": true, "CustomRequestFlag": true, "ProtectedCustomRequestFlag": true,
+			"PlainRequestFlag": true, "ProtectedRequestFlag": true, "PlainCustomRequestFlag": true, "ProtectedCustomRequestFlag": true, "NoRequestJSON": true,
 			"AllowUnknownFields": true, "DecodeRequest": true, "DecodeAdjustedRequest": true,
 		}
 		for _, argument := range c.FactoryArguments {
@@ -818,6 +830,18 @@ func (c Config) Validate(mode Mode) error {
 	}
 	if aliases[constructorName] {
 		return fmt.Errorf("generated constructor %q conflicts with an import alias", constructorName)
+	}
+	// --request を生成する操作では、リクエストが秘密情報を含められるかの宣言を必須にします。
+	// 省略時の既定値を設けないため、書き忘れは生成前にエラーになります。
+	// 他の設定の誤りを先に報告するため、最後に検査します
+	for _, operation := range c.Operations {
+		if operation.generatesRequestFlag() {
+			if operation.RequestInput != requestInputPlain && operation.RequestInput != requestInputProtected {
+				return fmt.Errorf("operation %q request_input must be %q or %q", operation.Name, requestInputPlain, requestInputProtected)
+			}
+		} else if operation.RequestInput != "" {
+			return fmt.Errorf("operation %q request_input requires a generated --request flag", operation.Name)
+		}
 	}
 	return nil
 }

@@ -34,12 +34,12 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: OSType は --os-type で指定できます。Names (名前の文字列配列)、Tags (文字列配列)、Scope、Sort は JSON で指定できます。OSType の検索条件は Names または Tags の指定で対応する条件が上書きされます。Count と From は個別フラグです。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"Names\\\":[\\\"ARCHIVE-NAME\\\"]}'。ZONE と名前は実際の値に置き換えます。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
-	OSType           *string   "name:\"os-type\" help:\"任意: 公開アーカイブの OS 種別。例: ubuntu2404、debian12、almalinux9。Names または Tags を併用すると対応する検索条件が上書きされます。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグで検索します。カンマ区切りで指定します。API の Tags フィールドに対応します。--os-type を併用すると OS 種別のタグ条件を上書きします。\" sep:\",\""
-	Count            *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From             *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: OSType は --os-type で指定できます。Names (名前の文字列配列)、Tags (文字列配列)、Scope、Sort は JSON で指定できます。OSType の検索条件は Names または Tags の指定で対応する条件が上書きされます。Count と From は個別フラグです。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"Names\\\":[\\\"ARCHIVE-NAME\\\"]}'。ZONE と名前は実際の値に置き換えます。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
+	OSType                *string   "name:\"os-type\" help:\"任意: 公開アーカイブの OS 種別。例: ubuntu2404、debian12、almalinux9。Names または Tags を併用すると対応する検索条件が上書きされます。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグで検索します。カンマ区切りで指定します。API の Tags フィールドに対応します。--os-type を併用すると OS 種別のタグ条件を上書きします。\" sep:\",\""
+	Count                 *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From                  *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -95,9 +95,9 @@ func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (an
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ZONE と ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: アーカイブ ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ZONE と ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: アーカイブ ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

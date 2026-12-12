@@ -60,6 +60,7 @@
       "help": "リビジョンにエイリアスを設定します。実行時に --revision-alias でこのエイリアスを指定できます。",
       "method": "UpdateAlias",
       "request_type": "v1.UpdateRevisionAliasReq",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.UpdateRevisionAliasOKRevision",
       "arguments": [

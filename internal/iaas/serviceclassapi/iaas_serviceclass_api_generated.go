@@ -30,10 +30,10 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。Count と From は個別フラグ、Sort は JSON で指定します。JSON は直接または @path.json で渡せます。--request と個別フラグは併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
-	Count            *int    "name:\"count\" help:\"任意: 取得件数です。\""
-	From             *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。Count と From は個別フラグ、Sort は JSON で指定します。JSON は直接または @path.json で渡せます。--request と個別フラグは併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
+	Count                 *int    "name:\"count\" help:\"任意: 取得件数です。\""
+	From                  *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

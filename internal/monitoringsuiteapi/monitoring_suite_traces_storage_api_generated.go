@@ -68,6 +68,7 @@ func NewTracesStorageCommands(runtime core.Runtime, factory TracesStorageAPIFact
 
 // TracesStorageListInput は List の入力です。
 type TracesStorageListInput struct {
+	core.NoRequestJSON
 	AccountID            *string "name:\"account-id\" help:\"任意: アカウント ID で絞り込みます。\""
 	BucketClassification *string "name:\"bucket-classification\" help:\"任意: ストレージプランで絞り込みます。shared (共用)、dedicated (専有) のいずれか。\""
 	Count                *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
@@ -104,7 +105,7 @@ func (in TracesStorageListInput) Call(ctx context.Context, api TracesStorageAPI,
 
 // TracesStorageCreateInput は Create の入力です。
 type TracesStorageCreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name               *string "name:\"name\" help:\"必須: トレースストレージ名。\""
 	Description        *string "name:\"description\" help:\"任意: 説明。\""
 	Classification     *string "name:\"classification\" help:\"任意: ストレージプラン。shared (共用)、dedicated (専有) のいずれか。既定値は shared です。\""
@@ -162,6 +163,7 @@ func (in TracesStorageCreateInput) Call(ctx context.Context, api TracesStorageAP
 // TracesStorageReadInput は Read の入力です。
 type TracesStorageReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"読み取るトレースストレージのリソース ID。list-trace-storages の出力にある ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -177,7 +179,7 @@ func (in TracesStorageReadInput) Call(ctx context.Context, api TracesStorageAPI,
 // TracesStorageUpdateInput は Update の入力です。
 type TracesStorageUpdateInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"更新するトレースストレージのリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name               *string "name:\"name\" help:\"任意: 更新後のトレースストレージ名。省略するとリクエストに含まれません。\""
 	Description        *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略するとリクエストに含まれません。null での解除は --request JSON で {\\\"ServicePrincipalID\\\":null} を指定します。\""
@@ -220,6 +222,7 @@ func (in TracesStorageUpdateInput) Call(ctx context.Context, api TracesStorageAP
 // TracesStorageDeleteInput は Delete の入力です。
 type TracesStorageDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除するトレースストレージのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -236,6 +239,7 @@ func (in TracesStorageDeleteInput) Call(ctx context.Context, api TracesStorageAP
 type TracesStorageSetExpireInput struct {
 	ID   string "arg:\"\" name:\"id\" help:\"保存期間を設定するトレースストレージのリソース ID。\""
 	Days int    "name:\"days\" help:\"必須: 保存期間 (日数)。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -253,6 +257,7 @@ type TracesStorageReadDailyStatsInput struct {
 	ID        string     "arg:\"\" name:\"id\" help:\"利用量を取得するトレースストレージのリソース ID。\""
 	StartDate *time.Time "name:\"start-date\" help:\"任意: 取得範囲の開始日。RFC3339 形式で指定します。\""
 	EndDate   *time.Time "name:\"end-date\" help:\"任意: 取得範囲の終了日。RFC3339 形式で指定します。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -269,6 +274,7 @@ func (in TracesStorageReadDailyStatsInput) Call(ctx context.Context, api TracesS
 type TracesStorageReadMonthlyStatsInput struct {
 	ID   string "arg:\"\" name:\"id\" help:\"利用量を取得するトレースストレージのリソース ID。\""
 	Year int    "name:\"year\" help:\"必須: 取得する年。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -286,6 +292,7 @@ type TracesStorageListKeysInput struct {
 	ID    string "arg:\"\" name:\"id\" help:\"アクセスキーを一覧表示するトレースストレージのリソース ID。\""
 	Count *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From  *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -302,6 +309,7 @@ func (in TracesStorageListKeysInput) Call(ctx context.Context, api TracesStorage
 type TracesStorageCreateKeyInput struct {
 	ID          string  "arg:\"\" name:\"id\" help:\"アクセスキーを発行するトレースストレージのリソース ID。\""
 	Description *string "name:\"description\" help:\"任意: アクセスキーの説明。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -318,6 +326,7 @@ func (in TracesStorageCreateKeyInput) Call(ctx context.Context, api TracesStorag
 type TracesStorageReadKeyInput struct {
 	ID    string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
 	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-trace-storage-keys の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -335,6 +344,7 @@ type TracesStorageUpdateKeyInput struct {
 	ID          string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
 	KeyID       uuid.UUID "arg:\"\" name:\"key-id\" help:\"更新するアクセスキーの UID。\""
 	Description *string   "name:\"description\" help:\"任意: アクセスキーの説明。省略するとリクエストに含まれません。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -351,6 +361,7 @@ func (in TracesStorageUpdateKeyInput) Call(ctx context.Context, api TracesStorag
 type TracesStorageDeleteKeyInput struct {
 	ID    string    "arg:\"\" name:\"id\" help:\"トレースストレージのリソース ID。\""
 	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

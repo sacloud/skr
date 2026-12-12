@@ -106,7 +106,7 @@ func TestDestinationCreateInputSetsProviderAndPreservesSettings(t *testing.T) {
 	require.NoError(t, os.WriteFile(requestFile, []byte(requestJSON), 0o600))
 	requestInput := "@" + requestFile
 	input := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
-	input.CustomRequestFlag.Request = &requestInput
+	input.PlainCustomRequestFlag.Request = &requestInput
 
 	gotRequest, err := input.Request()
 
@@ -125,7 +125,7 @@ func TestDestinationCreateInputSetsProviderAndPreservesSettings(t *testing.T) {
 func TestCreateCommandRejectsInlineDestinationRequest(t *testing.T) {
 	input := `{"CommonServiceItem":{"Name":"test"}}`
 	command := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
-	command.CustomRequestFlag.Request = &input
+	command.PlainCustomRequestFlag.Request = &input
 
 	_, err := command.Request()
 
@@ -331,7 +331,7 @@ func TestDestinationUpdateRequiresFileForSettings(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			command := CommonServiceItemUpdateInput{ProviderClass: "saknoticedestination", ID: "123456789012"}
-			command.CustomRequestFlag.Request = &test.input
+			command.PlainCustomRequestFlag.Request = &test.input
 
 			request, err := command.Request()
 
@@ -354,7 +354,7 @@ func TestDestinationUpdateProtectsDecodeErrorsAndPreservesCause(t *testing.T) {
 	// デコードエラーはそのまま返します。
 	input := `{"CommonServiceItem":{"Name":123}}`
 	command := CommonServiceItemUpdateInput{ProviderClass: "saknoticedestination", ID: "123456789012"}
-	command.CustomRequestFlag.Request = &input
+	command.PlainCustomRequestFlag.Request = &input
 	_, err := command.Request()
 	require.ErrorContains(t, err, "decode request JSON")
 
@@ -363,7 +363,7 @@ func TestDestinationUpdateProtectsDecodeErrorsAndPreservesCause(t *testing.T) {
 	settingsFile := filepath.Join(t.TempDir(), "destination.json")
 	require.NoError(t, os.WriteFile(settingsFile, []byte(settingsInput), 0o600))
 	fileInput := "@" + settingsFile
-	command.CustomRequestFlag.Request = &fileInput
+	command.PlainCustomRequestFlag.Request = &fileInput
 	_, err = command.Request()
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "https://", "error must not contain request values")
@@ -374,7 +374,7 @@ func TestDestinationUpdateProtectsDecodeErrorsAndPreservesCause(t *testing.T) {
 func TestUpdateInputPassesRequestThrough(t *testing.T) {
 	input := `{"CommonServiceItem":{"Name":"updated-group","Description":"kept description","Tags":["kept-tag"],"Icon":null,"Settings":{"Destinations":["123456789012"]}}}`
 	command := CommonServiceItemUpdateInput{ProviderClass: "saknoticegroup", ID: "123456789013"}
-	command.CustomRequestFlag.Request = &input
+	command.PlainCustomRequestFlag.Request = &input
 
 	gotRequest, err := command.Request()
 
@@ -429,7 +429,7 @@ func TestCreateCommandInputErrors(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			command := CommonServiceItemCreateInput{ProviderClass: test.providerClass}
-			command.CustomRequestFlag.Request = &test.input
+			command.PlainCustomRequestFlag.Request = &test.input
 
 			_, err := command.Request()
 

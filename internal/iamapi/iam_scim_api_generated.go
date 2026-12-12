@@ -45,6 +45,7 @@ func NewScimCommands(runtime core.Runtime, factory ScimAPIFactory) ScimCommands 
 
 // ScimListInput は List の入力です。
 type ScimListInput struct {
+	core.NoRequestJSON
 	Page    *int "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 }
@@ -68,8 +69,8 @@ func (in ScimListInput) Call(ctx context.Context, api ScimAPI, request *scim.Lis
 
 // ScimCreateInput は Create の入力です。
 type ScimCreateInput struct {
-	core.CustomRequestFlag "set:\"request_help=ユーザープロビジョニング設定の JSON。name を指定し、直接または @path.json で読み込みます。\""
-	Name                   *string "name:\"name\" help:\"必須: 設定名。\""
+	core.PlainCustomRequestFlag "set:\"request_help=ユーザープロビジョニング設定の JSON。name を指定し、直接または @path.json で読み込みます。\""
+	Name                        *string "name:\"name\" help:\"必須: 設定名。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -103,6 +104,7 @@ func (in ScimCreateInput) Call(ctx context.Context, api ScimAPI, request *scim.C
 // ScimReadInput は Read の入力です。
 type ScimReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"読み取る設定 ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -117,9 +119,9 @@ func (in ScimReadInput) Call(ctx context.Context, api ScimAPI, _ core.NoRequest)
 
 // ScimUpdateInput は Update の入力です。
 type ScimUpdateInput struct {
-	ID                     string "arg:\"\" name:\"id\" help:\"更新する設定 ID。\""
-	core.CustomRequestFlag "set:\"request_help=更新後の設定名を含む JSON。name は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
-	Name                   *string "name:\"name\" help:\"必須: 更新後の設定名。\""
+	ID                          string "arg:\"\" name:\"id\" help:\"更新する設定 ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=更新後の設定名を含む JSON。name は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
+	Name                        *string "name:\"name\" help:\"必須: 更新後の設定名。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -153,6 +155,7 @@ func (in ScimUpdateInput) Call(ctx context.Context, api ScimAPI, request *scim.U
 // ScimDeleteInput は Delete の入力です。
 type ScimDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除する設定 ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -168,6 +171,7 @@ func (in ScimDeleteInput) Call(ctx context.Context, api ScimAPI, _ core.NoReques
 // ScimRegenerateTokenInput は RegenerateToken の入力です。
 type ScimRegenerateTokenInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"トークンを再発行する設定 ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

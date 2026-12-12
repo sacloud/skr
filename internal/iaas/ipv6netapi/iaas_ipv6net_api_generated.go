@@ -34,10 +34,10 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=任意: FindRequest JSON を直接または @path.json で指定します。Sort、および接続先スイッチやルータ＋スイッチでの絞り込み (SwitchIDs、SwitchNames、InternetIDs、InternetNames) は JSON、Count と From は個別フラグで指定できます。省略時はゾーン内の IPv6 ネットワークを一覧します。--request と個別フラグは併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
-	Count            *int    "name:\"count\" help:\"任意: 取得件数です。\""
-	From             *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
+	core.PlainRequestFlag "set:\"request_help=任意: FindRequest JSON を直接または @path.json で指定します。Sort、および接続先スイッチやルータ＋スイッチでの絞り込み (SwitchIDs、SwitchNames、InternetIDs、InternetNames) は JSON、Count と From は個別フラグで指定できます。省略時はゾーン内の IPv6 ネットワークを一覧します。--request と個別フラグは併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
+	Count                 *int    "name:\"count\" help:\"任意: 取得件数です。\""
+	From                  *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -81,9 +81,9 @@ func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (an
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名) と ID (数値)。--zone と --id、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	ID               *int64  "name:\"id\" help:\"必須: 参照する IPv6 ネットワークの ID (数値) です。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名) と ID (数値)。--zone と --id、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	ID                    *int64  "name:\"id\" help:\"必須: 参照する IPv6 ネットワークの ID (数値) です。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

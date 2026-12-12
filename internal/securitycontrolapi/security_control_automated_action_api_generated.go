@@ -42,6 +42,7 @@ func NewAutomatedActionCommands(runtime core.Runtime, factory AutomatedActionAPI
 
 // AutomatedActionListInput は List の入力です。
 type AutomatedActionListInput struct {
+	core.NoRequestJSON
 	PageSize *int    "name:\"page-size\" help:\"任意: 1 ページの取得件数。\""
 	Next     *string "name:\"next\" help:\"任意: 前回の list 出力の nextPageToken。次ページを取得します。\""
 	Prev     *string "name:\"prev\" help:\"任意: 前回の list 出力の prevPageToken。前ページを取得します。\""
@@ -73,6 +74,7 @@ func (in AutomatedActionListInput) Call(ctx context.Context, api AutomatedAction
 // AutomatedActionReadInput は Read の入力です。
 type AutomatedActionReadInput struct {
 	ID string "arg:\"\" name:\"action-id\" help:\"参照する自動アクション ID。list-automated-actions の出力にある automatedActionId。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -88,6 +90,7 @@ func (in AutomatedActionReadInput) Call(ctx context.Context, api AutomatedAction
 // AutomatedActionDeleteInput は Delete の入力です。
 type AutomatedActionDeleteInput struct {
 	ID string "arg:\"\" name:\"action-id\" help:\"削除する自動アクション ID。list-automated-actions の出力にある automatedActionId。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

@@ -51,6 +51,7 @@ func NewGroupCommands(runtime core.Runtime, factory GroupAPIFactory) GroupComman
 type GroupCreateInput struct {
 	Name        string "name:\"name\" help:\"必須: グループ名。\" required:\"\""
 	Description string "name:\"description\" help:\"必須: グループの説明。空文字列も指定できます。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -66,6 +67,7 @@ func (in GroupCreateInput) Call(ctx context.Context, api GroupAPI, _ core.NoRequ
 // GroupReadInput は Read の入力です。
 type GroupReadInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"list の出力にあるグループ ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -83,6 +85,7 @@ type GroupUpdateInput struct {
 	ID          int    "arg:\"\" name:\"id\" help:\"更新するグループ ID。\""
 	Name        string "name:\"name\" help:\"必須: グループ名。\" required:\"\""
 	Description string "name:\"description\" help:\"必須: グループの説明。空文字列も指定できます。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -98,6 +101,7 @@ func (in GroupUpdateInput) Call(ctx context.Context, api GroupAPI, _ core.NoRequ
 // GroupDeleteInput は Delete の入力です。
 type GroupDeleteInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"削除するグループ ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -113,6 +117,7 @@ func (in GroupDeleteInput) Call(ctx context.Context, api GroupAPI, _ core.NoRequ
 // GroupReadMembershipsInput は ReadMemberships の入力です。
 type GroupReadMembershipsInput struct {
 	GroupID int "arg:\"\" name:\"group-id\" help:\"所属ユーザーを確認するグループ ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -127,8 +132,8 @@ func (in GroupReadMembershipsInput) Call(ctx context.Context, api GroupAPI, _ co
 
 // GroupUpdateMembershipsInput は UpdateMemberships の入力です。
 type GroupUpdateMembershipsInput struct {
-	GroupID                int "arg:\"\" name:\"group-id\" help:\"所属ユーザーを更新するグループ ID。\""
-	core.CustomRequestFlag "set:\"request_help=ユーザー ID の JSON 配列を直接または @path.json で指定します。例: --request '[1,2,3]'\""
+	GroupID                     int "arg:\"\" name:\"group-id\" help:\"所属ユーザーを更新するグループ ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=ユーザー ID の JSON 配列を直接または @path.json で指定します。例: --request '[1,2,3]'\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

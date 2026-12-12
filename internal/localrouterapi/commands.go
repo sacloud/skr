@@ -78,7 +78,7 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は find の入力です。
 type FindInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name  *string   `name:"name" help:"任意: 名前の部分一致検索。値を分割せず1要素の Names に変換します。複数名は --request JSON の Names 配列で指定します。"`
 	Tags  *[]string `name:"tags" sep:"," help:"任意: タグによる絞り込み。カンマ区切りで指定します。"`
 	Count *int      `name:"count" help:"任意: 取得件数。"`
@@ -114,7 +114,7 @@ func (FindInput) Call(ctx context.Context, api API, request *localrouter.FindReq
 
 // ReadInput は read の入力です。
 type ReadInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	ID *int64 `name:"id" help:"必須: ローカルルータ ID。"`
 }
 
@@ -308,7 +308,7 @@ func (UpdateSettingsInput) Call(ctx context.Context, api API, request *UpdateSet
 
 // DeleteInput は delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	ID             *int64 `name:"id" help:"必須: 削除するローカルルータ ID。"`
 	FailIfNotFound *bool  `name:"fail-if-not-found" help:"対象が存在しない場合にエラーにします。"`
 }
@@ -336,7 +336,7 @@ func (DeleteInput) Call(ctx context.Context, api API, request *localrouter.Delet
 
 // HealthStatusInput は health-status の入力です。
 type HealthStatusInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	ID *int64 `name:"id" help:"必須: ローカルルータ ID。"`
 }
 
@@ -360,7 +360,7 @@ func (HealthStatusInput) Call(ctx context.Context, api API, request *localrouter
 
 // MonitorLocalRouterInput は monitor-local-router の入力です。
 type MonitorLocalRouterInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	ID    *int64  `name:"id" help:"必須: ローカルルータ ID。"`
 	Start *string `name:"start" help:"任意: 取得開始時刻 (RFC3339 形式)。未指定時は end の1時間前です。"`
 	End   *string `name:"end" help:"任意: 取得終了時刻 (RFC3339 形式)。未指定時は現在時刻です。"`

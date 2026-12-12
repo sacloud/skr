@@ -45,6 +45,7 @@ func NewWorkflowRevisionCommands(runtime core.Runtime, factory WorkflowRevisionA
 type WorkflowRevisionReadInput struct {
 	WorkflowID     string "arg:\"\" name:\"workflow-id\" help:\"読み取るリビジョンが属するワークフロー ID。\""
 	RevisionNumber int    "arg:\"\" name:\"revision-number\" help:\"読み取るリビジョン番号。list-revisions の出力にある RevisionId。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -61,7 +62,7 @@ func (in WorkflowRevisionReadInput) Call(ctx context.Context, api WorkflowRevisi
 type WorkflowRevisionUpdateAliasInput struct {
 	WorkflowID     string "arg:\"\" name:\"workflow-id\" help:\"エイリアスを設定するリビジョンが属するワークフロー ID。\""
 	RevisionNumber int    "arg:\"\" name:\"revision-number\" help:\"エイリアスを設定するリビジョン番号。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	RevisionAlias *string "name:\"revision-alias\" help:\"設定するエイリアス名。\""
 }
 
@@ -94,6 +95,7 @@ func (in WorkflowRevisionUpdateAliasInput) Call(ctx context.Context, api Workflo
 type WorkflowRevisionDeleteAliasInput struct {
 	WorkflowID     string "arg:\"\" name:\"workflow-id\" help:\"エイリアスを削除するリビジョンが属するワークフロー ID。\""
 	RevisionNumber int    "arg:\"\" name:\"revision-number\" help:\"エイリアスを削除するリビジョン番号。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

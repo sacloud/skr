@@ -80,9 +80,11 @@ EventBus のコマンドも `api/commands/eventbus.json` から `internal/eventb
 
 リクエストを持つ操作では `--request` にインライン JSON または `@path.json` を指定できます。個別フラグを設定した場合は `--request` と併用できません。JSON 経路では個別フラグの必須指定を要求せず、フラグ経路では必須フラグと、少なくとも 1 つのフラグの指定を確認してから SDK を呼び出します。ゾーン必須の操作では、`--request` と個別フラグの両方が省略された実行に対して `--zone` の指定を促すメッセージを返します。検索条件なしの実行 (`--zone` のみ) は有効なため、条件フラグの不足ではなくゾーンの指定を最初に伝えます。IaaS API のトップレベル `Tags` 配列は例外として `--tags` でも指定できますが、JSON 経路での `Tags` 配列も引き続き利用でき、両経路を混在させることはできません。その他の配列、map、union、nullable 値、秘密情報など生成器の単純な型で表現しない入力は `--request` に残します。
 
-`--request` は API の request body を表す引数です ([ADR 0085](../adr/0085-request-flag-scope.md))。query params や path params をマッピングする用途には生成しません。query params を受ける list 操作では個別フラグに入力を統一し、`no_request_flag: true` を指定して `--request` の生成を抑制します。`request_type` は SDK 呼び出しの型として必要なため残し、設定検証で `handwritten`、`request_file_only`、`request_input_transform`、フラグなし操作との併用を拒否します。`no_request_flag` を指定した操作は、フラグからリクエスト型を構築するだけの `Run` を生成し、JSON デコード経路と相互排他チェックを生成しません。IaaS の find は GET にリクエストボディを付けて送る API 形式のため、`FindRequest` JSON は body として維持します。
+`--request` は API の request body を表す引数です ([ADR 0085](../adr/0085-request-flag-scope.md))。query params や path params をマッピングする用途には生成しません。query params を受ける list 操作では個別フラグに入力を統一し、`no_request_flag: true` を指定して `--request` の生成を抑制します。`request_type` は SDK 呼び出しの型として必要なため残し、設定検証で `handwritten`、`request_input`、`request_input_transform`、フラグなし操作との併用を拒否します。`no_request_flag` を指定した操作は、フラグからリクエスト型を構築するだけの `Run` を生成し、JSON デコード経路と相互排他チェックを生成しません。IaaS の find は GET にリクエストボディを付けて送る API 形式のため、`FindRequest` JSON は body として維持します。
 
-秘密情報を含む可能性があり、インライン JSON を引数として受け付けない操作には `request_file_only: true` を指定します。この設定には `request_type` が必要です。`request_optional`、`handwritten`、`flags`、`repeated_flags` との併用は設定検証で拒否します。生成コマンドは `--request` を必須とし、入力値として `@path.json` または `-`（標準入力）だけを受け付けます。JSON の読み込みと SDK 型への変換は既存の Runtime decoder が行います。
+`--request` を生成する操作には、`request_input` を必ず指定します。秘密情報を含む可能性があり、インライン JSON を引数として受け付けない操作には `request_input: protected` を、含まないことを確認した操作には `request_input: plain` を指定します。`request_input` を指定できるのは、`--request` を生成する操作だけです。`request_type` のない操作、`handwritten` の操作、`no_request_flag` の操作に指定すると、設定検証でエラーになります。
+
+`protected` の操作は `--request` を必須とし、入力値として `@path` または `-`（標準入力）だけを受け付けます。`request_optional`、`flags`、`repeated_flags` との併用は設定検証で拒否します。`plain` の操作にこの制約はなく、個別フラグと組み合わせられます。
 
 この規則は生成器の共通設定で扱う入力を対象とします。複雑な操作を JSON 専用と機械的に決めず、主要な作業に必要な値をサービス固有の個別フラグや厳密な反復可能オプションで表現できるか検討します。独自構文を設ける場合はユーザーと合意し、サービスパッケージの実装とテスト、ヘルプ、チュートリアル、ADR、設計文書に記録します。特定サービス向けの構文を他の配列や操作へ自動的に一般化しません。
 
@@ -116,14 +118,16 @@ $ make generate
 
 | 設定 | 生成する内容 |
 |---|---|
-| `request_type` なし | `Request` は `core.NoRequest` を返します。 |
-| `request_type` あり | `core.RequestFlag` を埋め込み、`DecodeRequest` で `--request` の有無と個別フラグとの排他を判定します。未知のフィールドはエラーにし、`--allow-unknown-fields` で無視できます ([ADR 0111](../adr/0111-reject-unknown-request-fields.md))。 |
-| `request_file_only` | `core.ProtectedRequestFlag` を埋め込み、JSON の直接指定を拒否します。 |
-| `decoder` | `core.CustomRequestFlag` を埋め込み、設定の decoder でデコードします。未知のフィールドの扱いは decoder が決めるため、`--allow-unknown-fields` は持ちません。 |
-| `no_request_flag` | `--request` を持たず、個別フラグだけからリクエストを組み立てます。 |
+| `request_type` なし | `Request` は `core.NoRequest` を返します。入力の型には `core.NoRequestJSON` を埋め込みます。 |
+| `request_type` あり、`request_input: plain` | `core.PlainRequestFlag` を埋め込み、`DecodeRequest` で `--request` の有無と個別フラグとの排他を判定します。未知のフィールドはエラーにし、`--allow-unknown-fields` で無視できます ([ADR 0111](../adr/0111-reject-unknown-request-fields.md))。 |
+| `request_input: protected` | `core.ProtectedRequestFlag` を埋め込み、JSON の直接指定を拒否します。 |
+| `decoder` | `core.PlainCustomRequestFlag` (`protected` では `core.ProtectedCustomRequestFlag`) を埋め込み、設定の decoder でデコードします。未知のフィールドの扱いは decoder が決めるため、`--allow-unknown-fields` は持ちません。 |
+| `no_request_flag` | `--request` を持たず、個別フラグだけからリクエストを組み立てます。入力の型には `core.NoRequestJSON` を埋め込みます。 |
 | `request_input_transform` | `DecodeAdjustedRequest` で、デコードの前に入力を加工します。 |
 | `request_help` | `--request` の共通のヘルプの末尾に、kong の変数 `request_help` として追加します。 |
 | `factory_arguments` | `core.BindWithInput` で、入力の値から API クライアントを構築します。 |
+
+`--request` を生成する操作では、`request_input` が必須です。`plain` はリクエストが秘密情報を含まないことの宣言、`protected` は含められることの宣言です。省略時の既定値はなく、書かない設定と、`--request` を生成しない操作に書いた設定は、どちらも検証でエラーになります ([ADR 0113](../adr/0113-declare-request-input.md))。
 
 `request_transform`、`request_input_transform` の関数は、第 1 引数に入力の型へのポインタを受け取ります。`handwritten` の操作は、載せ替えるまで従来の `<操作名>Command` と `Run` を手書きで持ちます。
 

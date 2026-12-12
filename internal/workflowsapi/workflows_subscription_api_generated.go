@@ -38,6 +38,7 @@ func NewWorkflowSubscriptionCommands(runtime core.Runtime, factory WorkflowSubsc
 
 // WorkflowSubscriptionListPlansInput は ListPlans の入力です。
 type WorkflowSubscriptionListPlansInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -52,6 +53,7 @@ func (in WorkflowSubscriptionListPlansInput) Call(ctx context.Context, api Workf
 
 // WorkflowSubscriptionReadInput は Read の入力です。
 type WorkflowSubscriptionReadInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -66,7 +68,7 @@ func (in WorkflowSubscriptionReadInput) Call(ctx context.Context, api WorkflowSu
 
 // WorkflowSubscriptionCreateInput は Create の入力です。
 type WorkflowSubscriptionCreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	PlanId *int "name:\"plan-id\" help:\"契約するプランの ID。list-plans の出力にある ID。\""
 }
 
@@ -97,6 +99,7 @@ func (in WorkflowSubscriptionCreateInput) Call(ctx context.Context, api Workflow
 
 // WorkflowSubscriptionDeleteInput は Delete の入力です。
 type WorkflowSubscriptionDeleteInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

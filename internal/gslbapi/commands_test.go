@@ -26,8 +26,8 @@ import (
 // 入力の型はフラグの値を持つだけの構造体なので、kong を使わずに値を設定して確認します。
 // フラグからのリクエストの組み立ては input_test.go で確認します。
 
-func requestFlag(json string) core.RequestFlag {
-	return core.RequestFlag{Request: &json}
+func requestFlag(json string) core.PlainRequestFlag {
+	return core.PlainRequestFlag{Request: &json}
 }
 
 func TestFindInputRequest(t *testing.T) {
@@ -36,7 +36,7 @@ func TestFindInputRequest(t *testing.T) {
 	// --name は分割せず 1 要素の Names にします
 	require.Equal(t, &gslb.FindRequest{Names: []string{"example"}, Tags: []string{"a", "b"}, Count: 10, From: 20}, request)
 
-	_, err = FindInput{RequestFlag: requestFlag(`{}`), Name: new("example")}.Request()
+	_, err = FindInput{PlainRequestFlag: requestFlag(`{}`), Name: new("example")}.Request()
 	require.ErrorContains(t, err, "併用できません")
 }
 
@@ -48,7 +48,7 @@ func TestReadInputRequest(t *testing.T) {
 	_, err = ReadInput{}.Request()
 	require.ErrorContains(t, err, "--id または --request が必要です")
 
-	_, err = ReadInput{RequestFlag: requestFlag(`{"ID":1}`), ID: new(int64(2))}.Request()
+	_, err = ReadInput{PlainRequestFlag: requestFlag(`{"ID":1}`), ID: new(int64(2))}.Request()
 	require.ErrorContains(t, err, "併用できません")
 }
 
@@ -68,7 +68,7 @@ func TestCreateInputRequest(t *testing.T) {
 		require.ErrorContains(t, err, "--health-check-protocol が必要です")
 	})
 	t.Run("--request とフラグは併用できない", func(t *testing.T) {
-		_, err := CreateInput{RequestFlag: requestFlag(`{"Name":"x"}`), Name: new("x")}.Request()
+		_, err := CreateInput{PlainRequestFlag: requestFlag(`{"Name":"x"}`), Name: new("x")}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 }
@@ -91,7 +91,7 @@ func TestUpdateInputRequest(t *testing.T) {
 		require.ErrorContains(t, err, "更新するフラグが必要です")
 	})
 	t.Run("--request とフラグは併用できない", func(t *testing.T) {
-		_, err := UpdateInput{RequestFlag: requestFlag(`{"ID":123}`), Weighted: new(false)}.Request()
+		_, err := UpdateInput{PlainRequestFlag: requestFlag(`{"ID":123}`), Weighted: new(false)}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 }
@@ -105,7 +105,7 @@ func TestDeleteInputRequest(t *testing.T) {
 	require.ErrorContains(t, err, "--id または --request が必要です")
 
 	// false の指定も「フラグを指定した」として扱います
-	_, err = DeleteInput{RequestFlag: requestFlag(`{"ID":123}`), FailIfNotFound: new(false)}.Request()
+	_, err = DeleteInput{PlainRequestFlag: requestFlag(`{"ID":123}`), FailIfNotFound: new(false)}.Request()
 	require.ErrorContains(t, err, "併用できません")
 }
 

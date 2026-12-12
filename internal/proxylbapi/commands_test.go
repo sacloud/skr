@@ -31,8 +31,8 @@ import (
 // 入力の型はフラグの値を持つだけの構造体なので、kong を使わずに値を設定して確認します。
 // フラグからのリクエストの組み立ては input_test.go で確認します。
 
-func inlineRequest(json string) core.RequestFlag {
-	return core.RequestFlag{Request: &json}
+func inlineRequest(json string) core.PlainRequestFlag {
+	return core.PlainRequestFlag{Request: &json}
 }
 
 // protectedRequestFile は JSON をファイルに書き出し、--request @path の形で返します。
@@ -109,7 +109,7 @@ func TestFindInputRequest(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, &proxylb.FindRequest{}, request)
 
-	_, err = FindInput{RequestFlag: inlineRequest(`{"Names":["x"]}`), Name: new("x")}.Request()
+	_, err = FindInput{PlainRequestFlag: inlineRequest(`{"Names":["x"]}`), Name: new("x")}.Request()
 	require.ErrorContains(t, err, "併用できません")
 }
 
@@ -120,7 +120,7 @@ func TestIDOnlyInputsRequest(t *testing.T) {
 		require.Equal(t, types.ID(123), request.ID)
 		_, err = ReadInput{}.Request()
 		require.ErrorContains(t, err, "--id または --request が必要です")
-		_, err = ReadInput{RequestFlag: inlineRequest(`{"ID":123}`), ID: new(int64(123))}.Request()
+		_, err = ReadInput{PlainRequestFlag: inlineRequest(`{"ID":123}`), ID: new(int64(123))}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 	t.Run("get-certificates", func(t *testing.T) {
@@ -134,7 +134,7 @@ func TestIDOnlyInputsRequest(t *testing.T) {
 		request, err := DeleteCertificatesInput{ID: new(int64(123))}.Request()
 		require.NoError(t, err)
 		require.Equal(t, types.ID(123), request.ID)
-		_, err = DeleteCertificatesInput{RequestFlag: inlineRequest(`{"ID":123}`), ID: new(int64(123))}.Request()
+		_, err = DeleteCertificatesInput{PlainRequestFlag: inlineRequest(`{"ID":123}`), ID: new(int64(123))}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 	t.Run("renew-lets-encrypt-cert", func(t *testing.T) {
@@ -157,7 +157,7 @@ func TestIDOnlyInputsRequest(t *testing.T) {
 		require.Equal(t, &proxylb.DeleteRequest{ID: types.ID(123), FailIfNotFound: true}, request)
 		_, err = DeleteInput{}.Request()
 		require.ErrorContains(t, err, "--id または --request が必要です")
-		_, err = DeleteInput{RequestFlag: inlineRequest(`{"ID":123}`), FailIfNotFound: new(true)}.Request()
+		_, err = DeleteInput{PlainRequestFlag: inlineRequest(`{"ID":123}`), FailIfNotFound: new(true)}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 	t.Run("monitor-connection", func(t *testing.T) {
@@ -170,7 +170,7 @@ func TestIDOnlyInputsRequest(t *testing.T) {
 		require.ErrorContains(t, err, "--id または --request が必要です")
 		_, err = MonitorConnectionInput{ID: new(int64(123)), Start: new("invalid")}.Request()
 		require.ErrorContains(t, err, "RFC3339")
-		_, err = MonitorConnectionInput{RequestFlag: inlineRequest(`{"ID":123}`), Start: new("2026-01-01T00:00:00Z")}.Request()
+		_, err = MonitorConnectionInput{PlainRequestFlag: inlineRequest(`{"ID":123}`), Start: new("2026-01-01T00:00:00Z")}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 }
