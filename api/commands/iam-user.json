@@ -14,7 +14,7 @@
       "request_type": "user.ListParams",
       "request_by_value": true,
       "response_type": "[]v1.User",
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "list-users"
     },
     {
@@ -24,7 +24,7 @@
       "request_type": "user.CreateParams",
       "request_by_value": true,
       "response_type": "*v1.User",
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "create-user"
     },
     {
@@ -57,7 +57,7 @@
           "help": "更新するユーザー ID。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "update-user"
     },
     {
