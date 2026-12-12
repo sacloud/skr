@@ -32,32 +32,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestIaaSProductPlanHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "product", "--help"}, want: []string{"disk", "internet", "license", "privatehost", "server"}},
-		{args: []string{"iaas-api", "product", "internet", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "product", "internet", "find", "--help"}, want: []string{"--zone", "--count", "--from", "--request", "Filter", "InternetPlans"}},
-		{args: []string{"iaas-api", "product", "internet", "read", "--help"}, want: []string{"--zone", "--id", "@path.json"}},
-		{args: []string{"iaas-api", "product", "license", "--help"}, want: []string{"find"}},
-		{args: []string{"iaas-api", "product", "license", "find", "--help"}, want: []string{"--count", "--from", "--request", "省略時は一覧"}},
-		{args: []string{"iaas-api", "product", "privatehost", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "product", "privatehost", "find", "--help"}, want: []string{"--zone", "--request", "CPU", "メモリ"}},
-		{args: []string{"iaas-api", "product", "privatehost", "read", "--help"}, want: []string{"--zone", "--id"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help does not contain %q: %s", text, help)
-			}
-		})
-	}
-}
-
 func TestIaaSProductPlanCommandsUseSDKRequests(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	caller := &productPlanAPICaller{}

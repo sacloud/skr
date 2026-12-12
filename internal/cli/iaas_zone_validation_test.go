@@ -18,23 +18,18 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"strings"
 	"testing"
 
-	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 
 	"github.com/sacloud/skr/internal/apigen"
-	"github.com/sacloud/skr/internal/iaas/archiveapi"
-	"github.com/sacloud/skr/internal/iaas/diskapi"
-	"github.com/sacloud/skr/internal/iaas/diskplanapi"
-	"github.com/sacloud/skr/internal/iaas/internetplanapi"
-	"github.com/sacloud/skr/internal/iaas/packetfilterapi"
-	"github.com/sacloud/skr/internal/iaas/privatehostplanapi"
 	"github.com/sacloud/skr/internal/iaas/serverapi"
-	"github.com/sacloud/skr/internal/iaas/switchapi"
 )
 
+// TestIaaSCommonZoneValidation は、単一ゾーンを対象とする IaaS の生成操作すべてで、
+// 設定の validate_zone が有効であることを確認します。
+// 検証コードの生成と呼び出し順は internal/apigen のテスト、検証の内容は internal/iaas/zones の
+// テストで確認するため、ここでは操作ごとに CLI を起動しません。
 func TestIaaSCommonZoneValidation(t *testing.T) {
 	resources := []struct {
 		name    string
@@ -63,59 +58,6 @@ func TestIaaSCommonZoneValidation(t *testing.T) {
 			if !operation.ValidateZone {
 				require.Fail(t, "common zone validation is not enabled", "%s %s", resource.name, operation.Name)
 			}
-			for _, zone := range []string{"", "all"} {
-				for _, input := range []string{"flags", "JSON", "missing Zone JSON"} {
-					if input == "missing Zone JSON" && zone != "" {
-						continue
-					}
-					t.Run(resource.name+"/"+operation.Name+"/"+input+"/"+zone, func(t *testing.T) {
-						commandLine := newCLI()
-						factoryCalled := false
-						factoryError := func() error {
-							factoryCalled = true
-							return errors.New("unexpected API setup")
-						}
-						commandLine.IaaSAPI.Archive = archiveapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (archiveapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Disk = diskapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (diskapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Product.Disk = diskplanapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (diskplanapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Product.Internet = internetplanapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (internetplanapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.PacketFilter = packetfilterapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (packetfilterapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Product.PrivateHost = privatehostplanapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (privatehostplanapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Server = serverapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (serverapi.API, error) { return nil, factoryError() })
-						commandLine.IaaSAPI.Switch = switchapi.NewCommands(core.Runtime{DecodeRequest: decodeRequest}, func() (switchapi.API, error) { return nil, factoryError() })
-						args := append([]string{"iaas-api"}, strings.Fields(resource.command)...)
-						args = append(args, strings.ToLower(operation.Name))
-						switch input {
-						case "missing Zone JSON":
-							args = append(args, "--request", `{}`)
-						case "JSON":
-							args = append(args, "--request", `{"Zone":"`+zone+`"}`)
-						default:
-							args = append(args, "--zone", zone)
-							for _, flag := range operation.Flags {
-								if !flag.Required || flag.Name == "zone" {
-									continue
-								}
-								value := "1"
-								if flag.Type == "string" {
-									value = "example"
-								}
-								args = append(args, "--"+flag.Name, value)
-							}
-						}
-						var stdout, stderr bytes.Buffer
-						code := runCLI(args, &stdout, &stderr, commandLine)
-						want := "Zone が必要です (--request JSON も指定できます)\n"
-						if zone == "all" {
-							want = "Zone に \"all\" は指定できません。検索対象のゾーン名を指定してください\n"
-						}
-						require.Equal(t, 1, code, "common zone error %q before API setup", want)
-						require.Empty(t, stdout, "common zone error should not write output")
-						require.Equal(t, want, stderr.String(), "common zone error for %v", args)
-						require.False(t, factoryCalled, "the API factory should not be called before zone validation")
-					})
-				}
-			}
 		}
 	}
 }
@@ -125,7 +67,7 @@ func TestServerBootCommonZoneValidation(t *testing.T) {
 		t.Run(zone, func(t *testing.T) {
 			commandLine := newCLI()
 			factoryCalled := false
-			commandLine.IaaSAPI.Server = serverapi.NewCommands(core.Runtime{}, func() (serverapi.API, error) {
+			commandLine.IaaSAPI.Server = serverapi.NewCommands(apiRuntime(), func() (serverapi.API, error) {
 				factoryCalled = true
 				return nil, errors.New("unexpected API setup")
 			})

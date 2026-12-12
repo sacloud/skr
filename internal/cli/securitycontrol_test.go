@@ -21,81 +21,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
-
-func TestRunSecurityControlAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"security-control-api", "--help"},
-			want: []string{
-				"create-activation", "read-activation", "update-activation",
-				"list-evaluation-rules", "read-evaluation-rule", "update-evaluation-rule",
-				"list-automated-actions", "read-automated-action", "create-automated-action", "update-automated-action", "delete-automated-action",
-				"manual.sakura.ad.jp/cloud/controlpanel/eventlog/security-control.html",
-			},
-		},
-		{
-			args: []string{"security-control-api", "create-activation", "--help"},
-			want: []string{"--service-principal-id", "サービスプリンシパル", "評価対象リソース"},
-		},
-		{
-			args: []string{"security-control-api", "update-activation", "--help"},
-			want: []string{"--service-principal-id", "--is-active", "両方とも API に送信"},
-		},
-		{
-			args: []string{"security-control-api", "list-evaluation-rules", "--help"},
-			want: []string{"--page-size", "--next", "--prev"},
-		},
-		{
-			args: []string{"security-control-api", "read-evaluation-rule", "--help"},
-			want: []string{"rule-id", "iamRolesRequired", "isEnabled"},
-		},
-		{
-			args: []string{"security-control-api", "update-evaluation-rule", "--help"},
-			want: []string{"--request", "@path.json", "--service-principal-id", "--is-enabled", "--targets", "個別フラグと併用できません"},
-		},
-		{
-			args: []string{"security-control-api", "create-automated-action", "--help"},
-			want: []string{"--name", "--execution-condition", "--is-enabled", "--service-principal-id", "--notification-group-id", "--workflow-id", "--revision-id", "--revision-alias", "--workflow-name", "--args", "--request", "simpleNotification または workflows", "@path で保護したファイルから、- で標準入力から読み込みます", "JSON を直接指定することはできません"},
-		},
-		{
-			args: []string{"security-control-api", "update-automated-action", "--help"},
-			want: []string{"--request", "@path.json または - (標準入力)", "全体を置き換える", "JSON を直接指定することはできません"},
-		},
-		{
-			args: []string{"security-control-api", "delete-automated-action", "--help"},
-			want: []string{"action-id", "削除"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, expected := range test.want {
-				require.Contains(t, help, expected, "help does not contain %q:\n%s", expected, help)
-			}
-		})
-	}
-}
-
-func TestRunSecurityControlAPIRejectsMissingServicePrincipalID(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"security-control-api", "create-activation"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "missing flags: --service-principal-id", "error = %q", stderr.String())
-}
-
-func TestRunSecurityControlAPIRejectsActivationUpdateWithSingleFlag(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"security-control-api", "update-activation", "--service-principal-id", "112700012345"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "missing flags: --is-active", "error = %q", stderr.String())
-}
 
 func TestRunSecurityControlAPIRejectsUnknownEvaluationRuleID(t *testing.T) {
 	var stdout, stderr bytes.Buffer

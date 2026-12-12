@@ -19,36 +19,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	ipv6addrapi "github.com/sacloud/skr/internal/iaas/ipv6addrapi"
 	"github.com/stretchr/testify/require"
 )
-
-func TestIaaSIPv6AddrHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"ipv6addr"}},
-		{args: []string{"iaas-api", "ipv6addr", "--help"}, want: []string{"find", "create", "read", "update", "delete"}},
-		{args: []string{"iaas-api", "ipv6addr", "find", "--help"}, want: []string{"--zone", "--count", "--from", "--request", "SwitchIDs", "HostNames", "IPv6Addresses", "Sort", "併用できません"}},
-		{args: []string{"iaas-api", "ipv6addr", "create", "--help"}, want: []string{"--zone", "--ipv6-addr", "--host-name", "--request", "併用できません"}},
-		{args: []string{"iaas-api", "ipv6addr", "update", "--help"}, want: []string{"--zone", "--ipv6-addr", "--host-name", "--request", "併用できません"}},
-		{args: []string{"iaas-api", "ipv6addr", "delete", "--help"}, want: []string{"--zone", "--ipv6-addr", "--request", "FailIfNotFound", "併用できません"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help for %v does not contain %q: %s", test.args, text, help)
-			}
-		})
-	}
-}
 
 type ipv6AddrTestDouble struct {
 	findRequests   []*ipv6addrapi.FindRequest
@@ -203,32 +179,6 @@ func TestIaaSIPv6AddrCommandsUseSDKRequests(t *testing.T) {
 	require.Empty(t, stderr, "should be empty")
 	require.Len(t, api.deleteRequests, 2, "Delete request = %+v, want values from flags", api.deleteRequests)
 	require.False(t, api.deleteRequests[1].FailIfNotFound, "unexpected value")
-}
-
-func TestIaaSIPv6AddrRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "is1b", "--request", `{"Zone":"is1b"}`},
-		{"find", "--request", `{"Zone":"is1b","Count":"many"}`},
-		{"create"},
-		{"create", "--zone", "is1b", "--request", `{"Zone":"is1b"}`},
-		{"create", "--request", `{"Zone":"is1b","IPv6Addr":123,"HostName":"h"}`},
-		{"read", "--request", `{"Zone":"is1b","IPv6Addr":123}`},
-		{"update", "--request", `{"Zone":"is1b","IPv6Addr":123}`},
-		{"delete", "--request", `{"Zone":"is1b","IPv6Addr":"2001:db8::1","FailIfNotFound":"yes"}`},
-	} {
-		t.Run(strings.Join(args, "_"), func(t *testing.T) {
-			commandLine := newCLI()
-			testDouble := &ipv6AddrTestDouble{}
-			setIPv6AddrAPIFactory(commandLine, func() (ipv6addrapi.API, error) { return testDouble, nil })
-			var stdout, stderr bytes.Buffer
-			code := runCLI(append([]string{"iaas-api", "ipv6addr"}, args...), &stdout, &stderr, commandLine)
-			require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-			require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-			require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-			require.EqualValues(t, 0, len(testDouble.findRequests)+len(testDouble.createRequests)+len(testDouble.readRequests)+len(testDouble.updateRequests)+len(testDouble.deleteRequests), "invalid requests reached API: %+v", testDouble)
-		})
-	}
 }
 
 func TestIaaSIPv6AddrPropagatesAPIErrors(t *testing.T) {

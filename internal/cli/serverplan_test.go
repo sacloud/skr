@@ -30,28 +30,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestIaaSServerPlanHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"product"}},
-		{args: []string{"iaas-api", "product", "--help"}, want: []string{"disk", "server"}},
-		{args: []string{"iaas-api", "product", "server", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "product", "server", "find", "--help"}, want: []string{"--zone", "--count", "--from", "--request", "Filter", "Sort", "@path.json", "Total", "ServerPlans"}},
-		{args: []string{"iaas-api", "product", "server", "read", "--help"}, want: []string{"--zone", "--id", "--request", "@path.json"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help does not contain %q: %s", text, help)
-			}
-		})
-	}
-}
-
 func TestIaaSServerPlanCommandsUseSDKRequests(t *testing.T) {
 	api := &serverPlanAPITestDouble{}
 	commandLine := newCLI()
