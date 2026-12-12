@@ -94,27 +94,6 @@ func TestIaaSArchiveCommandsUseSDKRequests(t *testing.T) {
 	require.EqualValues(t, types.ID(123), api.readRequest.ID, "unexpected value")
 }
 
-func TestIaaSArchiveJSONUnknownFieldsAndTrailingValues(t *testing.T) {
-	api := &archiveAPITestDouble{}
-	commandLine := newCLI()
-	setArchiveAPIFactory(commandLine, func() (archiveapi.API, error) { return api, nil })
-
-	var stdout, stderr bytes.Buffer
-	code := runCLI([]string{"iaas-api", "archive", "find", "--request", `{"Zone":"test-zone","Unknown":"ignored"}`}, &stdout, &stderr, commandLine)
-	require.Equal(t, 0, code, "unknown JSON field: code %d, stderr %q, requests %+v", code, stderr.String(), api.findRequests)
-	require.EqualValues(t, 0, stderr.Len(), "unexpected value")
-	require.Len(t, api.findRequests, 1, "unexpected length")
-	require.Equal(t, "test-zone", api.findRequests[0].Zone, "unexpected value")
-
-	stdout.Reset()
-	stderr.Reset()
-	code = runCLI([]string{"iaas-api", "archive", "find", "--request", `{"Zone":"test-zone"} {}`}, &stdout, &stderr, commandLine)
-	require.NotEqual(t, 0, code, "trailing JSON value: code %d, stdout %q, stderr %q, requests %+v", code, stdout.String(), stderr.String(), api.findRequests)
-	require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-	require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	require.Len(t, api.findRequests, 1, "unexpected length")
-}
-
 func TestIaaSArchivePropagatesAPIErrors(t *testing.T) {
 	api := &archiveAPITestDouble{findErr: errors.New("archive API failure")}
 	commandLine := newCLI()

@@ -94,12 +94,12 @@ func NewCommonServiceItemAPI(trace bool, providerClass string) (CommonServiceIte
 // SetCreateRequestProviderInput は --provider-class の値を作成リクエスト JSON の Provider に設定します。
 // API の作成リクエストでは Provider が必須のため、デコードの前に入力 JSON に設定します。
 // 入力は --request の値 (@path、-、インライン JSON) です。
-func SetCreateRequestProviderInput(command *CommonServiceItemCreateCommand, input string) (string, error) {
+func SetCreateRequestProviderInput(command *CommonServiceItemCreateInput, input string) (string, error) {
 	return setRequestProviderInput(input, v1.ProviderClass(command.ProviderClass))
 }
 
 // SetUpdateRequestProviderInput は --provider-class の値を更新リクエスト JSON の Provider に設定します。
-func SetUpdateRequestProviderInput(command *CommonServiceItemUpdateCommand, input string) (string, error) {
+func SetUpdateRequestProviderInput(command *CommonServiceItemUpdateInput, input string) (string, error) {
 	return setRequestProviderInput(input, v1.ProviderClass(command.ProviderClass))
 }
 
@@ -110,14 +110,13 @@ func setRequestProviderInput(input string, providerClass v1.ProviderClass) (stri
 	if err != nil {
 		return "", err
 	}
-	var request struct {
-		CommonServiceItem json.RawMessage `json:"CommonServiceItem"`
-	}
+	// CommonServiceItem 以外のフィールドも保持し、未知のフィールドの検査をデコードに任せます
+	var request map[string]json.RawMessage
 	if err := json.Unmarshal(data, &request); err != nil {
 		return "", fmt.Errorf("decode request JSON: %w", err)
 	}
 	var item map[string]json.RawMessage
-	if err := json.Unmarshal(request.CommonServiceItem, &item); err != nil {
+	if err := json.Unmarshal(request["CommonServiceItem"], &item); err != nil {
 		return "", fmt.Errorf("decode CommonServiceItem: %w", err)
 	}
 	if item == nil {
@@ -130,7 +129,10 @@ func setRequestProviderInput(input string, providerClass v1.ProviderClass) (stri
 		return "", fmt.Errorf("encode EventBus provider: %w", err)
 	}
 	item["Provider"] = provider
-	request.CommonServiceItem, err = json.Marshal(item)
+	if request == nil {
+		request = map[string]json.RawMessage{}
+	}
+	request["CommonServiceItem"], err = json.Marshal(item)
 	if err != nil {
 		return "", fmt.Errorf("encode CommonServiceItem: %w", err)
 	}

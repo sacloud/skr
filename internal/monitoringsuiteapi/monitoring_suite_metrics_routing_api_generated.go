@@ -6,7 +6,7 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
@@ -14,11 +14,11 @@ import (
 )
 
 type MetricsRoutingCommands struct {
-	List   MetricsRoutingListCommand   "cmd:\"\" name:\"list-metric-routings\" help:\"メトリクスルーティングを一覧表示します。Publisher や種別、リソースで絞り込めます。\""
-	Create MetricsRoutingCreateCommand "cmd:\"\" name:\"create-metric-routing\" help:\"メトリクスルーティングを作成します。Publisher からメトリクスストレージへメトリクスを転送します。\""
-	Read   MetricsRoutingReadCommand   "cmd:\"\" name:\"read-metric-routing\" help:\"メトリクスルーティングを 1 件読み取ります。\""
-	Update MetricsRoutingUpdateCommand "cmd:\"\" name:\"patch-metric-routing\" help:\"メトリクスルーティングを部分更新します。指定した項目だけをリクエストに含めます。\""
-	Delete MetricsRoutingDeleteCommand "cmd:\"\" name:\"delete-metric-routing\" help:\"メトリクスルーティングを削除します。削除前に対象 ID を確認してください。\""
+	List   core.Command[MetricsRoutingAPI, *monitoringsuite.MetricsRoutingsListParams, MetricsRoutingListInput]    "cmd:\"\" name:\"list-metric-routings\" help:\"メトリクスルーティングを一覧表示します。Publisher や種別、リソースで絞り込めます。\""
+	Create core.Command[MetricsRoutingAPI, *monitoringsuite.MetricsRoutingCreateParams, MetricsRoutingCreateInput] "cmd:\"\" name:\"create-metric-routing\" help:\"メトリクスルーティングを作成します。Publisher からメトリクスストレージへメトリクスを転送します。\""
+	Read   core.Command[MetricsRoutingAPI, core.NoRequest, MetricsRoutingReadInput]                                "cmd:\"\" name:\"read-metric-routing\" help:\"メトリクスルーティングを 1 件読み取ります。\""
+	Update core.Command[MetricsRoutingAPI, *monitoringsuite.MetricsRoutingUpdateParams, MetricsRoutingUpdateInput] "cmd:\"\" name:\"patch-metric-routing\" help:\"メトリクスルーティングを部分更新します。指定した項目だけをリクエストに含めます。\""
+	Delete core.Command[MetricsRoutingAPI, core.NoRequest, MetricsRoutingDeleteInput]                              "cmd:\"\" name:\"delete-metric-routing\" help:\"メトリクスルーティングを削除します。削除前に対象 ID を確認してください。\""
 }
 
 type MetricsRoutingAPI interface {
@@ -33,226 +33,177 @@ type MetricsRoutingAPIFactory func() (MetricsRoutingAPI, error)
 
 func NewMetricsRoutingCommands(runtime core.Runtime, factory MetricsRoutingAPIFactory) MetricsRoutingCommands {
 	var commands MetricsRoutingCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type MetricsRoutingListCommand struct {
+// MetricsRoutingListInput は List の入力です。
+type MetricsRoutingListInput struct {
 	Count         *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From          *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	PublisherCode *string "name:\"publisher-code\" help:\"任意: Publisher コードで絞り込みます。list-publishers で確認できます。\""
 	ResourceID    *int64  "name:\"resource-id\" help:\"任意: 対象リソース ID で絞り込みます。\""
 	Variant       *string "name:\"variant\" help:\"任意: ルーティングの種別で絞り込みます。\""
-	factory       MetricsRoutingAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *MetricsRoutingListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsRoutingListInput) Request() (*monitoringsuite.MetricsRoutingsListParams, error) {
 	request := &monitoringsuite.MetricsRoutingsListParams{}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.PublisherCode != nil {
-		request.PublisherCode = c.PublisherCode
+	if in.PublisherCode != nil {
+		request.PublisherCode = in.PublisherCode
 	}
-	if c.ResourceID != nil {
-		request.ResourceID = c.ResourceID
+	if in.ResourceID != nil {
+		request.ResourceID = in.ResourceID
 	}
-	if c.Variant != nil {
-		request.Variant = c.Variant
+	if in.Variant != nil {
+		request.Variant = in.Variant
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type MetricsRoutingCreateCommand struct {
-	Request          *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Call は API を呼び出します。
+func (in MetricsRoutingListInput) Call(ctx context.Context, api MetricsRoutingAPI, request *monitoringsuite.MetricsRoutingsListParams) (any, error) {
+	return api.List(ctx, *request)
+}
+
+// MetricsRoutingCreateInput は Create の入力です。
+type MetricsRoutingCreateInput struct {
+	core.RequestFlag
 	PublisherCode    *string "name:\"publisher-code\" help:\"必須: Publisher コード。list-publishers で確認できます。\""
 	ResourceID       *string "name:\"resource-id\" help:\"任意: 対象リソースの ID。指定しない場合はアカウント全体が対象です。\""
 	Variant          *string "name:\"variant\" help:\"必須: ルーティングの種別。Publisher の対応する種別を指定します。\""
 	MetricsStorageID *string "name:\"metrics-storage-id\" help:\"必須: 転送先のメトリクスストレージのリソース ID。\""
-	factory          MetricsRoutingAPIFactory
-	runtime          core.Runtime
 }
 
-func (c *MetricsRoutingCreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsRoutingCreateInput) Request() (*monitoringsuite.MetricsRoutingCreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.PublisherCode != nil
-	flagsSet = flagsSet || c.ResourceID != nil
-	flagsSet = flagsSet || c.Variant != nil
-	flagsSet = flagsSet || c.MetricsStorageID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.PublisherCode != nil
+	flagsSet = flagsSet || in.ResourceID != nil
+	flagsSet = flagsSet || in.Variant != nil
+	flagsSet = flagsSet || in.MetricsStorageID != nil
 	request := &monitoringsuite.MetricsRoutingCreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.PublisherCode == nil {
-			return fmt.Errorf("--publisher-code が必要です")
+		if in.PublisherCode == nil {
+			return nil, fmt.Errorf("--publisher-code が必要です")
 		}
-		if c.PublisherCode != nil {
-			request.PublisherCode = *c.PublisherCode
+		if in.PublisherCode != nil {
+			request.PublisherCode = *in.PublisherCode
 		}
-		if c.ResourceID != nil {
-			request.ResourceID = c.ResourceID
+		if in.ResourceID != nil {
+			request.ResourceID = in.ResourceID
 		}
-		if c.Variant == nil {
-			return fmt.Errorf("--variant が必要です")
+		if in.Variant == nil {
+			return nil, fmt.Errorf("--variant が必要です")
 		}
-		if c.Variant != nil {
-			request.Variant = *c.Variant
+		if in.Variant != nil {
+			request.Variant = *in.Variant
 		}
-		if c.MetricsStorageID == nil {
-			return fmt.Errorf("--metrics-storage-id が必要です")
+		if in.MetricsStorageID == nil {
+			return nil, fmt.Errorf("--metrics-storage-id が必要です")
 		}
-		if c.MetricsStorageID != nil {
-			request.MetricsStorageID = *c.MetricsStorageID
+		if in.MetricsStorageID != nil {
+			request.MetricsStorageID = *in.MetricsStorageID
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type MetricsRoutingReadCommand struct {
-	UID     uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取るメトリクスルーティングの UID。list-metric-routings の出力にある UID。\""
-	factory MetricsRoutingAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in MetricsRoutingCreateInput) Call(ctx context.Context, api MetricsRoutingAPI, request *monitoringsuite.MetricsRoutingCreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *MetricsRoutingReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.UID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// MetricsRoutingReadInput は Read の入力です。
+type MetricsRoutingReadInput struct {
+	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取るメトリクスルーティングの UID。list-metric-routings の出力にある UID。\""
 }
 
-type MetricsRoutingUpdateCommand struct {
-	UID              uuid.UUID "arg:\"\" name:\"uid\" help:\"更新するメトリクスルーティングの UID。\""
-	Request          *string   "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	PublisherCode    *string   "name:\"publisher-code\" help:\"任意: Publisher コード。省略するとリクエストに含まれません。\""
-	ResourceID       *string   "name:\"resource-id\" help:\"任意: 対象リソースの ID。省略するとリクエストに含まれません。\""
-	Variant          *string   "name:\"variant\" help:\"任意: ルーティングの種別。省略するとリクエストに含まれません。\""
-	MetricsStorageID *string   "name:\"metrics-storage-id\" help:\"任意: 転送先のメトリクスストレージのリソース ID。省略するとリクエストに含まれません。\""
-	factory          MetricsRoutingAPIFactory
-	runtime          core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsRoutingReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *MetricsRoutingUpdateCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in MetricsRoutingReadInput) Call(ctx context.Context, api MetricsRoutingAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.UID)
+}
+
+// MetricsRoutingUpdateInput は Update の入力です。
+type MetricsRoutingUpdateInput struct {
+	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"更新するメトリクスルーティングの UID。\""
+	core.RequestFlag
+	PublisherCode    *string "name:\"publisher-code\" help:\"任意: Publisher コード。省略するとリクエストに含まれません。\""
+	ResourceID       *string "name:\"resource-id\" help:\"任意: 対象リソースの ID。省略するとリクエストに含まれません。\""
+	Variant          *string "name:\"variant\" help:\"任意: ルーティングの種別。省略するとリクエストに含まれません。\""
+	MetricsStorageID *string "name:\"metrics-storage-id\" help:\"任意: 転送先のメトリクスストレージのリソース ID。省略するとリクエストに含まれません。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsRoutingUpdateInput) Request() (*monitoringsuite.MetricsRoutingUpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.PublisherCode != nil
-	flagsSet = flagsSet || c.ResourceID != nil
-	flagsSet = flagsSet || c.Variant != nil
-	flagsSet = flagsSet || c.MetricsStorageID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.PublisherCode != nil
+	flagsSet = flagsSet || in.ResourceID != nil
+	flagsSet = flagsSet || in.Variant != nil
+	flagsSet = flagsSet || in.MetricsStorageID != nil
 	request := &monitoringsuite.MetricsRoutingUpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.PublisherCode != nil {
-			request.PublisherCode = c.PublisherCode
+		if in.PublisherCode != nil {
+			request.PublisherCode = in.PublisherCode
 		}
-		if c.ResourceID != nil {
-			request.ResourceID = c.ResourceID
+		if in.ResourceID != nil {
+			request.ResourceID = in.ResourceID
 		}
-		if c.Variant != nil {
-			request.Variant = c.Variant
+		if in.Variant != nil {
+			request.Variant = in.Variant
 		}
-		if c.MetricsStorageID != nil {
-			request.MetricsStorageID = c.MetricsStorageID
+		if in.MetricsStorageID != nil {
+			request.MetricsStorageID = in.MetricsStorageID
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.UID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type MetricsRoutingDeleteCommand struct {
-	UID     uuid.UUID "arg:\"\" name:\"uid\" help:\"削除するメトリクスルーティングの UID。\""
-	factory MetricsRoutingAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in MetricsRoutingUpdateInput) Call(ctx context.Context, api MetricsRoutingAPI, request *monitoringsuite.MetricsRoutingUpdateParams) (any, error) {
+	return api.Update(ctx, in.UID, *request)
 }
 
-func (c *MetricsRoutingDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.UID)
+// MetricsRoutingDeleteInput は Delete の入力です。
+type MetricsRoutingDeleteInput struct {
+	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"削除するメトリクスルーティングの UID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsRoutingDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in MetricsRoutingDeleteInput) Call(ctx context.Context, api MetricsRoutingAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.UID)
 }

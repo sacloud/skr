@@ -5,16 +5,15 @@ package securitycontrolapi
 
 import (
 	"context"
-	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type ActivationCommands struct {
-	Create ActivationCreateCommand "cmd:\"\" name:\"create-activation\" help:\"現在のプロジェクトでセキュリティコントロールを有効化します。評価対象リソースへのアクセス権限を付与するサービスプリンシパル ID を指定します。有効化の状態は read-activation で確認できます。\""
-	Read   ActivationReadCommand   "cmd:\"\" name:\"read-activation\" help:\"現在のプロジェクトのセキュリティコントロール有効化の状態を読み取ります。servicePrincipalId、isActive、automatedActionLimit を出力します。automatedActionLimit は登録可能な自動アクションの最大数です。\""
-	Update ActivationUpdateCommand "cmd:\"\" name:\"update-activation\" help:\"セキュリティコントロールのサービスプリンシパルと有効状態を更新します。servicePrincipalId と is-active は両方とも API に送信されるため、両方を指定してください。\""
+	Create core.Command[ActivationAPI, core.NoRequest, ActivationCreateInput] "cmd:\"\" name:\"create-activation\" help:\"現在のプロジェクトでセキュリティコントロールを有効化します。評価対象リソースへのアクセス権限を付与するサービスプリンシパル ID を指定します。有効化の状態は read-activation で確認できます。\""
+	Read   core.Command[ActivationAPI, core.NoRequest, ActivationReadInput]   "cmd:\"\" name:\"read-activation\" help:\"現在のプロジェクトのセキュリティコントロール有効化の状態を読み取ります。servicePrincipalId、isActive、automatedActionLimit を出力します。automatedActionLimit は登録可能な自動アクションの最大数です。\""
+	Update core.Command[ActivationAPI, core.NoRequest, ActivationUpdateInput] "cmd:\"\" name:\"update-activation\" help:\"セキュリティコントロールのサービスプリンシパルと有効状態を更新します。servicePrincipalId と is-active は両方とも API に送信されるため、両方を指定してください。\""
 }
 
 type ActivationAPI interface {
@@ -27,83 +26,53 @@ type ActivationAPIFactory func() (ActivationAPI, error)
 
 func NewActivationCommands(runtime core.Runtime, factory ActivationAPIFactory) ActivationCommands {
 	var commands ActivationCommands
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
 	return commands
 }
 
-type ActivationCreateCommand struct {
+// ActivationCreateInput は Create の入力です。
+type ActivationCreateInput struct {
 	ServicePrincipalID string "name:\"service-principal-id\" help:\"必須: プロジェクトに紐づけるサービスプリンシパル ID。評価対象リソースへのアクセス権限を付与します。例: 112700012345\" required:\"\""
-	factory            ActivationAPIFactory
-	runtime            core.Runtime
 }
 
-func (c *ActivationCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), c.ServicePrincipalID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ActivationCreateInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type ActivationReadCommand struct {
-	factory ActivationAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ActivationCreateInput) Call(ctx context.Context, api ActivationAPI, _ core.NoRequest) (any, error) {
+	return api.Create(ctx, in.ServicePrincipalID)
 }
 
-func (c *ActivationReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// ActivationReadInput は Read の入力です。
+type ActivationReadInput struct {
 }
 
-type ActivationUpdateCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ActivationReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in ActivationReadInput) Call(ctx context.Context, api ActivationAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx)
+}
+
+// ActivationUpdateInput は Update の入力です。
+type ActivationUpdateInput struct {
 	ServicePrincipalID string "name:\"service-principal-id\" help:\"必須: プロジェクトに紐づけるサービスプリンシパル ID。評価対象リソースへのアクセス権限を付与します。例: 112700012345\" required:\"\""
 	IsActive           bool   "name:\"is-active\" help:\"必須: true の場合、セキュリティコントロールを有効化します。false の場合は無効化します。\" required:\"\""
-	factory            ActivationAPIFactory
-	runtime            core.Runtime
 }
 
-func (c *ActivationUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ServicePrincipalID, c.IsActive)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ActivationUpdateInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in ActivationUpdateInput) Call(ctx context.Context, api ActivationAPI, _ core.NoRequest) (any, error) {
+	return api.Update(ctx, in.ServicePrincipalID, in.IsActive)
 }

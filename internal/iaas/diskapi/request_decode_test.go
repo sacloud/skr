@@ -18,12 +18,11 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
-func TestCreateRejectsUnsupportedJSONFieldsBeforeCallingAPI(t *testing.T) {
+func TestCreateRejectsUnsupportedJSONFields(t *testing.T) {
 	tests := []struct {
 		name  string
 		input string
@@ -36,29 +35,14 @@ func TestCreateRejectsUnsupportedJSONFieldsBeforeCallingAPI(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			factoryCalls := 0
-			command := &CreateCommand{
-				Request: &tt.input,
-				runtime: core.Runtime{
-					DecodeRequest: func(input string, target any) error {
-						return json.Unmarshal([]byte(input), target)
-					},
-				},
-				factory: func() (API, error) {
-					factoryCalls++
-					return nil, nil
-				},
-			}
-
-			err := command.Run(&kong.Context{})
+			err := json.Unmarshal([]byte(tt.input), &CreateRequest{})
 
 			require.ErrorContains(t, err, tt.field)
-			require.Zero(t, factoryCalls)
 		})
 	}
 }
 
-func TestUpdateRejectsUnsupportedJSONFieldsBeforeCallingAPI(t *testing.T) {
+func TestUpdateRejectsUnsupportedJSONFields(t *testing.T) {
 	tests := []struct {
 		name  string
 		input string
@@ -70,24 +54,16 @@ func TestUpdateRejectsUnsupportedJSONFieldsBeforeCallingAPI(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			factoryCalls := 0
-			command := &UpdateCommand{
-				Request: &tt.input,
-				runtime: core.Runtime{
-					DecodeRequest: func(input string, target any) error {
-						return json.Unmarshal([]byte(input), target)
-					},
-				},
-				factory: func() (API, error) {
-					factoryCalls++
-					return nil, nil
-				},
-			}
-
-			err := command.Run(&kong.Context{})
+			err := json.Unmarshal([]byte(tt.input), &UpdateRequest{})
 
 			require.ErrorContains(t, err, tt.field)
-			require.Zero(t, factoryCalls)
 		})
 	}
+}
+
+func TestRequestsRejectUnknownJSONFields(t *testing.T) {
+	// 独自のデコードを持つ型でも、--request の未知のフィールドの検査が効くことを確認します
+	require.ErrorContains(t, core.DecodeStrictRequest(`{"Zone":"is1b","Unknown":"value"}`, &CreateRequest{}), "Unknown")
+	require.ErrorContains(t, core.DecodeStrictRequest(`{"Zone":"is1b","ID":123,"Unknown":"value"}`, &UpdateRequest{}), "Unknown")
+	require.NoError(t, core.DecodeStrictRequest(`{"Zone":"is1b","Name":"disk"}`, &CreateRequest{}))
 }

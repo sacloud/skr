@@ -6,18 +6,18 @@ package secretmanagerapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/secretmanager/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type VaultCommands struct {
-	List   VaultListCommand   "cmd:\"\" name:\"list-vaults\" help:\"シークレット保管庫 (Vault) を一覧表示します。--count と --from でページングできます。\""
-	Read   VaultReadCommand   "cmd:\"\" name:\"read-vault\" help:\"ID を指定してシークレット保管庫 (Vault) を読み取ります。\""
-	Create VaultCreateCommand "cmd:\"\" name:\"create-vault\" help:\"シークレット保管庫 (Vault) を作成します。Vault 単位で課金が行われ、Vault が作成されてから削除されるまでの間課金されます。--kms-key-id にはシークレットの暗号化に使う既存の KMS キー ID を指定します。Tags は --request JSON でのみ指定できます。\""
-	Update VaultUpdateCommand "cmd:\"\" name:\"update-vault\" help:\"シークレット保管庫 (Vault) の名前、説明、タグを更新します。--name が必須です。Description は指定した場合だけリクエストに含まれます。Tags は常にリクエストに含まれ、個別フラグのみでの更新では null (タグのクリア) として送信されます。タグを設定・維持する場合は --request JSON で Tags を指定してください。\""
-	Delete VaultDeleteCommand "cmd:\"\" name:\"delete-vault\" help:\"ID を指定してシークレット保管庫 (Vault) を削除します。削除前に対象 ID を確認してください。\""
+	List   core.Command[VaultAPI, core.NoRequest, VaultListInput]                     "cmd:\"\" name:\"list-vaults\" help:\"シークレット保管庫 (Vault) を一覧表示します。--count と --from でページングできます。\""
+	Read   core.Command[VaultAPI, core.NoRequest, VaultReadInput]                     "cmd:\"\" name:\"read-vault\" help:\"ID を指定してシークレット保管庫 (Vault) を読み取ります。\""
+	Create core.Command[VaultAPI, *secretmanager.CreateVaultParams, VaultCreateInput] "cmd:\"\" name:\"create-vault\" help:\"シークレット保管庫 (Vault) を作成します。Vault 単位で課金が行われ、Vault が作成されてから削除されるまでの間課金されます。--kms-key-id にはシークレットの暗号化に使う既存の KMS キー ID を指定します。Tags は --request JSON でのみ指定できます。\""
+	Update core.Command[VaultAPI, *secretmanager.UpdateVaultParams, VaultUpdateInput] "cmd:\"\" name:\"update-vault\" help:\"シークレット保管庫 (Vault) の名前、説明、タグを更新します。--name が必須です。Description は指定した場合だけリクエストに含まれます。Tags は常にリクエストに含まれ、個別フラグのみでの更新では null (タグのクリア) として送信されます。タグを設定・維持する場合は --request JSON で Tags を指定してください。\""
+	Delete core.Command[VaultAPI, core.NoRequest, VaultDeleteInput]                   "cmd:\"\" name:\"delete-vault\" help:\"ID を指定してシークレット保管庫 (Vault) を削除します。削除前に対象 ID を確認してください。\""
 }
 
 type VaultAPI interface {
@@ -32,192 +32,143 @@ type VaultAPIFactory func() (VaultAPI, error)
 
 func NewVaultCommands(runtime core.Runtime, factory VaultAPIFactory) VaultCommands {
 	var commands VaultCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type VaultListCommand struct {
-	Count   *int "name:\"count\" help:\"任意: 1 ページの取得件数。\""
-	From    *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory VaultAPIFactory
-	runtime core.Runtime
+// VaultListInput は List の入力です。
+type VaultListInput struct {
+	Count *int "name:\"count\" help:\"任意: 1 ページの取得件数。\""
+	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 }
 
-func (c *VaultListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in VaultListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type VaultReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"list-vaults の出力にある Vault のリソース ID。\""
-	factory VaultAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in VaultListInput) Call(ctx context.Context, api VaultAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx, in.Count, in.From)
 }
 
-func (c *VaultReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// VaultReadInput は Read の入力です。
+type VaultReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"list-vaults の出力にある Vault のリソース ID。\""
 }
 
-type VaultCreateCommand struct {
-	Request     *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Request は入力を検証して API リクエストを組み立てます。
+func (in VaultReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in VaultReadInput) Call(ctx context.Context, api VaultAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// VaultCreateInput は Create の入力です。
+type VaultCreateInput struct {
+	core.RequestFlag
 	Name        *string "name:\"name\" help:\"必須: Vault 名 (1〜255 文字)。例: app1-vault\""
 	Description *string "name:\"description\" help:\"任意: Vault の説明。省略するとリクエスト本文に含まれません。\""
 	KmsKeyID    *string "name:\"kms-key-id\" help:\"必須: シークレットの暗号化に使う KMS キー ID (1〜255 文字)。kms-api list-keys で確認できます。\""
-	factory     VaultAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *VaultCreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in VaultCreateInput) Request() (*secretmanager.CreateVaultParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.KmsKeyID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.KmsKeyID != nil
 	request := &secretmanager.CreateVaultParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
-		if c.KmsKeyID == nil {
-			return fmt.Errorf("--kms-key-id が必要です")
+		if in.KmsKeyID == nil {
+			return nil, fmt.Errorf("--kms-key-id が必要です")
 		}
-		if c.KmsKeyID != nil {
-			request.KmsKeyID = *c.KmsKeyID
+		if in.KmsKeyID != nil {
+			request.KmsKeyID = *in.KmsKeyID
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type VaultUpdateCommand struct {
-	ID          string  "arg:\"\" name:\"id\" help:\"更新する Vault のリソース ID。\""
-	Request     *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Call は API を呼び出します。
+func (in VaultCreateInput) Call(ctx context.Context, api VaultAPI, request *secretmanager.CreateVaultParams) (any, error) {
+	return api.Create(ctx, *request)
+}
+
+// VaultUpdateInput は Update の入力です。
+type VaultUpdateInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"更新する Vault のリソース ID。\""
+	core.RequestFlag
 	Name        *string "name:\"name\" help:\"必須: 更新後の Vault 名 (1〜255 文字)。例: app1-vault\""
 	Description *string "name:\"description\" help:\"任意: 更新後の Vault の説明。省略するとリクエスト本文に含まれません。\""
-	factory     VaultAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *VaultUpdateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in VaultUpdateInput) Request() (*secretmanager.UpdateVaultParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &secretmanager.UpdateVaultParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type VaultDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除する Vault のリソース ID。\""
-	factory VaultAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in VaultUpdateInput) Call(ctx context.Context, api VaultAPI, request *secretmanager.UpdateVaultParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *VaultDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// VaultDeleteInput は Delete の入力です。
+type VaultDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除する Vault のリソース ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in VaultDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in VaultDeleteInput) Call(ctx context.Context, api VaultAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }

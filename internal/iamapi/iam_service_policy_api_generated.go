@@ -5,18 +5,17 @@ package iamapi
 
 import (
 	"context"
-	"fmt"
-	"github.com/alecthomas/kong"
+
 	servicepolicy "github.com/sacloud/sacloud-sdk-go/api/iam/apis/servicepolicy"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type ServicePolicyCommands struct {
-	Enable            ServicePolicyEnableCommand            "cmd:\"\" name:\"enable-service-policy\" help:\"サービス利用ポリシーを有効化します。サービス操作の制限に影響するため、実行前に設定内容を確認してください。\""
-	Disable           ServicePolicyDisableCommand           "cmd:\"\" name:\"disable-service-policy\" help:\"サービス利用ポリシーを無効化します。サービス操作の制限に影響するため、実行前に設定内容を確認してください。\""
-	IsEnabled         ServicePolicyIsEnabledCommand         "cmd:\"\" name:\"check-service-policy-status\" help:\"サービス利用ポリシーが有効かどうかを確認します。\""
-	ListRuleTemplates ServicePolicyListRuleTemplatesCommand "cmd:\"\" name:\"list-service-policy-rule-templates\" help:\"サービス利用ポリシーのルールテンプレートを一覧表示します。\""
+	Enable            core.Command[ServicePolicyAPI, core.NoRequest, ServicePolicyEnableInput]                                    "cmd:\"\" name:\"enable-service-policy\" help:\"サービス利用ポリシーを有効化します。サービス操作の制限に影響するため、実行前に設定内容を確認してください。\""
+	Disable           core.Command[ServicePolicyAPI, core.NoRequest, ServicePolicyDisableInput]                                   "cmd:\"\" name:\"disable-service-policy\" help:\"サービス利用ポリシーを無効化します。サービス操作の制限に影響するため、実行前に設定内容を確認してください。\""
+	IsEnabled         core.Command[ServicePolicyAPI, core.NoRequest, ServicePolicyIsEnabledInput]                                 "cmd:\"\" name:\"check-service-policy-status\" help:\"サービス利用ポリシーが有効かどうかを確認します。\""
+	ListRuleTemplates core.Command[ServicePolicyAPI, *servicepolicy.ListRuleTemplatesParams, ServicePolicyListRuleTemplatesInput] "cmd:\"\" name:\"list-service-policy-rule-templates\" help:\"サービス利用ポリシーのルールテンプレートを一覧表示します。\""
 }
 
 type ServicePolicyAPI interface {
@@ -30,113 +29,87 @@ type ServicePolicyAPIFactory func() (ServicePolicyAPI, error)
 
 func NewServicePolicyCommands(runtime core.Runtime, factory ServicePolicyAPIFactory) ServicePolicyCommands {
 	var commands ServicePolicyCommands
-	commands.Enable.runtime = runtime
-	commands.Enable.factory = factory
-	commands.Disable.runtime = runtime
-	commands.Disable.factory = factory
-	commands.IsEnabled.runtime = runtime
-	commands.IsEnabled.factory = factory
-	commands.ListRuleTemplates.runtime = runtime
-	commands.ListRuleTemplates.factory = factory
+	core.Bind(&commands.Enable, runtime, factory)
+	core.Bind(&commands.Disable, runtime, factory)
+	core.Bind(&commands.IsEnabled, runtime, factory)
+	core.Bind(&commands.ListRuleTemplates, runtime, factory)
 	return commands
 }
 
-type ServicePolicyEnableCommand struct {
-	factory ServicePolicyAPIFactory
-	runtime core.Runtime
+// ServicePolicyEnableInput は Enable の入力です。
+type ServicePolicyEnableInput struct {
 }
 
-func (c *ServicePolicyEnableCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Enable(context.Background())
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePolicyEnableInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type ServicePolicyDisableCommand struct {
-	factory ServicePolicyAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。結果は出力しません。
+func (in ServicePolicyEnableInput) Call(ctx context.Context, api ServicePolicyAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Enable(ctx)
 }
 
-func (c *ServicePolicyDisableCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Disable(context.Background())
+// ServicePolicyDisableInput は Disable の入力です。
+type ServicePolicyDisableInput struct {
 }
 
-type ServicePolicyIsEnabledCommand struct {
-	factory ServicePolicyAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePolicyDisableInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ServicePolicyIsEnabledCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.IsEnabled(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call は API を呼び出します。結果は出力しません。
+func (in ServicePolicyDisableInput) Call(ctx context.Context, api ServicePolicyAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Disable(ctx)
 }
 
-type ServicePolicyListRuleTemplatesCommand struct {
+// ServicePolicyIsEnabledInput は IsEnabled の入力です。
+type ServicePolicyIsEnabledInput struct {
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePolicyIsEnabledInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in ServicePolicyIsEnabledInput) Call(ctx context.Context, api ServicePolicyAPI, _ core.NoRequest) (any, error) {
+	return api.IsEnabled(ctx)
+}
+
+// ServicePolicyListRuleTemplatesInput は ListRuleTemplates の入力です。
+type ServicePolicyListRuleTemplatesInput struct {
 	Page    *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Name    *string "name:\"name\" help:\"任意: 名前で絞り込みます。\""
 	Code    *string "name:\"code\" help:\"任意: コードで絞り込みます。\""
 	Type    *string "name:\"type\" help:\"任意: 種別で絞り込みます。\""
-	factory ServicePolicyAPIFactory
-	runtime core.Runtime
 }
 
-func (c *ServicePolicyListRuleTemplatesCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePolicyListRuleTemplatesInput) Request() (*servicepolicy.ListRuleTemplatesParams, error) {
 	request := &servicepolicy.ListRuleTemplatesParams{}
-	if c.Page != nil {
-		request.Page = c.Page
+	if in.Page != nil {
+		request.Page = in.Page
 	}
-	if c.PerPage != nil {
-		request.PerPage = c.PerPage
+	if in.PerPage != nil {
+		request.PerPage = in.PerPage
 	}
-	if c.Name != nil {
-		request.Name = c.Name
+	if in.Name != nil {
+		request.Name = in.Name
 	}
-	if c.Code != nil {
-		request.Code = c.Code
+	if in.Code != nil {
+		request.Code = in.Code
 	}
-	if c.Type != nil {
-		value := v1.ListServicePolicyRuleTemplatesType(*c.Type)
+	if in.Type != nil {
+		value := v1.ListServicePolicyRuleTemplatesType(*in.Type)
 		request.Type = &value
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListRuleTemplates(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in ServicePolicyListRuleTemplatesInput) Call(ctx context.Context, api ServicePolicyAPI, request *servicepolicy.ListRuleTemplatesParams) (any, error) {
+	return api.ListRuleTemplates(ctx, *request)
 }

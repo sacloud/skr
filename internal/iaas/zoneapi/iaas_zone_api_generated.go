@@ -6,15 +6,15 @@ package zoneapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	types "github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type Commands struct {
-	Find FindCommand "cmd:\"\" help:\"ゾーン一覧を取得します。名前の抽出例: skr iaas-api zone find --query 'map(.Name)'\""
-	Read ReadCommand "cmd:\"\" help:\"指定した ID のゾーン情報を取得します。例: skr iaas-api zone read --id ZONE-ID\""
+	Find FindCommand                                "cmd:\"\" help:\"ゾーン一覧を取得します。名前の抽出例: skr iaas-api zone find --query 'map(.Name)'\""
+	Read core.Command[API, *ReadRequest, ReadInput] "cmd:\"\" help:\"指定した ID のゾーン情報を取得します。例: skr iaas-api zone read --id ZONE-ID\""
 }
 
 type API interface {
@@ -28,54 +28,41 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
 	commands.Find.runtime = runtime
 	commands.Find.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
+	core.Bind(&commands.Read, runtime, factory)
 	return commands
 }
 
-type ReadCommand struct {
-	Request *string "help:\"必須: ID (数値)。--id または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
-	ID      *int64  "name:\"id\" help:\"必須: 参照するゾーン ID です。\""
-	factory APIFactory
-	runtime core.Runtime
+// ReadInput は Read の入力です。
+type ReadInput struct {
+	core.RequestFlag "set:\"request_help=必須: ID (数値)。--id または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
+	ID               *int64 "name:\"id\" help:\"必須: 参照するゾーン ID です。\""
 }
 
-func (c *ReadCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ReadInput) Request() (*ReadRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.ID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.ID != nil
 	request := &ReadRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (any, error) {
+	return api.ReadWithContext(ctx, request)
 }

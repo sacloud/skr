@@ -6,7 +6,7 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
@@ -14,11 +14,11 @@ import (
 )
 
 type NotificationTargetCommands struct {
-	List   NotificationTargetListCommand   "cmd:\"\" name:\"list-alert-project-notification-targets\" help:\"アラートプロジェクトの通知先を一覧表示します。サービス種別で絞り込めます。\""
-	Create NotificationTargetCreateCommand "cmd:\"\" name:\"create-alert-project-notification-target\" help:\"アラートの通知先を作成します。\""
-	Read   NotificationTargetReadCommand   "cmd:\"\" name:\"read-alert-project-notification-target\" help:\"通知先を 1 件読み取ります。\""
-	Update NotificationTargetUpdateCommand "cmd:\"\" name:\"patch-alert-project-notification-target\" help:\"通知先を部分更新します。指定した項目だけをリクエストに含めます。\""
-	Delete NotificationTargetDeleteCommand "cmd:\"\" name:\"delete-alert-project-notification-target\" help:\"通知先を削除します。削除前に対象 ID を確認してください。\""
+	List   core.Command[NotificationTargetAPI, *monitoringsuite.NotificationTargetsListParams, NotificationTargetListInput]    "cmd:\"\" name:\"list-alert-project-notification-targets\" help:\"アラートプロジェクトの通知先を一覧表示します。サービス種別で絞り込めます。\""
+	Create NotificationTargetCreateCommand                                                                                     "cmd:\"\" name:\"create-alert-project-notification-target\" help:\"アラートの通知先を作成します。\""
+	Read   core.Command[NotificationTargetAPI, core.NoRequest, NotificationTargetReadInput]                                    "cmd:\"\" name:\"read-alert-project-notification-target\" help:\"通知先を 1 件読み取ります。\""
+	Update core.Command[NotificationTargetAPI, *monitoringsuite.NotificationTargetUpdateParams, NotificationTargetUpdateInput] "cmd:\"\" name:\"patch-alert-project-notification-target\" help:\"通知先を部分更新します。指定した項目だけをリクエストに含めます。\""
+	Delete core.Command[NotificationTargetAPI, core.NoRequest, NotificationTargetDeleteInput]                                  "cmd:\"\" name:\"delete-alert-project-notification-target\" help:\"通知先を削除します。削除前に対象 ID を確認してください。\""
 }
 
 type NotificationTargetAPI interface {
@@ -33,152 +33,116 @@ type NotificationTargetAPIFactory func() (NotificationTargetAPI, error)
 
 func NewNotificationTargetCommands(runtime core.Runtime, factory NotificationTargetAPIFactory) NotificationTargetCommands {
 	var commands NotificationTargetCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
+	core.Bind(&commands.List, runtime, factory)
 	commands.Create.runtime = runtime
 	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type NotificationTargetListCommand struct {
+// NotificationTargetListInput は List の入力です。
+type NotificationTargetListInput struct {
 	ProjectID   string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	Count       *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From        *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	ServiceType *string "name:\"service-type\" help:\"任意: サービス種別で絞り込みます。SAKURA_EVENT_BUS、SAKURA_SIMPLE_NOTICE のいずれか。\""
-	factory     NotificationTargetAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *NotificationTargetListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationTargetListInput) Request() (*monitoringsuite.NotificationTargetsListParams, error) {
 	request := &monitoringsuite.NotificationTargetsListParams{}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.ServiceType != nil {
-		value := v1.ListAlertProjectNotificationTargetsServiceType(*c.ServiceType)
+	if in.ServiceType != nil {
+		value := v1.ListAlertProjectNotificationTargetsServiceType(*in.ServiceType)
 		request.ServiceType = &value
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.ProjectID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type NotificationTargetReadCommand struct {
+// Call は API を呼び出します。
+func (in NotificationTargetListInput) Call(ctx context.Context, api NotificationTargetAPI, request *monitoringsuite.NotificationTargetsListParams) (any, error) {
+	return api.List(ctx, in.ProjectID, *request)
+}
+
+// NotificationTargetReadInput は Read の入力です。
+type NotificationTargetReadInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取る通知先の UID。list-alert-project-notification-targets の出力にある UID。\""
-	factory   NotificationTargetAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *NotificationTargetReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ProjectID, c.UID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationTargetReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type NotificationTargetUpdateCommand struct {
-	ProjectID   string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	UID         uuid.UUID "arg:\"\" name:\"uid\" help:\"更新する通知先の UID。\""
-	Request     *string   "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	ServiceType *string   "name:\"service-type\" help:\"任意: サービス種別。SAKURA_SIMPLE_NOTICE。省略するとリクエストに含まれません。\""
-	URL         *string   "name:\"url\" help:\"任意: 通知先 URL。省略するとリクエストに含まれません。\""
-	Description *string   "name:\"description\" help:\"任意: 説明。省略するとリクエストに含まれません。\""
-	factory     NotificationTargetAPIFactory
-	runtime     core.Runtime
+// Call は API を呼び出します。
+func (in NotificationTargetReadInput) Call(ctx context.Context, api NotificationTargetAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ProjectID, in.UID)
 }
 
-func (c *NotificationTargetUpdateCommand) Run(ctx *kong.Context) error {
+// NotificationTargetUpdateInput は Update の入力です。
+type NotificationTargetUpdateInput struct {
+	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"更新する通知先の UID。\""
+	core.RequestFlag
+	ServiceType *string "name:\"service-type\" help:\"任意: サービス種別。SAKURA_SIMPLE_NOTICE。省略するとリクエストに含まれません。\""
+	URL         *string "name:\"url\" help:\"任意: 通知先 URL。省略するとリクエストに含まれません。\""
+	Description *string "name:\"description\" help:\"任意: 説明。省略するとリクエストに含まれません。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationTargetUpdateInput) Request() (*monitoringsuite.NotificationTargetUpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.ServiceType != nil
-	flagsSet = flagsSet || c.URL != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.ServiceType != nil
+	flagsSet = flagsSet || in.URL != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &monitoringsuite.NotificationTargetUpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.ServiceType != nil {
-			value := v1.PatchedNotificationTargetRequestServiceType(*c.ServiceType)
+		if in.ServiceType != nil {
+			value := v1.PatchedNotificationTargetRequestServiceType(*in.ServiceType)
 			request.ServiceType = &value
 		}
-		if c.URL != nil {
-			request.URL = c.URL
+		if in.URL != nil {
+			request.URL = in.URL
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ProjectID, c.UID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type NotificationTargetDeleteCommand struct {
+// Call は API を呼び出します。
+func (in NotificationTargetUpdateInput) Call(ctx context.Context, api NotificationTargetAPI, request *monitoringsuite.NotificationTargetUpdateParams) (any, error) {
+	return api.Update(ctx, in.ProjectID, in.UID, *request)
+}
+
+// NotificationTargetDeleteInput は Delete の入力です。
+type NotificationTargetDeleteInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"削除する通知先の UID。\""
-	factory   NotificationTargetAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *NotificationTargetDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ProjectID, c.UID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationTargetDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in NotificationTargetDeleteInput) Call(ctx context.Context, api NotificationTargetAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ProjectID, in.UID)
 }

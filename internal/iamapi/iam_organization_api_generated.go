@@ -6,17 +6,17 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	organization "github.com/sacloud/sacloud-sdk-go/api/iam/apis/organization"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type OrganizationCommands struct {
-	Read                OrganizationReadCommand                "cmd:\"\" name:\"read-organization\" help:\"IAM 組織の情報を参照します。\""
-	Update              OrganizationUpdateCommand              "cmd:\"\" name:\"update-organization\" help:\"IAM 組織名を更新します。\""
-	ReadServicePolicy   OrganizationReadServicePolicyCommand   "cmd:\"\" name:\"read-organization-service-policy\" help:\"組織のサービス利用ポリシーを参照します。\""
-	UpdateServicePolicy OrganizationUpdateServicePolicyCommand "cmd:\"\" name:\"update-organization-service-policy\" help:\"組織のサービス利用ポリシー全体を更新します。設定はサービス操作に影響するため、変更前に read-organization-service-policy で現在の設定を確認してください。\""
+	Read                core.Command[OrganizationAPI, core.NoRequest, OrganizationReadInput]                                    "cmd:\"\" name:\"read-organization\" help:\"IAM 組織の情報を参照します。\""
+	Update              core.Command[OrganizationAPI, core.NoRequest, OrganizationUpdateInput]                                  "cmd:\"\" name:\"update-organization\" help:\"IAM 組織名を更新します。\""
+	ReadServicePolicy   core.Command[OrganizationAPI, *organization.GetServicePolicyParams, OrganizationReadServicePolicyInput] "cmd:\"\" name:\"read-organization-service-policy\" help:\"組織のサービス利用ポリシーを参照します。\""
+	UpdateServicePolicy core.Command[OrganizationAPI, *[]v1.Rule, OrganizationUpdateServicePolicyInput]                         "cmd:\"\" name:\"update-organization-service-policy\" help:\"組織のサービス利用ポリシー全体を更新します。設定はサービス操作に影響するため、変更前に read-organization-service-policy で現在の設定を確認してください。\""
 }
 
 type OrganizationAPI interface {
@@ -30,159 +30,111 @@ type OrganizationAPIFactory func() (OrganizationAPI, error)
 
 func NewOrganizationCommands(runtime core.Runtime, factory OrganizationAPIFactory) OrganizationCommands {
 	var commands OrganizationCommands
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.ReadServicePolicy.runtime = runtime
-	commands.ReadServicePolicy.factory = factory
-	commands.UpdateServicePolicy.runtime = runtime
-	commands.UpdateServicePolicy.factory = factory
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.ReadServicePolicy, runtime, factory)
+	core.Bind(&commands.UpdateServicePolicy, runtime, factory)
 	return commands
 }
 
-type OrganizationReadCommand struct {
-	factory OrganizationAPIFactory
-	runtime core.Runtime
+// OrganizationReadInput は Read の入力です。
+type OrganizationReadInput struct {
 }
 
-func (c *OrganizationReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in OrganizationReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type OrganizationUpdateCommand struct {
-	Name    string "name:\"name\" help:\"更新後の組織名。\" required:\"\""
-	factory OrganizationAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in OrganizationReadInput) Call(ctx context.Context, api OrganizationAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx)
 }
 
-func (c *OrganizationUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.Name)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// OrganizationUpdateInput は Update の入力です。
+type OrganizationUpdateInput struct {
+	Name string "name:\"name\" help:\"更新後の組織名。\" required:\"\""
 }
 
-type OrganizationReadServicePolicyCommand struct {
-	Request  *string "help:\"サービス利用ポリシーの絞り込み条件 JSON。省略すると既定の条件で取得します。直接指定するか @path.json で読み込みます。--request と個別フラグは併用できません。\""
-	IsActive *bool   "name:\"is-active\" help:\"任意: 有効状態で絞り込みます。\""
-	IsDryRun *bool   "name:\"is-dry-run\" help:\"任意: ドライラン状態で絞り込みます。\""
-	Name     *string "name:\"name\" help:\"任意: サービス名で絞り込みます。\""
-	Code     *string "name:\"code\" help:\"任意: サービスコードで絞り込みます。\""
-	Type     *string "name:\"type\" help:\"任意: サービスポリシーの型で絞り込みます。\""
-	factory  OrganizationAPIFactory
-	runtime  core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in OrganizationUpdateInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *OrganizationReadServicePolicyCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in OrganizationUpdateInput) Call(ctx context.Context, api OrganizationAPI, _ core.NoRequest) (any, error) {
+	return api.Update(ctx, in.Name)
+}
+
+// OrganizationReadServicePolicyInput は ReadServicePolicy の入力です。
+type OrganizationReadServicePolicyInput struct {
+	core.CustomRequestFlag "set:\"request_help=サービス利用ポリシーの絞り込み条件 JSON。省略すると既定の条件で取得します。直接指定するか @path.json で読み込みます。--request と個別フラグは併用できません。\""
+	IsActive               *bool   "name:\"is-active\" help:\"任意: 有効状態で絞り込みます。\""
+	IsDryRun               *bool   "name:\"is-dry-run\" help:\"任意: ドライラン状態で絞り込みます。\""
+	Name                   *string "name:\"name\" help:\"任意: サービス名で絞り込みます。\""
+	Code                   *string "name:\"code\" help:\"任意: サービスコードで絞り込みます。\""
+	Type                   *string "name:\"type\" help:\"任意: サービスポリシーの型で絞り込みます。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in OrganizationReadServicePolicyInput) Request() (*organization.GetServicePolicyParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.IsActive != nil
-	flagsSet = flagsSet || c.IsDryRun != nil
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Code != nil
-	flagsSet = flagsSet || c.Type != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.IsActive != nil
+	flagsSet = flagsSet || in.IsDryRun != nil
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Code != nil
+	flagsSet = flagsSet || in.Type != nil
 	request := &organization.GetServicePolicyParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
+		if in.IsActive != nil {
+			request.IsActive = in.IsActive
 		}
-	} else {
-		if !flagsSet {
+		if in.IsDryRun != nil {
+			request.IsDryRun = in.IsDryRun
 		}
-		if c.IsActive != nil {
-			request.IsActive = c.IsActive
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.IsDryRun != nil {
-			request.IsDryRun = c.IsDryRun
+		if in.Code != nil {
+			request.Code = in.Code
 		}
-		if c.Name != nil {
-			request.Name = c.Name
-		}
-		if c.Code != nil {
-			request.Code = c.Code
-		}
-		if c.Type != nil {
-			value := v1.ReadOrganizationServicePolicyType(*c.Type)
+		if in.Type != nil {
+			value := v1.ReadOrganizationServicePolicyType(*in.Type)
 			request.Type = &value
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadServicePolicy(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type OrganizationUpdateServicePolicyCommand struct {
-	Request *string "help:\"サービス利用ポリシーのルール全体を表す JSON 配列。直接指定するか @path.json で読み込みます。\""
-	factory OrganizationAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in OrganizationReadServicePolicyInput) Call(ctx context.Context, api OrganizationAPI, request *organization.GetServicePolicyParams) (any, error) {
+	return api.ReadServicePolicy(ctx, *request)
 }
 
-func (c *OrganizationUpdateServicePolicyCommand) Run(ctx *kong.Context) error {
+// OrganizationUpdateServicePolicyInput は UpdateServicePolicy の入力です。
+type OrganizationUpdateServicePolicyInput struct {
+	core.CustomRequestFlag "set:\"request_help=サービス利用ポリシーのルール全体を表す JSON 配列。直接指定するか @path.json で読み込みます。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in OrganizationUpdateServicePolicyInput) Request() (*[]v1.Rule, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &[]v1.Rule{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.UpdateServicePolicy(context.Background(), *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in OrganizationUpdateServicePolicyInput) Call(ctx context.Context, api OrganizationAPI, request *[]v1.Rule) (any, error) {
+	return api.UpdateServicePolicy(ctx, *request)
 }

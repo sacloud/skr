@@ -104,7 +104,7 @@ func requireDestinationRequestFile(input string, data []byte, destination any) e
 // ServiceClass が必須のため、デコードの前に入力 JSON に設定します。未指定の
 // Description、Icon、Tags は API の必須項目を満たす既定値で補完します。
 // 通知先は Settings にメールアドレスや Webhook URL を含むため、@path.json 形式のみ受け付けます。
-func SetCreateRequestProviderInput(command *CommonServiceItemCreateCommand, input string) (string, error) {
+func SetCreateRequestProviderInput(command *CommonServiceItemCreateInput, input string) (string, error) {
 	class, err := parseProviderClass(command.ProviderClass)
 	if err != nil {
 		return "", err

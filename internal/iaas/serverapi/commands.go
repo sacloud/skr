@@ -27,7 +27,7 @@ import (
 	"github.com/sacloud/skr/internal/iaas/zones"
 )
 
-func TransformCreateRequest(c *CreateCommand, request *CreateRequest) error {
+func TransformCreateRequest(c *CreateInput, request *CreateRequest) error {
 	for i, input := range c.Disks {
 		value, err := parseDisk(input, request.Name)
 		if err != nil {

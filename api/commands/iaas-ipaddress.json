@@ -54,7 +54,7 @@
       "method": "UpdateHostNameWithContext",
       "request_type": "UpdateHostNameRequest",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、IPAddress (対象の IP アドレス)。任意: HostName (--host-name、省略時は逆引きホスト名を空にします)、RetryMax と RetryInterval (JSON のみ、一時的な失敗時のリトライ回数と間隔)。--request と個別フラグは併用できません。",
+      "request_help": "必須: Zone (ゾーン名)、IPAddress (対象の IP アドレス)。任意: HostName (--host-name、省略時は逆引きホスト名を空にします)、RetryMax と RetryInterval (JSON のみ、一時的な失敗時のリトライ回数と間隔)。--request と個別フラグは併用できません。",
       "flags": [
         {
           "name": "zone",

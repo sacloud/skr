@@ -5,18 +5,17 @@ package secretmanagerapi
 
 import (
 	"context"
-	"fmt"
-	"github.com/alecthomas/kong"
+
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/secretmanager/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type SecretCommands struct {
-	List   SecretListCommand   "cmd:\"\" name:\"list-vault-secrets\" help:\"Vault 内のシークレットを一覧表示します。シークレットの値は含まれません。--count と --from でページングできます。\""
-	Create SecretCreateCommand "cmd:\"\" name:\"create-vault-secret\" help:\"Vault にシークレットを作成または更新します (upsert)。同名シークレットが存在する場合は新しいバージョンとして登録され、最新を含む 50 世代まで保管されます。値は --value-file でのみ指定できます。\""
-	Delete SecretDeleteCommand "cmd:\"\" name:\"delete-vault-secret\" help:\"Vault からシークレットを削除します。全バージョンが削除されます。削除前に対象 Vault ID とシークレット名を確認してください。\""
-	Unveil SecretUnveilCommand "cmd:\"\" name:\"unveil-secret\" help:\"シークレットを復号して値を取得します。値はそのまま標準出力へ出力され、--query と --query-raw は適用されません。出力に秘密情報が含まれるため、リダイレクト先とシェル履歴の取り扱いに注意してください。\""
+	List   core.Command[SecretAPI, core.NoRequest, SecretListInput]   "cmd:\"\" name:\"list-vault-secrets\" help:\"Vault 内のシークレットを一覧表示します。シークレットの値は含まれません。--count と --from でページングできます。\""
+	Create SecretCreateCommand                                        "cmd:\"\" name:\"create-vault-secret\" help:\"Vault にシークレットを作成または更新します (upsert)。同名シークレットが存在する場合は新しいバージョンとして登録され、最新を含む 50 世代まで保管されます。値は --value-file でのみ指定できます。\""
+	Delete core.Command[SecretAPI, core.NoRequest, SecretDeleteInput] "cmd:\"\" name:\"delete-vault-secret\" help:\"Vault からシークレットを削除します。全バージョンが削除されます。削除前に対象 Vault ID とシークレット名を確認してください。\""
+	Unveil SecretUnveilCommand                                        "cmd:\"\" name:\"unveil-secret\" help:\"シークレットを復号して値を取得します。値はそのまま標準出力へ出力され、--query と --query-raw は適用されません。出力に秘密情報が含まれるため、リダイレクト先とシェル履歴の取り扱いに注意してください。\""
 }
 
 type SecretAPI interface {
@@ -30,57 +29,44 @@ type SecretAPIFactory func() (SecretAPI, error)
 
 func NewSecretCommands(runtime core.Runtime, factory SecretAPIFactory) SecretCommands {
 	var commands SecretCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
+	core.Bind(&commands.List, runtime, factory)
 	commands.Create.runtime = runtime
 	commands.Create.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.Delete, runtime, factory)
 	commands.Unveil.runtime = runtime
 	commands.Unveil.factory = factory
 	return commands
 }
 
-type SecretListCommand struct {
+// SecretListInput は List の入力です。
+type SecretListInput struct {
 	VaultID string "arg:\"\" name:\"vault-id\" help:\"シークレットを一覧表示する Vault のリソース ID。\""
 	Count   *int   "name:\"count\" help:\"任意: 1 ページの取得件数。\""
 	From    *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory SecretAPIFactory
-	runtime core.Runtime
 }
 
-func (c *SecretListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.VaultID, c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in SecretListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type SecretDeleteCommand struct {
+// Call は API を呼び出します。
+func (in SecretListInput) Call(ctx context.Context, api SecretAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx, in.VaultID, in.Count, in.From)
+}
+
+// SecretDeleteInput は Delete の入力です。
+type SecretDeleteInput struct {
 	VaultID string "arg:\"\" name:\"vault-id\" help:\"シークレットが属する Vault のリソース ID。\""
 	Name    string "arg:\"\" name:\"name\" help:\"削除するシークレット名。\""
-	factory SecretAPIFactory
-	runtime core.Runtime
 }
 
-func (c *SecretDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.VaultID, c.Name)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in SecretDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in SecretDeleteInput) Call(ctx context.Context, api SecretAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.VaultID, in.Name)
 }

@@ -6,28 +6,28 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+	"time"
+
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
 	"github.com/sacloud/skr/internal/core"
-	"time"
 )
 
 type LogStorageCommands struct {
-	List             LogStorageListCommand             "cmd:\"\" name:\"list-log-storages\" help:\"ログストレージを一覧表示します。プランや状態で絞り込めます。\""
-	Create           LogStorageCreateCommand           "cmd:\"\" name:\"create-log-storage\" help:\"ログストレージを作成します。KMS キーやサービスプリンシパルの指定など、フラグにない項目は --request JSON で指定できます。\""
-	Read             LogStorageReadCommand             "cmd:\"\" name:\"read-log-storage\" help:\"ID を指定してログストレージを読み取ります。\""
-	Update           LogStorageUpdateCommand           "cmd:\"\" name:\"patch-log-storage\" help:\"ログストレージを部分更新します。指定した項目だけをリクエストに含めます。\""
-	Delete           LogStorageDeleteCommand           "cmd:\"\" name:\"delete-log-storage\" help:\"ID を指定してログストレージを削除します。削除前に対象 ID を確認してください。\""
-	SetExpire        LogStorageSetExpireCommand        "cmd:\"\" name:\"set-log-storage-expire\" help:\"ログストレージの保存期間を設定します。設定した保存期間を超えるデータは自動的に削除されます。\""
-	ReadDailyStats   LogStorageReadDailyStatsCommand   "cmd:\"\" name:\"read-log-storage-stats-daily\" help:\"ログストレージの日次利用量を取得します。\""
-	ReadMonthlyStats LogStorageReadMonthlyStatsCommand "cmd:\"\" name:\"read-log-storage-stats-monthly\" help:\"ログストレージの月次利用量を取得します。\""
-	ListKeys         LogStorageListKeysCommand         "cmd:\"\" name:\"list-log-storage-keys\" help:\"ログストレージのアクセスキーを一覧表示します。ページングができます。\""
-	CreateKey        LogStorageCreateKeyCommand        "cmd:\"\" name:\"create-log-storage-key\" help:\"ログストレージのアクセスキーを発行します。発行したキーの値は後から取得できないため、出力を保存してください。\""
-	ReadKey          LogStorageReadKeyCommand          "cmd:\"\" name:\"read-log-storage-key\" help:\"ログストレージのアクセスキーを 1 件読み取ります。\""
-	UpdateKey        LogStorageUpdateKeyCommand        "cmd:\"\" name:\"patch-log-storage-key\" help:\"ログストレージのアクセスキーを部分更新します。指定した項目だけをリクエストに含めます。\""
-	DeleteKey        LogStorageDeleteKeyCommand        "cmd:\"\" name:\"delete-log-storage-key\" help:\"ログストレージのアクセスキーを削除します。削除したキーではエージェントが転送できなくなります。\""
+	List             core.Command[LogStorageAPI, *monitoringsuite.LogsStoragesListParams, LogStorageListInput]   "cmd:\"\" name:\"list-log-storages\" help:\"ログストレージを一覧表示します。プランや状態で絞り込めます。\""
+	Create           core.Command[LogStorageAPI, *monitoringsuite.LogStorageCreateParams, LogStorageCreateInput] "cmd:\"\" name:\"create-log-storage\" help:\"ログストレージを作成します。KMS キーやサービスプリンシパルの指定など、フラグにない項目は --request JSON で指定できます。\""
+	Read             core.Command[LogStorageAPI, core.NoRequest, LogStorageReadInput]                            "cmd:\"\" name:\"read-log-storage\" help:\"ID を指定してログストレージを読み取ります。\""
+	Update           core.Command[LogStorageAPI, *monitoringsuite.LogStorageUpdateParams, LogStorageUpdateInput] "cmd:\"\" name:\"patch-log-storage\" help:\"ログストレージを部分更新します。指定した項目だけをリクエストに含めます。\""
+	Delete           core.Command[LogStorageAPI, core.NoRequest, LogStorageDeleteInput]                          "cmd:\"\" name:\"delete-log-storage\" help:\"ID を指定してログストレージを削除します。削除前に対象 ID を確認してください。\""
+	SetExpire        core.Command[LogStorageAPI, core.NoRequest, LogStorageSetExpireInput]                       "cmd:\"\" name:\"set-log-storage-expire\" help:\"ログストレージの保存期間を設定します。設定した保存期間を超えるデータは自動的に削除されます。\""
+	ReadDailyStats   core.Command[LogStorageAPI, core.NoRequest, LogStorageReadDailyStatsInput]                  "cmd:\"\" name:\"read-log-storage-stats-daily\" help:\"ログストレージの日次利用量を取得します。\""
+	ReadMonthlyStats core.Command[LogStorageAPI, core.NoRequest, LogStorageReadMonthlyStatsInput]                "cmd:\"\" name:\"read-log-storage-stats-monthly\" help:\"ログストレージの月次利用量を取得します。\""
+	ListKeys         core.Command[LogStorageAPI, core.NoRequest, LogStorageListKeysInput]                        "cmd:\"\" name:\"list-log-storage-keys\" help:\"ログストレージのアクセスキーを一覧表示します。ページングができます。\""
+	CreateKey        core.Command[LogStorageAPI, core.NoRequest, LogStorageCreateKeyInput]                       "cmd:\"\" name:\"create-log-storage-key\" help:\"ログストレージのアクセスキーを発行します。発行したキーの値は後から取得できないため、出力を保存してください。\""
+	ReadKey          core.Command[LogStorageAPI, core.NoRequest, LogStorageReadKeyInput]                         "cmd:\"\" name:\"read-log-storage-key\" help:\"ログストレージのアクセスキーを 1 件読み取ります。\""
+	UpdateKey        core.Command[LogStorageAPI, core.NoRequest, LogStorageUpdateKeyInput]                       "cmd:\"\" name:\"patch-log-storage-key\" help:\"ログストレージのアクセスキーを部分更新します。指定した項目だけをリクエストに含めます。\""
+	DeleteKey        core.Command[LogStorageAPI, core.NoRequest, LogStorageDeleteKeyInput]                       "cmd:\"\" name:\"delete-log-storage-key\" help:\"ログストレージのアクセスキーを削除します。削除したキーではエージェントが転送できなくなります。\""
 }
 
 type LogStorageAPI interface {
@@ -50,36 +50,24 @@ type LogStorageAPIFactory func() (LogStorageAPI, error)
 
 func NewLogStorageCommands(runtime core.Runtime, factory LogStorageAPIFactory) LogStorageCommands {
 	var commands LogStorageCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.SetExpire.runtime = runtime
-	commands.SetExpire.factory = factory
-	commands.ReadDailyStats.runtime = runtime
-	commands.ReadDailyStats.factory = factory
-	commands.ReadMonthlyStats.runtime = runtime
-	commands.ReadMonthlyStats.factory = factory
-	commands.ListKeys.runtime = runtime
-	commands.ListKeys.factory = factory
-	commands.CreateKey.runtime = runtime
-	commands.CreateKey.factory = factory
-	commands.ReadKey.runtime = runtime
-	commands.ReadKey.factory = factory
-	commands.UpdateKey.runtime = runtime
-	commands.UpdateKey.factory = factory
-	commands.DeleteKey.runtime = runtime
-	commands.DeleteKey.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.SetExpire, runtime, factory)
+	core.Bind(&commands.ReadDailyStats, runtime, factory)
+	core.Bind(&commands.ReadMonthlyStats, runtime, factory)
+	core.Bind(&commands.ListKeys, runtime, factory)
+	core.Bind(&commands.CreateKey, runtime, factory)
+	core.Bind(&commands.ReadKey, runtime, factory)
+	core.Bind(&commands.UpdateKey, runtime, factory)
+	core.Bind(&commands.DeleteKey, runtime, factory)
 	return commands
 }
 
-type LogStorageListCommand struct {
+// LogStorageListInput は List の入力です。
+type LogStorageListInput struct {
 	AccountID            *string "name:\"account-id\" help:\"任意: アカウント ID で絞り込みます。\""
 	BucketClassification *string "name:\"bucket-classification\" help:\"任意: ストレージプランで絞り込みます。shared (共用)、dedicated (専有) のいずれか。\""
 	Count                *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
@@ -87,409 +75,299 @@ type LogStorageListCommand struct {
 	IsSystem             *bool   "name:\"is-system\" help:\"任意: システム用ストレージの表示有無で絞り込みます。\""
 	ResourceID           *string "name:\"resource-id\" help:\"任意: リソース ID で絞り込みます。\""
 	Status               *string "name:\"status\" help:\"任意: 状態で絞り込みます。assigned、deleted、free、init、purged のいずれか。\""
-	factory              LogStorageAPIFactory
-	runtime              core.Runtime
 }
 
-func (c *LogStorageListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageListInput) Request() (*monitoringsuite.LogsStoragesListParams, error) {
 	request := &monitoringsuite.LogsStoragesListParams{}
-	if c.AccountID != nil {
-		request.AccountID = c.AccountID
+	if in.AccountID != nil {
+		request.AccountID = in.AccountID
 	}
-	if c.BucketClassification != nil {
-		value := v1.ListLogStoragesBucketClassification(*c.BucketClassification)
+	if in.BucketClassification != nil {
+		value := v1.ListLogStoragesBucketClassification(*in.BucketClassification)
 		request.BucketClassification = &value
 	}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.IsSystem != nil {
-		request.IsSystem = c.IsSystem
+	if in.IsSystem != nil {
+		request.IsSystem = in.IsSystem
 	}
-	if c.ResourceID != nil {
-		request.ResourceID = c.ResourceID
+	if in.ResourceID != nil {
+		request.ResourceID = in.ResourceID
 	}
-	if c.Status != nil {
-		value := v1.ListLogStoragesStatus(*c.Status)
+	if in.Status != nil {
+		value := v1.ListLogStoragesStatus(*in.Status)
 		request.Status = &value
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogStorageCreateCommand struct {
-	Request            *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Call は API を呼び出します。
+func (in LogStorageListInput) Call(ctx context.Context, api LogStorageAPI, request *monitoringsuite.LogsStoragesListParams) (any, error) {
+	return api.List(ctx, *request)
+}
+
+// LogStorageCreateInput は Create の入力です。
+type LogStorageCreateInput struct {
+	core.RequestFlag
 	Name               *string "name:\"name\" help:\"必須: ログストレージ名。\""
 	Description        *string "name:\"description\" help:\"任意: 説明。\""
 	Classification     *string "name:\"classification\" help:\"任意: ストレージプラン。shared (共用)、dedicated (専有) のいずれか。既定値は shared です。\""
 	KmsKeyID           *int64  "name:\"kms-key-id\" help:\"任意: データ暗号化に使う KMS キーの ID。null で解除します。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略すると設定しません。\""
-	factory            LogStorageAPIFactory
-	runtime            core.Runtime
 }
 
-func (c *LogStorageCreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageCreateInput) Request() (*monitoringsuite.LogStorageCreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.Classification != nil
-	flagsSet = flagsSet || c.KmsKeyID != nil
-	flagsSet = flagsSet || c.ServicePrincipalID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.Classification != nil
+	flagsSet = flagsSet || in.KmsKeyID != nil
+	flagsSet = flagsSet || in.ServicePrincipalID != nil
 	request := &monitoringsuite.LogStorageCreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
-		if c.Classification != nil {
-			value := v1.LogStorageCreateRequestClassification(*c.Classification)
+		if in.Classification != nil {
+			value := v1.LogStorageCreateRequestClassification(*in.Classification)
 			request.Classification = &value
 		}
-		if c.KmsKeyID != nil {
-			value := v1.NewOptNilInt64(*c.KmsKeyID)
+		if in.KmsKeyID != nil {
+			value := v1.NewOptNilInt64(*in.KmsKeyID)
 			request.KmsKeyID = value
 		}
-		if c.ServicePrincipalID != nil {
-			value := v1.NewOptNilInt64(*c.ServicePrincipalID)
+		if in.ServicePrincipalID != nil {
+			value := v1.NewOptNilInt64(*in.ServicePrincipalID)
 			request.ServicePrincipalID = value
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogStorageReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"読み取るログストレージのリソース ID。list-log-storages の出力にある ID。\""
-	factory LogStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in LogStorageCreateInput) Call(ctx context.Context, api LogStorageAPI, request *monitoringsuite.LogStorageCreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *LogStorageReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// LogStorageReadInput は Read の入力です。
+type LogStorageReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"読み取るログストレージのリソース ID。list-log-storages の出力にある ID。\""
 }
 
-type LogStorageUpdateCommand struct {
-	ID                 string  "arg:\"\" name:\"id\" help:\"更新するログストレージのリソース ID。\""
-	Request            *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in LogStorageReadInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// LogStorageUpdateInput は Update の入力です。
+type LogStorageUpdateInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"更新するログストレージのリソース ID。\""
+	core.RequestFlag
 	Name               *string "name:\"name\" help:\"任意: 更新後のログストレージ名。省略するとリクエストに含まれません。\""
 	Description        *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略するとリクエストに含まれません。null での解除は --request JSON で {\\\"ServicePrincipalID\\\":null} を指定します。\""
-	factory            LogStorageAPIFactory
-	runtime            core.Runtime
 }
 
-func (c *LogStorageUpdateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageUpdateInput) Request() (*monitoringsuite.LogStorageUpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.ServicePrincipalID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.ServicePrincipalID != nil
 	request := &monitoringsuite.LogStorageUpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name != nil {
-			request.Name = c.Name
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
-		if c.ServicePrincipalID != nil {
-			value := v1.NewOptNilInt64(*c.ServicePrincipalID)
+		if in.ServicePrincipalID != nil {
+			value := v1.NewOptNilInt64(*in.ServicePrincipalID)
 			request.ServicePrincipalID = value
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogStorageDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除するログストレージのリソース ID。\""
-	factory LogStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in LogStorageUpdateInput) Call(ctx context.Context, api LogStorageAPI, request *monitoringsuite.LogStorageUpdateParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *LogStorageDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// LogStorageDeleteInput は Delete の入力です。
+type LogStorageDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除するログストレージのリソース ID。\""
 }
 
-type LogStorageSetExpireCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"保存期間を設定するログストレージのリソース ID。\""
-	Days    int    "name:\"days\" help:\"必須: 保存期間 (日数)。\" required:\"\""
-	factory LogStorageAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *LogStorageSetExpireCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.SetExpire(context.Background(), c.ID, c.Days)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call は API を呼び出します。結果は出力しません。
+func (in LogStorageDeleteInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }
 
-type LogStorageReadDailyStatsCommand struct {
+// LogStorageSetExpireInput は SetExpire の入力です。
+type LogStorageSetExpireInput struct {
+	ID   string "arg:\"\" name:\"id\" help:\"保存期間を設定するログストレージのリソース ID。\""
+	Days int    "name:\"days\" help:\"必須: 保存期間 (日数)。\" required:\"\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageSetExpireInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in LogStorageSetExpireInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return api.SetExpire(ctx, in.ID, in.Days)
+}
+
+// LogStorageReadDailyStatsInput は ReadDailyStats の入力です。
+type LogStorageReadDailyStatsInput struct {
 	ID        string     "arg:\"\" name:\"id\" help:\"利用量を取得するログストレージのリソース ID。\""
 	StartDate *time.Time "name:\"start-date\" help:\"任意: 取得範囲の開始日。RFC3339 形式で指定します。\""
 	EndDate   *time.Time "name:\"end-date\" help:\"任意: 取得範囲の終了日。RFC3339 形式で指定します。\""
-	factory   LogStorageAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *LogStorageReadDailyStatsCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadDailyStats(context.Background(), c.ID, c.StartDate, c.EndDate)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageReadDailyStatsInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type LogStorageReadMonthlyStatsCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"利用量を取得するログストレージのリソース ID。\""
-	Year    int    "name:\"year\" help:\"必須: 取得する年。\""
-	factory LogStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in LogStorageReadDailyStatsInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ReadDailyStats(ctx, in.ID, in.StartDate, in.EndDate)
 }
 
-func (c *LogStorageReadMonthlyStatsCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadMonthlyStats(context.Background(), c.ID, c.Year)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// LogStorageReadMonthlyStatsInput は ReadMonthlyStats の入力です。
+type LogStorageReadMonthlyStatsInput struct {
+	ID   string "arg:\"\" name:\"id\" help:\"利用量を取得するログストレージのリソース ID。\""
+	Year int    "name:\"year\" help:\"必須: 取得する年。\""
 }
 
-type LogStorageListKeysCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"アクセスキーを一覧表示するログストレージのリソース ID。\""
-	Count   *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From    *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory LogStorageAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageReadMonthlyStatsInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *LogStorageListKeysCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListKeys(context.Background(), c.ID, c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call は API を呼び出します。
+func (in LogStorageReadMonthlyStatsInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ReadMonthlyStats(ctx, in.ID, in.Year)
 }
 
-type LogStorageCreateKeyCommand struct {
+// LogStorageListKeysInput は ListKeys の入力です。
+type LogStorageListKeysInput struct {
+	ID    string "arg:\"\" name:\"id\" help:\"アクセスキーを一覧表示するログストレージのリソース ID。\""
+	Count *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From  *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageListKeysInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in LogStorageListKeysInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ListKeys(ctx, in.ID, in.Count, in.From)
+}
+
+// LogStorageCreateKeyInput は CreateKey の入力です。
+type LogStorageCreateKeyInput struct {
 	ID          string  "arg:\"\" name:\"id\" help:\"アクセスキーを発行するログストレージのリソース ID。\""
 	Description *string "name:\"description\" help:\"任意: アクセスキーの説明。\""
-	factory     LogStorageAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *LogStorageCreateKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.CreateKey(context.Background(), c.ID, c.Description)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageCreateKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type LogStorageReadKeyCommand struct {
-	ID      string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
-	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-log-storage-keys の出力にある UID。\""
-	factory LogStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in LogStorageCreateKeyInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return api.CreateKey(ctx, in.ID, in.Description)
 }
 
-func (c *LogStorageReadKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadKey(context.Background(), c.ID, c.KeyID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// LogStorageReadKeyInput は ReadKey の入力です。
+type LogStorageReadKeyInput struct {
+	ID    string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
+	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-log-storage-keys の出力にある UID。\""
 }
 
-type LogStorageUpdateKeyCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageReadKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in LogStorageReadKeyInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ReadKey(ctx, in.ID, in.KeyID)
+}
+
+// LogStorageUpdateKeyInput は UpdateKey の入力です。
+type LogStorageUpdateKeyInput struct {
 	ID          string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
 	KeyID       uuid.UUID "arg:\"\" name:\"key-id\" help:\"更新するアクセスキーの UID。\""
 	Description *string   "name:\"description\" help:\"任意: アクセスキーの説明。省略するとリクエストに含まれません。\""
-	factory     LogStorageAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *LogStorageUpdateKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.UpdateKey(context.Background(), c.ID, c.KeyID, c.Description)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageUpdateKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type LogStorageDeleteKeyCommand struct {
-	ID      string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
-	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
-	factory LogStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in LogStorageUpdateKeyInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return api.UpdateKey(ctx, in.ID, in.KeyID, in.Description)
 }
 
-func (c *LogStorageDeleteKeyCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.DeleteKey(context.Background(), c.ID, c.KeyID)
+// LogStorageDeleteKeyInput は DeleteKey の入力です。
+type LogStorageDeleteKeyInput struct {
+	ID    string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
+	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogStorageDeleteKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in LogStorageDeleteKeyInput) Call(ctx context.Context, api LogStorageAPI, _ core.NoRequest) (any, error) {
+	return nil, api.DeleteKey(ctx, in.ID, in.KeyID)
 }

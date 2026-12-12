@@ -5,15 +5,14 @@ package iamapi
 
 import (
 	"context"
-	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type IAMRoleCommands struct {
-	List IAMRoleListCommand "cmd:\"\" name:\"list-iam-roles\" help:\"利用可能な IAM ロールを一覧表示します。\""
-	Read IAMRoleReadCommand "cmd:\"\" name:\"read-iam-role\" help:\"ID を指定して IAM ロールを読み取ります。\""
+	List core.Command[IAMRoleAPI, core.NoRequest, IAMRoleListInput] "cmd:\"\" name:\"list-iam-roles\" help:\"利用可能な IAM ロールを一覧表示します。\""
+	Read core.Command[IAMRoleAPI, core.NoRequest, IAMRoleReadInput] "cmd:\"\" name:\"read-iam-role\" help:\"ID を指定して IAM ロールを読み取ります。\""
 }
 
 type IAMRoleAPI interface {
@@ -25,58 +24,38 @@ type IAMRoleAPIFactory func() (IAMRoleAPI, error)
 
 func NewIAMRoleCommands(runtime core.Runtime, factory IAMRoleAPIFactory) IAMRoleCommands {
 	var commands IAMRoleCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
 	return commands
 }
 
-type IAMRoleListCommand struct {
+// IAMRoleListInput は List の入力です。
+type IAMRoleListInput struct {
 	Page    *int "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
-	factory IAMRoleAPIFactory
-	runtime core.Runtime
 }
 
-func (c *IAMRoleListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.Page, c.PerPage)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in IAMRoleListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type IAMRoleReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"読み取る IAM ロール ID。\""
-	factory IAMRoleAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in IAMRoleListInput) Call(ctx context.Context, api IAMRoleAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx, in.Page, in.PerPage)
 }
 
-func (c *IAMRoleReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// IAMRoleReadInput は Read の入力です。
+type IAMRoleReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"読み取る IAM ロール ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in IAMRoleReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in IAMRoleReadInput) Call(ctx context.Context, api IAMRoleAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
 }

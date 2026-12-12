@@ -6,16 +6,16 @@ package workflowsapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/workflows/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type WorkflowSubscriptionCommands struct {
-	ListPlans WorkflowSubscriptionListPlansCommand "cmd:\"\" name:\"list-plans\" help:\"利用可能な Workflows のプランを一覧表示します。プラン ID、サービスクラス、基本料金、ステップ数の内訳を確認できます。\""
-	Read      WorkflowSubscriptionReadCommand      "cmd:\"\" name:\"read-subscription\" help:\"現在の Workflows サブスクリプション (契約) を取得します。契約がない場合は CurrentPlan が null になります。\""
-	Create    WorkflowSubscriptionCreateCommand    "cmd:\"\" name:\"create-subscription\" help:\"Workflows のサブスクリプション (契約) を開始します。課金が発生します。利用可能なプランは list-plans で確認してください。\""
-	Delete    WorkflowSubscriptionDeleteCommand    "cmd:\"\" name:\"delete-subscription\" help:\"Workflows のサブスクリプション (契約) を解約します。課金が停止されます。実行前に現在の契約を read-subscription で確認してください。\""
+	ListPlans core.Command[WorkflowSubscriptionAPI, core.NoRequest, WorkflowSubscriptionListPlansInput]         "cmd:\"\" name:\"list-plans\" help:\"利用可能な Workflows のプランを一覧表示します。プラン ID、サービスクラス、基本料金、ステップ数の内訳を確認できます。\""
+	Read      core.Command[WorkflowSubscriptionAPI, core.NoRequest, WorkflowSubscriptionReadInput]              "cmd:\"\" name:\"read-subscription\" help:\"現在の Workflows サブスクリプション (契約) を取得します。契約がない場合は CurrentPlan が null になります。\""
+	Create    core.Command[WorkflowSubscriptionAPI, *v1.CreateSubscriptionReq, WorkflowSubscriptionCreateInput] "cmd:\"\" name:\"create-subscription\" help:\"Workflows のサブスクリプション (契約) を開始します。課金が発生します。利用可能なプランは list-plans で確認してください。\""
+	Delete    core.Command[WorkflowSubscriptionAPI, core.NoRequest, WorkflowSubscriptionDeleteInput]            "cmd:\"\" name:\"delete-subscription\" help:\"Workflows のサブスクリプション (契約) を解約します。課金が停止されます。実行前に現在の契約を read-subscription で確認してください。\""
 }
 
 type WorkflowSubscriptionAPI interface {
@@ -29,111 +29,82 @@ type WorkflowSubscriptionAPIFactory func() (WorkflowSubscriptionAPI, error)
 
 func NewWorkflowSubscriptionCommands(runtime core.Runtime, factory WorkflowSubscriptionAPIFactory) WorkflowSubscriptionCommands {
 	var commands WorkflowSubscriptionCommands
-	commands.ListPlans.runtime = runtime
-	commands.ListPlans.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.ListPlans, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type WorkflowSubscriptionListPlansCommand struct {
-	factory WorkflowSubscriptionAPIFactory
-	runtime core.Runtime
+// WorkflowSubscriptionListPlansInput は ListPlans の入力です。
+type WorkflowSubscriptionListPlansInput struct {
 }
 
-func (c *WorkflowSubscriptionListPlansCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListPlans(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowSubscriptionListPlansInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type WorkflowSubscriptionReadCommand struct {
-	factory WorkflowSubscriptionAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in WorkflowSubscriptionListPlansInput) Call(ctx context.Context, api WorkflowSubscriptionAPI, _ core.NoRequest) (any, error) {
+	return api.ListPlans(ctx)
 }
 
-func (c *WorkflowSubscriptionReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// WorkflowSubscriptionReadInput は Read の入力です。
+type WorkflowSubscriptionReadInput struct {
 }
 
-type WorkflowSubscriptionCreateCommand struct {
-	Request *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	PlanId  *int    "name:\"plan-id\" help:\"契約するプランの ID。list-plans の出力にある ID。\""
-	factory WorkflowSubscriptionAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowSubscriptionReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *WorkflowSubscriptionCreateCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in WorkflowSubscriptionReadInput) Call(ctx context.Context, api WorkflowSubscriptionAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx)
+}
+
+// WorkflowSubscriptionCreateInput は Create の入力です。
+type WorkflowSubscriptionCreateInput struct {
+	core.RequestFlag
+	PlanId *int "name:\"plan-id\" help:\"契約するプランの ID。list-plans の出力にある ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowSubscriptionCreateInput) Request() (*v1.CreateSubscriptionReq, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.PlanId != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.PlanId != nil
 	request := &v1.CreateSubscriptionReq{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.PlanId != nil {
-			request.PlanId = *c.PlanId
+		if in.PlanId != nil {
+			request.PlanId = *in.PlanId
 		}
 	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Create(context.Background(), *request)
+	return request, nil
 }
 
-type WorkflowSubscriptionDeleteCommand struct {
-	factory WorkflowSubscriptionAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。結果は出力しません。
+func (in WorkflowSubscriptionCreateInput) Call(ctx context.Context, api WorkflowSubscriptionAPI, request *v1.CreateSubscriptionReq) (any, error) {
+	return nil, api.Create(ctx, *request)
 }
 
-func (c *WorkflowSubscriptionDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background())
+// WorkflowSubscriptionDeleteInput は Delete の入力です。
+type WorkflowSubscriptionDeleteInput struct {
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in WorkflowSubscriptionDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in WorkflowSubscriptionDeleteInput) Call(ctx context.Context, api WorkflowSubscriptionAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx)
 }

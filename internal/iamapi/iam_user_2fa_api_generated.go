@@ -5,20 +5,19 @@ package iamapi
 
 import (
 	"context"
-	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type User2FACommands struct {
-	DeactivateOTP       User2FADeactivateOTPCommand       "cmd:\"\" name:\"deactivate-otp\" help:\"指定したユーザーの OTP を無効化します。ログイン方法に影響するため、--user-id で対象を確認してください。\""
-	ListTrustedDevices  User2FAListTrustedDevicesCommand  "cmd:\"\" name:\"list-trusted-devices\" help:\"指定したユーザーの信頼済みデバイスを一覧表示します。\""
-	DeleteTrustedDevice User2FADeleteTrustedDeviceCommand "cmd:\"\" name:\"delete-trusted-device\" help:\"指定したユーザーの信頼済みデバイスを削除します。\""
-	ClearTrustedDevices User2FAClearTrustedDevicesCommand "cmd:\"\" name:\"clear-trusted-devices\" help:\"指定したユーザーの信頼済みデバイスをすべて削除します。--user-id で対象を確認してください。\""
-	ListSecurityKeys    User2FAListSecurityKeysCommand    "cmd:\"\" name:\"list-security-keys\" help:\"指定したユーザーのセキュリティキーを一覧表示します。\""
-	ReadSecurityKey     User2FAReadSecurityKeyCommand     "cmd:\"\" name:\"read-security-key\" help:\"ID を指定してセキュリティキーを読み取ります。\""
-	DeleteSecurityKey   User2FADeleteSecurityKeyCommand   "cmd:\"\" name:\"delete-security-key\" help:\"指定したユーザーのセキュリティキーを削除します。\""
+	DeactivateOTP       core.Command[User2FAAPI, core.NoRequest, User2FADeactivateOTPInput]       "cmd:\"\" name:\"deactivate-otp\" help:\"指定したユーザーの OTP を無効化します。ログイン方法に影響するため、--user-id で対象を確認してください。\""
+	ListTrustedDevices  core.Command[User2FAAPI, core.NoRequest, User2FAListTrustedDevicesInput]  "cmd:\"\" name:\"list-trusted-devices\" help:\"指定したユーザーの信頼済みデバイスを一覧表示します。\""
+	DeleteTrustedDevice core.Command[User2FAAPI, core.NoRequest, User2FADeleteTrustedDeviceInput] "cmd:\"\" name:\"delete-trusted-device\" help:\"指定したユーザーの信頼済みデバイスを削除します。\""
+	ClearTrustedDevices core.Command[User2FAAPI, core.NoRequest, User2FAClearTrustedDevicesInput] "cmd:\"\" name:\"clear-trusted-devices\" help:\"指定したユーザーの信頼済みデバイスをすべて削除します。--user-id で対象を確認してください。\""
+	ListSecurityKeys    core.Command[User2FAAPI, core.NoRequest, User2FAListSecurityKeysInput]    "cmd:\"\" name:\"list-security-keys\" help:\"指定したユーザーのセキュリティキーを一覧表示します。\""
+	ReadSecurityKey     core.Command[User2FAAPI, core.NoRequest, User2FAReadSecurityKeyInput]     "cmd:\"\" name:\"read-security-key\" help:\"ID を指定してセキュリティキーを読み取ります。\""
+	DeleteSecurityKey   core.Command[User2FAAPI, core.NoRequest, User2FADeleteSecurityKeyInput]   "cmd:\"\" name:\"delete-security-key\" help:\"指定したユーザーのセキュリティキーを削除します。\""
 }
 
 type User2FAAPI interface {
@@ -35,162 +34,155 @@ type User2FAAPIFactory func(UserID int) (User2FAAPI, error)
 
 func NewUser2FACommands(runtime core.Runtime, factory User2FAAPIFactory) User2FACommands {
 	var commands User2FACommands
-	commands.DeactivateOTP.runtime = runtime
-	commands.DeactivateOTP.factory = factory
-	commands.ListTrustedDevices.runtime = runtime
-	commands.ListTrustedDevices.factory = factory
-	commands.DeleteTrustedDevice.runtime = runtime
-	commands.DeleteTrustedDevice.factory = factory
-	commands.ClearTrustedDevices.runtime = runtime
-	commands.ClearTrustedDevices.factory = factory
-	commands.ListSecurityKeys.runtime = runtime
-	commands.ListSecurityKeys.factory = factory
-	commands.ReadSecurityKey.runtime = runtime
-	commands.ReadSecurityKey.factory = factory
-	commands.DeleteSecurityKey.runtime = runtime
-	commands.DeleteSecurityKey.factory = factory
+	core.BindWithInput(&commands.DeactivateOTP, runtime, func(in User2FADeactivateOTPInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.UserID)
+	})
+	core.BindWithInput(&commands.ListTrustedDevices, runtime, func(in User2FAListTrustedDevicesInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.UserID)
+	})
+	core.BindWithInput(&commands.DeleteTrustedDevice, runtime, func(in User2FADeleteTrustedDeviceInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.UserID)
+	})
+	core.BindWithInput(&commands.ClearTrustedDevices, runtime, func(in User2FAClearTrustedDevicesInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.UserID)
+	})
+	core.BindWithInput(&commands.ListSecurityKeys, runtime, func(in User2FAListSecurityKeysInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.UserID)
+	})
+	core.BindWithInput(&commands.ReadSecurityKey, runtime, func(in User2FAReadSecurityKeyInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.UserID)
+	})
+	core.BindWithInput(&commands.DeleteSecurityKey, runtime, func(in User2FADeleteSecurityKeyInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.UserID)
+	})
 	return commands
 }
 
-type User2FADeactivateOTPCommand struct {
-	UserID  int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
-	factory User2FAAPIFactory
-	runtime core.Runtime
+// User2FADeactivateOTPInput は DeactivateOTP の入力です。
+type User2FADeactivateOTPInput struct {
+	UserID int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 }
 
-func (c *User2FADeactivateOTPCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.UserID)
-	if err != nil {
-		return err
-	}
-	return op.DeactivateOTP(context.Background())
+// Request は入力を検証して API リクエストを組み立てます。
+func (in User2FADeactivateOTPInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type User2FAListTrustedDevicesCommand struct {
-	UserID  int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
-	factory User2FAAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。結果は出力しません。
+func (in User2FADeactivateOTPInput) Call(ctx context.Context, api User2FAAPI, _ core.NoRequest) (any, error) {
+	return nil, api.DeactivateOTP(ctx)
 }
 
-func (c *User2FAListTrustedDevicesCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.UserID)
-	if err != nil {
-		return err
-	}
-	result, err := op.ListTrustedDevices(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// User2FAListTrustedDevicesInput は ListTrustedDevices の入力です。
+type User2FAListTrustedDevicesInput struct {
+	UserID int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 }
 
-type User2FADeleteTrustedDeviceCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in User2FAListTrustedDevicesInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in User2FAListTrustedDevicesInput) Call(ctx context.Context, api User2FAAPI, _ core.NoRequest) (any, error) {
+	return api.ListTrustedDevices(ctx)
+}
+
+// User2FADeleteTrustedDeviceInput は DeleteTrustedDevice の入力です。
+type User2FADeleteTrustedDeviceInput struct {
 	UserID          int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	TrustedDeviceID int "arg:\"\" name:\"trusted-device-id\" help:\"削除する信頼済みデバイス ID。\""
-	factory         User2FAAPIFactory
-	runtime         core.Runtime
 }
 
-func (c *User2FADeleteTrustedDeviceCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.UserID)
-	if err != nil {
-		return err
-	}
-	return op.DeleteTrustedDevice(context.Background(), c.TrustedDeviceID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in User2FADeleteTrustedDeviceInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type User2FAClearTrustedDevicesCommand struct {
-	UserID  int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
-	factory User2FAAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。結果は出力しません。
+func (in User2FADeleteTrustedDeviceInput) Call(ctx context.Context, api User2FAAPI, _ core.NoRequest) (any, error) {
+	return nil, api.DeleteTrustedDevice(ctx, in.TrustedDeviceID)
 }
 
-func (c *User2FAClearTrustedDevicesCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.UserID)
-	if err != nil {
-		return err
-	}
-	return op.ClearTrustedDevices(context.Background())
+// User2FAClearTrustedDevicesInput は ClearTrustedDevices の入力です。
+type User2FAClearTrustedDevicesInput struct {
+	UserID int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 }
 
-type User2FAListSecurityKeysCommand struct {
-	UserID  int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
-	factory User2FAAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in User2FAClearTrustedDevicesInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *User2FAListSecurityKeysCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.UserID)
-	if err != nil {
-		return err
-	}
-	result, err := op.ListSecurityKeys(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call は API を呼び出します。結果は出力しません。
+func (in User2FAClearTrustedDevicesInput) Call(ctx context.Context, api User2FAAPI, _ core.NoRequest) (any, error) {
+	return nil, api.ClearTrustedDevices(ctx)
 }
 
-type User2FAReadSecurityKeyCommand struct {
+// User2FAListSecurityKeysInput は ListSecurityKeys の入力です。
+type User2FAListSecurityKeysInput struct {
+	UserID int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in User2FAListSecurityKeysInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in User2FAListSecurityKeysInput) Call(ctx context.Context, api User2FAAPI, _ core.NoRequest) (any, error) {
+	return api.ListSecurityKeys(ctx)
+}
+
+// User2FAReadSecurityKeyInput は ReadSecurityKey の入力です。
+type User2FAReadSecurityKeyInput struct {
 	UserID        int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	SecurityKeyID int "arg:\"\" name:\"security-key-id\" help:\"読み取るセキュリティキー ID。\""
-	factory       User2FAAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *User2FAReadSecurityKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.UserID)
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadSecurityKey(context.Background(), c.SecurityKeyID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in User2FAReadSecurityKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type User2FADeleteSecurityKeyCommand struct {
+// Call は API を呼び出します。
+func (in User2FAReadSecurityKeyInput) Call(ctx context.Context, api User2FAAPI, _ core.NoRequest) (any, error) {
+	return api.ReadSecurityKey(ctx, in.SecurityKeyID)
+}
+
+// User2FADeleteSecurityKeyInput は DeleteSecurityKey の入力です。
+type User2FADeleteSecurityKeyInput struct {
 	UserID        int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	SecurityKeyID int "arg:\"\" name:\"security-key-id\" help:\"削除するセキュリティキー ID。\""
-	factory       User2FAAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *User2FADeleteSecurityKeyCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.UserID)
-	if err != nil {
-		return err
-	}
-	return op.DeleteSecurityKey(context.Background(), c.SecurityKeyID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in User2FADeleteSecurityKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in User2FADeleteSecurityKeyInput) Call(ctx context.Context, api User2FAAPI, _ core.NoRequest) (any, error) {
+	return nil, api.DeleteSecurityKey(ctx, in.SecurityKeyID)
 }

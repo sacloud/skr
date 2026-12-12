@@ -6,14 +6,14 @@ package apprunapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type TrafficCommands struct {
-	List   TrafficListCommand   "cmd:\"\" name:\"list-application-traffic\" help:\"アプリケーションのトラフィック分散設定を取得します。\""
-	Update TrafficUpdateCommand "cmd:\"\" name:\"update-application-traffic\" help:\"最大4バージョンへのトラフィック分散割合を更新します。最新バージョンを対象にする場合は is_latest_version を指定します。\""
+	List   core.Command[TrafficAPI, core.NoRequest, TrafficListInput]          "cmd:\"\" name:\"list-application-traffic\" help:\"アプリケーションのトラフィック分散設定を取得します。\""
+	Update core.Command[TrafficAPI, *v1.UpdateTrafficBody, TrafficUpdateInput] "cmd:\"\" name:\"update-application-traffic\" help:\"最大4バージョンへのトラフィック分散割合を更新します。最新バージョンを対象にする場合は is_latest_version を指定します。\""
 }
 
 type TrafficAPI interface {
@@ -25,70 +25,47 @@ type TrafficAPIFactory func() (TrafficAPI, error)
 
 func NewTrafficCommands(runtime core.Runtime, factory TrafficAPIFactory) TrafficCommands {
 	var commands TrafficCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
 	return commands
 }
 
-type TrafficListCommand struct {
+// TrafficListInput は List の入力です。
+type TrafficListInput struct {
 	ApplicationID string "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
-	factory       TrafficAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *TrafficListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.ApplicationID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TrafficListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type TrafficUpdateCommand struct {
-	ApplicationID string  "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
-	Request       *string "help:\"UpdateTrafficBody JSON 配列。各要素は is_latest_version と percent、または version_name と percent の組です。percent はトラフィック分散割合です。最新バージョンに分散する場合は is_latest_version を指定します。直接指定、@path.json、または -（標準入力）に対応します。\""
-	factory       TrafficAPIFactory
-	runtime       core.Runtime
+// Call は API を呼び出します。
+func (in TrafficListInput) Call(ctx context.Context, api TrafficAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx, in.ApplicationID)
 }
 
-func (c *TrafficUpdateCommand) Run(ctx *kong.Context) error {
+// TrafficUpdateInput は Update の入力です。
+type TrafficUpdateInput struct {
+	ApplicationID          string "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
+	core.CustomRequestFlag "set:\"request_help=UpdateTrafficBody JSON 配列。各要素は is_latest_version と percent、または version_name と percent の組です。percent はトラフィック分散割合です。最新バージョンに分散する場合は is_latest_version を指定します。直接指定、@path.json、または -（標準入力）に対応します。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in TrafficUpdateInput) Request() (*v1.UpdateTrafficBody, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &v1.UpdateTrafficBody{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Update(context.Background(), c.ApplicationID, request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in TrafficUpdateInput) Call(ctx context.Context, api TrafficAPI, request *v1.UpdateTrafficBody) (any, error) {
+	return api.Update(ctx, in.ApplicationID, request)
 }

@@ -6,18 +6,18 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type DashboardProjectCommands struct {
-	List   DashboardProjectListCommand   "cmd:\"\" name:\"list-dashboard-projects\" help:\"ダッシュボードプロジェクトを一覧表示します。ページングができます。\""
-	Create DashboardProjectCreateCommand "cmd:\"\" name:\"create-dashboard-project\" help:\"ダッシュボードプロジェクトを作成します。説明は必須です。\""
-	Read   DashboardProjectReadCommand   "cmd:\"\" name:\"read-dashboard-project\" help:\"ID を指定してダッシュボードプロジェクトを読み取ります。\""
-	Update DashboardProjectUpdateCommand "cmd:\"\" name:\"patch-dashboard-project\" help:\"ダッシュボードプロジェクトを部分更新します。指定した項目だけをリクエストに含めます。\""
-	Delete DashboardProjectDeleteCommand "cmd:\"\" name:\"delete-dashboard-project\" help:\"ID を指定してダッシュボードプロジェクトを削除します。削除前に対象 ID を確認してください。\""
+	List   core.Command[DashboardProjectAPI, core.NoRequest, DashboardProjectListInput]                                  "cmd:\"\" name:\"list-dashboard-projects\" help:\"ダッシュボードプロジェクトを一覧表示します。ページングができます。\""
+	Create core.Command[DashboardProjectAPI, *monitoringsuite.DashboardProjectCreateParams, DashboardProjectCreateInput] "cmd:\"\" name:\"create-dashboard-project\" help:\"ダッシュボードプロジェクトを作成します。説明は必須です。\""
+	Read   core.Command[DashboardProjectAPI, core.NoRequest, DashboardProjectReadInput]                                  "cmd:\"\" name:\"read-dashboard-project\" help:\"ID を指定してダッシュボードプロジェクトを読み取ります。\""
+	Update core.Command[DashboardProjectAPI, *monitoringsuite.DashboardProjectUpdateParams, DashboardProjectUpdateInput] "cmd:\"\" name:\"patch-dashboard-project\" help:\"ダッシュボードプロジェクトを部分更新します。指定した項目だけをリクエストに含めます。\""
+	Delete core.Command[DashboardProjectAPI, core.NoRequest, DashboardProjectDeleteInput]                                "cmd:\"\" name:\"delete-dashboard-project\" help:\"ID を指定してダッシュボードプロジェクトを削除します。削除前に対象 ID を確認してください。\""
 }
 
 type DashboardProjectAPI interface {
@@ -32,184 +32,135 @@ type DashboardProjectAPIFactory func() (DashboardProjectAPI, error)
 
 func NewDashboardProjectCommands(runtime core.Runtime, factory DashboardProjectAPIFactory) DashboardProjectCommands {
 	var commands DashboardProjectCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type DashboardProjectListCommand struct {
-	Count   *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From    *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory DashboardProjectAPIFactory
-	runtime core.Runtime
+// DashboardProjectListInput は List の入力です。
+type DashboardProjectListInput struct {
+	Count *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 }
 
-func (c *DashboardProjectListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in DashboardProjectListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type DashboardProjectCreateCommand struct {
-	Request     *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Call は API を呼び出します。
+func (in DashboardProjectListInput) Call(ctx context.Context, api DashboardProjectAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx, in.Count, in.From)
+}
+
+// DashboardProjectCreateInput は Create の入力です。
+type DashboardProjectCreateInput struct {
+	core.RequestFlag
 	Name        *string "name:\"name\" help:\"必須: ダッシュボードプロジェクト名。\""
 	Description *string "name:\"description\" help:\"必須: 説明。\""
-	factory     DashboardProjectAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *DashboardProjectCreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in DashboardProjectCreateInput) Request() (*monitoringsuite.DashboardProjectCreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &monitoringsuite.DashboardProjectCreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description == nil {
-			return fmt.Errorf("--description が必要です")
+		if in.Description == nil {
+			return nil, fmt.Errorf("--description が必要です")
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type DashboardProjectReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"読み取るダッシュボードプロジェクトのリソース ID。list-dashboard-projects の出力にある ID。\""
-	factory DashboardProjectAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in DashboardProjectCreateInput) Call(ctx context.Context, api DashboardProjectAPI, request *monitoringsuite.DashboardProjectCreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *DashboardProjectReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// DashboardProjectReadInput は Read の入力です。
+type DashboardProjectReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"読み取るダッシュボードプロジェクトのリソース ID。list-dashboard-projects の出力にある ID。\""
 }
 
-type DashboardProjectUpdateCommand struct {
-	ID          string  "arg:\"\" name:\"id\" help:\"更新するダッシュボードプロジェクトのリソース ID。\""
-	Request     *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Request は入力を検証して API リクエストを組み立てます。
+func (in DashboardProjectReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in DashboardProjectReadInput) Call(ctx context.Context, api DashboardProjectAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// DashboardProjectUpdateInput は Update の入力です。
+type DashboardProjectUpdateInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"更新するダッシュボードプロジェクトのリソース ID。\""
+	core.RequestFlag
 	Name        *string "name:\"name\" help:\"任意: 更新後のダッシュボードプロジェクト名。省略するとリクエストに含まれません。\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
-	factory     DashboardProjectAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *DashboardProjectUpdateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in DashboardProjectUpdateInput) Request() (*monitoringsuite.DashboardProjectUpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &monitoringsuite.DashboardProjectUpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name != nil {
-			request.Name = c.Name
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type DashboardProjectDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除するダッシュボードプロジェクトのリソース ID。\""
-	factory DashboardProjectAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in DashboardProjectUpdateInput) Call(ctx context.Context, api DashboardProjectAPI, request *monitoringsuite.DashboardProjectUpdateParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *DashboardProjectDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// DashboardProjectDeleteInput は Delete の入力です。
+type DashboardProjectDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除するダッシュボードプロジェクトのリソース ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in DashboardProjectDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in DashboardProjectDeleteInput) Call(ctx context.Context, api DashboardProjectAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }

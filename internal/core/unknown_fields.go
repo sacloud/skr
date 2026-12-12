@@ -76,12 +76,20 @@ func walkUnknownFields(path string, raw any, value reflect.Value, unknown *[]str
 		if !ok {
 			return nil
 		}
+		// デコードだけを独自に実装する構造体は、標準のデコーダーの検査が内側まで届きません。
+		// 型のフィールドと照合して、対応するフィールドのないキーを集めます
+		unmarshalOnly := value.Addr().Type().Implements(jsonUnmarshalerType)
 		for key, child := range object {
-			// 型にないキーは標準のデコーダーが拒否するため、ここでは見つかったフィールドだけをたどります
-			if field, ok := structField(value, key); ok {
-				if err := walkUnknownFields(joinPath(path, key), child, field, unknown); err != nil {
-					return err
+			field, ok := structField(value, key)
+			if !ok {
+				// それ以外の構造体では、型にないキーを標準のデコーダーが拒否します
+				if unmarshalOnly {
+					*unknown = append(*unknown, joinPath(path, key))
 				}
+				continue
+			}
+			if err := walkUnknownFields(joinPath(path, key), child, field, unknown); err != nil {
+				return err
 			}
 		}
 	case reflect.Slice, reflect.Array:

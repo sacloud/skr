@@ -6,22 +6,22 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+	"time"
+
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
 	"github.com/sacloud/skr/internal/core"
-	"time"
 )
 
 type LogMeasureRuleCommands struct {
-	List          LogMeasureRuleListCommand          "cmd:\"\" name:\"list-alert-project-log-measure-rules\" help:\"アラートプロジェクトのログ計測ルールを一覧表示します。対象ストレージで絞り込めます。\""
-	Create        LogMeasureRuleCreateCommand        "cmd:\"\" name:\"create-alert-project-log-measure-rule\" help:\"ログ計測ルールを作成します。ログの構造化ルールは Matcher の組み合わせで表現するため、--request JSON で指定します。Rule の詳細はモニタリングスイートの API リファレンスを参照してください。\""
-	Read          LogMeasureRuleReadCommand          "cmd:\"\" name:\"read-alert-project-log-measure-rule\" help:\"ログ計測ルールを 1 件読み取ります。\""
-	Update        LogMeasureRuleUpdateCommand        "cmd:\"\" name:\"patch-alert-project-log-measure-rule\" help:\"ログ計測ルールを部分更新します。--request JSON で指定します。Rule は構造化ルールのため --request JSON でのみ指定でき、既存の Rule は維持されます。Name や Description も --request JSON で指定できます。\""
-	Delete        LogMeasureRuleDeleteCommand        "cmd:\"\" name:\"delete-alert-project-log-measure-rule\" help:\"ログ計測ルールを削除します。削除前に対象 ID を確認してください。\""
-	ListHistories LogMeasureRuleListHistoriesCommand "cmd:\"\" name:\"list-alert-project-log-measure-rule-histories\" help:\"ログ計測ルールのアラート履歴を一覧表示します。状態や重要度、発生日時で絞り込めます。\""
-	ReadHistory   LogMeasureRuleReadHistoryCommand   "cmd:\"\" name:\"read-alert-project-log-measure-rule-history\" help:\"ログ計測ルールの履歴を 1 件読み取ります。\""
+	List          core.Command[LogMeasureRuleAPI, *monitoringsuite.LogMeasureRulesListParams, LogMeasureRuleListInput]                  "cmd:\"\" name:\"list-alert-project-log-measure-rules\" help:\"アラートプロジェクトのログ計測ルールを一覧表示します。対象ストレージで絞り込めます。\""
+	Create        core.Command[LogMeasureRuleAPI, *monitoringsuite.LogMeasureRuleCreateParams, LogMeasureRuleCreateInput]               "cmd:\"\" name:\"create-alert-project-log-measure-rule\" help:\"ログ計測ルールを作成します。ログの構造化ルールは Matcher の組み合わせで表現するため、--request JSON で指定します。Rule の詳細はモニタリングスイートの API リファレンスを参照してください。\""
+	Read          core.Command[LogMeasureRuleAPI, core.NoRequest, LogMeasureRuleReadInput]                                              "cmd:\"\" name:\"read-alert-project-log-measure-rule\" help:\"ログ計測ルールを 1 件読み取ります。\""
+	Update        core.Command[LogMeasureRuleAPI, *monitoringsuite.LogMeasureRuleUpdateParams, LogMeasureRuleUpdateInput]               "cmd:\"\" name:\"patch-alert-project-log-measure-rule\" help:\"ログ計測ルールを部分更新します。--request JSON で指定します。Rule は構造化ルールのため --request JSON でのみ指定でき、既存の Rule は維持されます。Name や Description も --request JSON で指定できます。\""
+	Delete        core.Command[LogMeasureRuleAPI, core.NoRequest, LogMeasureRuleDeleteInput]                                            "cmd:\"\" name:\"delete-alert-project-log-measure-rule\" help:\"ログ計測ルールを削除します。削除前に対象 ID を確認してください。\""
+	ListHistories core.Command[LogMeasureRuleAPI, *monitoringsuite.LogMeasureRuleListHistoriesParams, LogMeasureRuleListHistoriesInput] "cmd:\"\" name:\"list-alert-project-log-measure-rule-histories\" help:\"ログ計測ルールのアラート履歴を一覧表示します。状態や重要度、発生日時で絞り込めます。\""
+	ReadHistory   core.Command[LogMeasureRuleAPI, core.NoRequest, LogMeasureRuleReadHistoryInput]                                       "cmd:\"\" name:\"read-alert-project-log-measure-rule-history\" help:\"ログ計測ルールの履歴を 1 件読み取ります。\""
 }
 
 type LogMeasureRuleAPI interface {
@@ -38,249 +38,180 @@ type LogMeasureRuleAPIFactory func() (LogMeasureRuleAPI, error)
 
 func NewLogMeasureRuleCommands(runtime core.Runtime, factory LogMeasureRuleAPIFactory) LogMeasureRuleCommands {
 	var commands LogMeasureRuleCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.ListHistories.runtime = runtime
-	commands.ListHistories.factory = factory
-	commands.ReadHistory.runtime = runtime
-	commands.ReadHistory.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.ListHistories, runtime, factory)
+	core.Bind(&commands.ReadHistory, runtime, factory)
 	return commands
 }
 
-type LogMeasureRuleListCommand struct {
+// LogMeasureRuleListInput は List の入力です。
+type LogMeasureRuleListInput struct {
 	ProjectID        string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	Count            *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From             *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	LogStorageID     *string "name:\"log-storage-id\" help:\"任意: 対象のログストレージのリソース ID で絞り込みます。\""
 	MetricsStorageID *string "name:\"metrics-storage-id\" help:\"任意: 対象のメトリクスストレージのリソース ID で絞り込みます。\""
-	factory          LogMeasureRuleAPIFactory
-	runtime          core.Runtime
 }
 
-func (c *LogMeasureRuleListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogMeasureRuleListInput) Request() (*monitoringsuite.LogMeasureRulesListParams, error) {
 	request := &monitoringsuite.LogMeasureRulesListParams{}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.LogStorageID != nil {
-		request.LogStorageID = c.LogStorageID
+	if in.LogStorageID != nil {
+		request.LogStorageID = in.LogStorageID
 	}
-	if c.MetricsStorageID != nil {
-		request.MetricsStorageID = c.MetricsStorageID
+	if in.MetricsStorageID != nil {
+		request.MetricsStorageID = in.MetricsStorageID
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.ProjectID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogMeasureRuleCreateCommand struct {
-	ProjectID string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	Request   *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	factory   LogMeasureRuleAPIFactory
-	runtime   core.Runtime
+// Call は API を呼び出します。
+func (in LogMeasureRuleListInput) Call(ctx context.Context, api LogMeasureRuleAPI, request *monitoringsuite.LogMeasureRulesListParams) (any, error) {
+	return api.List(ctx, in.ProjectID, *request)
 }
 
-func (c *LogMeasureRuleCreateCommand) Run(ctx *kong.Context) error {
+// LogMeasureRuleCreateInput は Create の入力です。
+type LogMeasureRuleCreateInput struct {
+	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	core.RequestFlag
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogMeasureRuleCreateInput) Request() (*monitoringsuite.LogMeasureRuleCreateParams, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &monitoringsuite.LogMeasureRuleCreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Create(context.Background(), c.ProjectID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogMeasureRuleReadCommand struct {
+// Call は API を呼び出します。
+func (in LogMeasureRuleCreateInput) Call(ctx context.Context, api LogMeasureRuleAPI, request *monitoringsuite.LogMeasureRuleCreateParams) (any, error) {
+	return api.Create(ctx, in.ProjectID, *request)
+}
+
+// LogMeasureRuleReadInput は Read の入力です。
+type LogMeasureRuleReadInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"読み取るログ計測ルールの UID。list-alert-project-log-measure-rules の出力にある UID。\""
-	factory   LogMeasureRuleAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *LogMeasureRuleReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ProjectID, c.RuleID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogMeasureRuleReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type LogMeasureRuleUpdateCommand struct {
+// Call は API を呼び出します。
+func (in LogMeasureRuleReadInput) Call(ctx context.Context, api LogMeasureRuleAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ProjectID, in.RuleID)
+}
+
+// LogMeasureRuleUpdateInput は Update の入力です。
+type LogMeasureRuleUpdateInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"更新するログ計測ルールの UID。\""
-	Request   *string   "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	factory   LogMeasureRuleAPIFactory
-	runtime   core.Runtime
+	core.RequestFlag
 }
 
-func (c *LogMeasureRuleUpdateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogMeasureRuleUpdateInput) Request() (*monitoringsuite.LogMeasureRuleUpdateParams, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &monitoringsuite.LogMeasureRuleUpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Update(context.Background(), c.ProjectID, c.RuleID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogMeasureRuleDeleteCommand struct {
+// Call は API を呼び出します。
+func (in LogMeasureRuleUpdateInput) Call(ctx context.Context, api LogMeasureRuleAPI, request *monitoringsuite.LogMeasureRuleUpdateParams) (any, error) {
+	return api.Update(ctx, in.ProjectID, in.RuleID, *request)
+}
+
+// LogMeasureRuleDeleteInput は Delete の入力です。
+type LogMeasureRuleDeleteInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"削除するログ計測ルールの UID。\""
-	factory   LogMeasureRuleAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *LogMeasureRuleDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ProjectID, c.RuleID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogMeasureRuleDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type LogMeasureRuleListHistoriesCommand struct {
+// Call は API を呼び出します。結果は出力しません。
+func (in LogMeasureRuleDeleteInput) Call(ctx context.Context, api LogMeasureRuleAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ProjectID, in.RuleID)
+}
+
+// LogMeasureRuleListHistoriesInput は ListHistories の入力です。
+type LogMeasureRuleListHistoriesInput struct {
 	ProjectID string     "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	Count     *int       "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From      *int       "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	Open      *bool      "name:\"open\" help:\"任意: 未解決アラートのみを取得します。\""
 	Severity  *string    "name:\"severity\" help:\"任意: 重要度で絞り込みます。critical、warning のいずれか。\""
 	StartsAt  *time.Time "name:\"starts-at\" help:\"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。\""
-	factory   LogMeasureRuleAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *LogMeasureRuleListHistoriesCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogMeasureRuleListHistoriesInput) Request() (*monitoringsuite.LogMeasureRuleListHistoriesParams, error) {
 	request := &monitoringsuite.LogMeasureRuleListHistoriesParams{}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.Open != nil {
-		request.Open = c.Open
+	if in.Open != nil {
+		request.Open = in.Open
 	}
-	if c.Severity != nil {
-		value := v1.ListAlertProjectHistoriesSeverity(*c.Severity)
+	if in.Severity != nil {
+		value := v1.ListAlertProjectHistoriesSeverity(*in.Severity)
 		request.Severity = &value
 	}
-	if c.StartsAt != nil {
-		request.StartsAt = c.StartsAt
+	if in.StartsAt != nil {
+		request.StartsAt = in.StartsAt
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListHistories(context.Background(), c.ProjectID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogMeasureRuleReadHistoryCommand struct {
+// Call は API を呼び出します。
+func (in LogMeasureRuleListHistoriesInput) Call(ctx context.Context, api LogMeasureRuleAPI, request *monitoringsuite.LogMeasureRuleListHistoriesParams) (any, error) {
+	return api.ListHistories(ctx, in.ProjectID, *request)
+}
+
+// LogMeasureRuleReadHistoryInput は ReadHistory の入力です。
+type LogMeasureRuleReadHistoryInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	HistoryID uuid.UUID "arg:\"\" name:\"history-id\" help:\"読み取る履歴の UID。\""
-	factory   LogMeasureRuleAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *LogMeasureRuleReadHistoryCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadHistory(context.Background(), c.ProjectID, c.HistoryID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogMeasureRuleReadHistoryInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in LogMeasureRuleReadHistoryInput) Call(ctx context.Context, api LogMeasureRuleAPI, _ core.NoRequest) (any, error) {
+	return api.ReadHistory(ctx, in.ProjectID, in.HistoryID)
 }

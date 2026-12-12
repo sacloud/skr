@@ -6,16 +6,16 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type ManagementCommands struct {
-	ReadResourceLimits ManagementReadResourceLimitsCommand "cmd:\"\" name:\"read-resource-limits\" help:\"モニタリングスイートの各リソースの上限値を読み取ります。上限の最新情報はサービスサイトも確認してください。\""
-	ReadProvisioning   ManagementReadProvisioningCommand   "cmd:\"\" name:\"read-provisioning-state\" help:\"モニタリングスイートのプロビジョニング状態を読み取ります。\""
-	CreateProvisioning ManagementCreateProvisioningCommand "cmd:\"\" name:\"initialize-provisioning\" help:\"モニタリングスイートを初期化します。--request JSON で Logs と Metrics の領域の有無を system_exist と user_exist に指定します。例: --request '{\\\"Logs\\\":{\\\"system_exist\\\":true,\\\"user_exist\\\":true},\\\"Metrics\\\":{\\\"system_exist\\\":true,\\\"user_exist\\\":true}}'\""
+	ReadResourceLimits core.Command[ManagementAPI, core.NoRequest, ManagementReadResourceLimitsInput]                           "cmd:\"\" name:\"read-resource-limits\" help:\"モニタリングスイートの各リソースの上限値を読み取ります。上限の最新情報はサービスサイトも確認してください。\""
+	ReadProvisioning   core.Command[ManagementAPI, core.NoRequest, ManagementReadProvisioningInput]                             "cmd:\"\" name:\"read-provisioning-state\" help:\"モニタリングスイートのプロビジョニング状態を読み取ります。\""
+	CreateProvisioning core.Command[ManagementAPI, *monitoringsuite.ProvisioningCreateParam, ManagementCreateProvisioningInput] "cmd:\"\" name:\"initialize-provisioning\" help:\"モニタリングスイートを初期化します。--request JSON で Logs と Metrics の領域の有無を system_exist と user_exist に指定します。例: --request '{\\\"Logs\\\":{\\\"system_exist\\\":true,\\\"user_exist\\\":true},\\\"Metrics\\\":{\\\"system_exist\\\":true,\\\"user_exist\\\":true}}'\""
 }
 
 type ManagementAPI interface {
@@ -28,93 +28,60 @@ type ManagementAPIFactory func() (ManagementAPI, error)
 
 func NewManagementCommands(runtime core.Runtime, factory ManagementAPIFactory) ManagementCommands {
 	var commands ManagementCommands
-	commands.ReadResourceLimits.runtime = runtime
-	commands.ReadResourceLimits.factory = factory
-	commands.ReadProvisioning.runtime = runtime
-	commands.ReadProvisioning.factory = factory
-	commands.CreateProvisioning.runtime = runtime
-	commands.CreateProvisioning.factory = factory
+	core.Bind(&commands.ReadResourceLimits, runtime, factory)
+	core.Bind(&commands.ReadProvisioning, runtime, factory)
+	core.Bind(&commands.CreateProvisioning, runtime, factory)
 	return commands
 }
 
-type ManagementReadResourceLimitsCommand struct {
-	factory ManagementAPIFactory
-	runtime core.Runtime
+// ManagementReadResourceLimitsInput は ReadResourceLimits の入力です。
+type ManagementReadResourceLimitsInput struct {
 }
 
-func (c *ManagementReadResourceLimitsCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ResourceLimits(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ManagementReadResourceLimitsInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type ManagementReadProvisioningCommand struct {
-	factory ManagementAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ManagementReadResourceLimitsInput) Call(ctx context.Context, api ManagementAPI, _ core.NoRequest) (any, error) {
+	return api.ResourceLimits(ctx)
 }
 
-func (c *ManagementReadProvisioningCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadProvisioning(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// ManagementReadProvisioningInput は ReadProvisioning の入力です。
+type ManagementReadProvisioningInput struct {
 }
 
-type ManagementCreateProvisioningCommand struct {
-	Request *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	factory ManagementAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ManagementReadProvisioningInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ManagementCreateProvisioningCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in ManagementReadProvisioningInput) Call(ctx context.Context, api ManagementAPI, _ core.NoRequest) (any, error) {
+	return api.ReadProvisioning(ctx)
+}
+
+// ManagementCreateProvisioningInput は CreateProvisioning の入力です。
+type ManagementCreateProvisioningInput struct {
+	core.RequestFlag
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ManagementCreateProvisioningInput) Request() (*monitoringsuite.ProvisioningCreateParam, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &monitoringsuite.ProvisioningCreateParam{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.CreateProvisioning(context.Background(), *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in ManagementCreateProvisioningInput) Call(ctx context.Context, api ManagementAPI, request *monitoringsuite.ProvisioningCreateParam) (any, error) {
+	return api.CreateProvisioning(ctx, *request)
 }

@@ -42,7 +42,7 @@
       "request_type": "CreateRequest",
       "response_type": "*iaas.IPv6Addr",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、IPv6Addr (登録する IPv6 アドレス)、HostName (逆引きホスト名)。--request と個別フラグは併用できません。",
+      "request_help": "必須: Zone (ゾーン名)、IPv6Addr (登録する IPv6 アドレス)、HostName (逆引きホスト名)。--request と個別フラグは併用できません。",
       "flags": [
         {
           "name": "zone",
@@ -99,7 +99,7 @@
       "request_type": "UpdateRequest",
       "response_type": "*iaas.IPv6Addr",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、IPv6Addr (対象の IPv6 アドレス)、HostName (変更後の逆引きホスト名)。--request と個別フラグは併用できません。",
+      "request_help": "必須: Zone (ゾーン名)、IPv6Addr (対象の IPv6 アドレス)、HostName (変更後の逆引きホスト名)。--request と個別フラグは併用できません。",
       "flags": [
         {
           "name": "zone",
@@ -130,7 +130,7 @@
       "method": "DeleteWithContext",
       "request_type": "DeleteRequest",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、IPv6Addr (解除する IPv6 アドレス)。任意: FailIfNotFound (真偽値、対象が見つからない場合にエラーにします)。--request と個別フラグは併用できません。",
+      "request_help": "必須: Zone (ゾーン名)、IPv6Addr (解除する IPv6 アドレス)。任意: FailIfNotFound (真偽値、対象が見つからない場合にエラーにします)。--request と個別フラグは併用できません。",
       "flags": [
         {
           "name": "zone",

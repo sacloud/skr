@@ -24,7 +24,7 @@ import (
 )
 
 // TransformCreateRequest は create 時の --expressions を API リクエストの Expression へ変換します (ADR 0042)。
-func TransformCreateRequest(command *CreateCommand, request *CreateRequest) error {
+func TransformCreateRequest(command *CreateInput, request *CreateRequest) error {
 	expressions, err := decodeExpressions(command.Expression)
 	if err != nil {
 		return err
@@ -36,7 +36,7 @@ func TransformCreateRequest(command *CreateCommand, request *CreateRequest) erro
 }
 
 // TransformUpdateRequest は update 時の --expressions を API リクエストの Expression へ変換します (ADR 0042)。
-func TransformUpdateRequest(command *UpdateCommand, request *UpdateRequest) error {
+func TransformUpdateRequest(command *UpdateInput, request *UpdateRequest) error {
 	expressions, err := decodeExpressions(command.Expression)
 	if err != nil {
 		return err

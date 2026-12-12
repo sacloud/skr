@@ -6,7 +6,7 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	uuid "github.com/google/uuid"
 	serviceprincipal "github.com/sacloud/sacloud-sdk-go/api/iam/apis/serviceprincipal"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
@@ -14,17 +14,17 @@ import (
 )
 
 type ServicePrincipalCommands struct {
-	List       ServicePrincipalListCommand       "cmd:\"\" name:\"list-service-principals\" help:\"サービスプリンシパルを一覧表示します。\""
-	Create     ServicePrincipalCreateCommand     "cmd:\"\" name:\"create-service-principal\" help:\"サービスプリンシパルを作成します。\""
-	Read       ServicePrincipalReadCommand       "cmd:\"\" name:\"read-service-principal\" help:\"ID を指定してサービスプリンシパルを読み取ります。\""
-	Update     ServicePrincipalUpdateCommand     "cmd:\"\" name:\"update-service-principal\" help:\"サービスプリンシパルの名前と説明を更新します。名前と説明は必須です。\""
-	Delete     ServicePrincipalDeleteCommand     "cmd:\"\" name:\"delete-service-principal\" help:\"ID を指定してサービスプリンシパルを削除します。\""
-	ListKeys   ServicePrincipalListKeysCommand   "cmd:\"\" name:\"list-service-principal-keys\" help:\"サービスプリンシパルに登録されたキーを一覧表示します。\""
-	UploadKey  ServicePrincipalUploadKeyCommand  "cmd:\"\" name:\"upload-service-principal-key\" help:\"サービスプリンシパルに PEM 形式の RSA 公開鍵（2048～4096 ビット）を登録します。公開鍵は --public-key-file で読み込みます。\""
-	EnableKey  ServicePrincipalEnableKeyCommand  "cmd:\"\" name:\"enable-service-principal-key\" help:\"指定したサービスプリンシパルキーを有効化します。\""
-	DisableKey ServicePrincipalDisableKeyCommand "cmd:\"\" name:\"disable-service-principal-key\" help:\"指定したサービスプリンシパルキーを無効化します。\""
-	DeleteKey  ServicePrincipalDeleteKeyCommand  "cmd:\"\" name:\"delete-service-principal-key\" help:\"指定したサービスプリンシパルキーを削除します。\""
-	IssueToken ServicePrincipalIssueTokenCommand "cmd:\"\" name:\"issue-service-principal-token\" help:\"登録済み公開鍵に対応する秘密鍵で署名した JWT アサーションからアクセストークンを発行します。アサーションは --assertion-file で読み込み、発行されたトークンは秘密情報として扱います。\""
+	List       core.Command[ServicePrincipalAPI, *serviceprincipal.ListParams, ServicePrincipalListInput]         "cmd:\"\" name:\"list-service-principals\" help:\"サービスプリンシパルを一覧表示します。\""
+	Create     core.Command[ServicePrincipalAPI, *serviceprincipal.CreateParams, ServicePrincipalCreateInput]     "cmd:\"\" name:\"create-service-principal\" help:\"サービスプリンシパルを作成します。\""
+	Read       core.Command[ServicePrincipalAPI, core.NoRequest, ServicePrincipalReadInput]                       "cmd:\"\" name:\"read-service-principal\" help:\"ID を指定してサービスプリンシパルを読み取ります。\""
+	Update     core.Command[ServicePrincipalAPI, *serviceprincipal.UpdateParams, ServicePrincipalUpdateInput]     "cmd:\"\" name:\"update-service-principal\" help:\"サービスプリンシパルの名前と説明を更新します。名前と説明は必須です。\""
+	Delete     core.Command[ServicePrincipalAPI, core.NoRequest, ServicePrincipalDeleteInput]                     "cmd:\"\" name:\"delete-service-principal\" help:\"ID を指定してサービスプリンシパルを削除します。\""
+	ListKeys   core.Command[ServicePrincipalAPI, *serviceprincipal.ListKeysParams, ServicePrincipalListKeysInput] "cmd:\"\" name:\"list-service-principal-keys\" help:\"サービスプリンシパルに登録されたキーを一覧表示します。\""
+	UploadKey  ServicePrincipalUploadKeyCommand                                                                   "cmd:\"\" name:\"upload-service-principal-key\" help:\"サービスプリンシパルに PEM 形式の RSA 公開鍵（2048～4096 ビット）を登録します。公開鍵は --public-key-file で読み込みます。\""
+	EnableKey  core.Command[ServicePrincipalAPI, core.NoRequest, ServicePrincipalEnableKeyInput]                  "cmd:\"\" name:\"enable-service-principal-key\" help:\"指定したサービスプリンシパルキーを有効化します。\""
+	DisableKey core.Command[ServicePrincipalAPI, core.NoRequest, ServicePrincipalDisableKeyInput]                 "cmd:\"\" name:\"disable-service-principal-key\" help:\"指定したサービスプリンシパルキーを無効化します。\""
+	DeleteKey  core.Command[ServicePrincipalAPI, core.NoRequest, ServicePrincipalDeleteKeyInput]                  "cmd:\"\" name:\"delete-service-principal-key\" help:\"指定したサービスプリンシパルキーを削除します。\""
+	IssueToken ServicePrincipalIssueTokenCommand                                                                  "cmd:\"\" name:\"issue-service-principal-token\" help:\"登録済み公開鍵に対応する秘密鍵で署名した JWT アサーションからアクセストークンを発行します。アサーションは --assertion-file で読み込み、発行されたトークンは秘密情報として扱います。\""
 }
 
 type ServicePrincipalAPI interface {
@@ -45,333 +45,251 @@ type ServicePrincipalAPIFactory func() (ServicePrincipalAPI, error)
 
 func NewServicePrincipalCommands(runtime core.Runtime, factory ServicePrincipalAPIFactory) ServicePrincipalCommands {
 	var commands ServicePrincipalCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.ListKeys.runtime = runtime
-	commands.ListKeys.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.ListKeys, runtime, factory)
 	commands.UploadKey.runtime = runtime
 	commands.UploadKey.factory = factory
-	commands.EnableKey.runtime = runtime
-	commands.EnableKey.factory = factory
-	commands.DisableKey.runtime = runtime
-	commands.DisableKey.factory = factory
-	commands.DeleteKey.runtime = runtime
-	commands.DeleteKey.factory = factory
+	core.Bind(&commands.EnableKey, runtime, factory)
+	core.Bind(&commands.DisableKey, runtime, factory)
+	core.Bind(&commands.DeleteKey, runtime, factory)
 	commands.IssueToken.runtime = runtime
 	commands.IssueToken.factory = factory
 	return commands
 }
 
-type ServicePrincipalListCommand struct {
+// ServicePrincipalListInput は List の入力です。
+type ServicePrincipalListInput struct {
 	Page      *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage   *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	ProjectID *int    "name:\"project-id\" help:\"任意: プロジェクト ID で絞り込みます。\""
 	Ordering  *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
-	factory   ServicePrincipalAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *ServicePrincipalListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePrincipalListInput) Request() (*serviceprincipal.ListParams, error) {
 	request := &serviceprincipal.ListParams{}
-	if c.Page != nil {
-		request.Page = c.Page
+	if in.Page != nil {
+		request.Page = in.Page
 	}
-	if c.PerPage != nil {
-		request.PerPage = c.PerPage
+	if in.PerPage != nil {
+		request.PerPage = in.PerPage
 	}
-	if c.ProjectID != nil {
-		request.ProjectID = c.ProjectID
+	if in.ProjectID != nil {
+		request.ProjectID = in.ProjectID
 	}
-	if c.Ordering != nil {
-		value := v1.ListServicePrincipalsOrdering(*c.Ordering)
+	if in.Ordering != nil {
+		value := v1.ListServicePrincipalsOrdering(*in.Ordering)
 		request.Ordering = &value
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ServicePrincipalCreateCommand struct {
-	Request     *string "help:\"サービスプリンシパル作成 JSON。直接指定するか @path.json で読み込みます。\""
-	ProjectID   *int    "name:\"project-id\" help:\"必須: 対象プロジェクト ID。\""
-	Name        *string "name:\"name\" help:\"必須: サービスプリンシパル名。\""
-	Description *string "name:\"description\" help:\"必須: サービスプリンシパルの説明。\""
-	factory     ServicePrincipalAPIFactory
-	runtime     core.Runtime
+// Call は API を呼び出します。
+func (in ServicePrincipalListInput) Call(ctx context.Context, api ServicePrincipalAPI, request *serviceprincipal.ListParams) (any, error) {
+	return api.List(ctx, *request)
 }
 
-func (c *ServicePrincipalCreateCommand) Run(ctx *kong.Context) error {
+// ServicePrincipalCreateInput は Create の入力です。
+type ServicePrincipalCreateInput struct {
+	core.CustomRequestFlag "set:\"request_help=サービスプリンシパル作成 JSON。直接指定するか @path.json で読み込みます。\""
+	ProjectID              *int    "name:\"project-id\" help:\"必須: 対象プロジェクト ID。\""
+	Name                   *string "name:\"name\" help:\"必須: サービスプリンシパル名。\""
+	Description            *string "name:\"description\" help:\"必須: サービスプリンシパルの説明。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePrincipalCreateInput) Request() (*serviceprincipal.CreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.ProjectID != nil
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.ProjectID != nil
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &serviceprincipal.CreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.ProjectID == nil {
-			return fmt.Errorf("--project-id が必要です")
+		if in.ProjectID == nil {
+			return nil, fmt.Errorf("--project-id が必要です")
 		}
-		if c.ProjectID != nil {
-			request.ProjectID = *c.ProjectID
+		if in.ProjectID != nil {
+			request.ProjectID = *in.ProjectID
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description == nil {
-			return fmt.Errorf("--description が必要です")
+		if in.Description == nil {
+			return nil, fmt.Errorf("--description が必要です")
 		}
-		if c.Description != nil {
-			request.Description = *c.Description
+		if in.Description != nil {
+			request.Description = *in.Description
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ServicePrincipalReadCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"読み取るサービスプリンシパル ID。\""
-	factory ServicePrincipalAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ServicePrincipalCreateInput) Call(ctx context.Context, api ServicePrincipalAPI, request *serviceprincipal.CreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *ServicePrincipalReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// ServicePrincipalReadInput は Read の入力です。
+type ServicePrincipalReadInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"読み取るサービスプリンシパル ID。\""
 }
 
-type ServicePrincipalUpdateCommand struct {
-	ID          int     "arg:\"\" name:\"id\" help:\"更新するサービスプリンシパル ID。\""
-	Request     *string "help:\"更新後のサービスプリンシパル設定を含む JSON。name と description は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
-	Name        *string "name:\"name\" help:\"必須: 更新後のサービスプリンシパル名。\""
-	Description *string "name:\"description\" help:\"必須: 更新後のサービスプリンシパルの説明。\""
-	factory     ServicePrincipalAPIFactory
-	runtime     core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePrincipalReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ServicePrincipalUpdateCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in ServicePrincipalReadInput) Call(ctx context.Context, api ServicePrincipalAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// ServicePrincipalUpdateInput は Update の入力です。
+type ServicePrincipalUpdateInput struct {
+	ID                     int "arg:\"\" name:\"id\" help:\"更新するサービスプリンシパル ID。\""
+	core.CustomRequestFlag "set:\"request_help=更新後のサービスプリンシパル設定を含む JSON。name と description は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
+	Name                   *string "name:\"name\" help:\"必須: 更新後のサービスプリンシパル名。\""
+	Description            *string "name:\"description\" help:\"必須: 更新後のサービスプリンシパルの説明。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePrincipalUpdateInput) Request() (*serviceprincipal.UpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &serviceprincipal.UpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description == nil {
-			return fmt.Errorf("--description が必要です")
+		if in.Description == nil {
+			return nil, fmt.Errorf("--description が必要です")
 		}
-		if c.Description != nil {
-			value := v1.NewOptString(*c.Description)
+		if in.Description != nil {
+			value := v1.NewOptString(*in.Description)
 			request.Description = value
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ServicePrincipalDeleteCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"削除するサービスプリンシパル ID。\""
-	factory ServicePrincipalAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ServicePrincipalUpdateInput) Call(ctx context.Context, api ServicePrincipalAPI, request *serviceprincipal.UpdateParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *ServicePrincipalDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// ServicePrincipalDeleteInput は Delete の入力です。
+type ServicePrincipalDeleteInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"削除するサービスプリンシパル ID。\""
 }
 
-type ServicePrincipalListKeysCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePrincipalDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in ServicePrincipalDeleteInput) Call(ctx context.Context, api ServicePrincipalAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
+}
+
+// ServicePrincipalListKeysInput は ListKeys の入力です。
+type ServicePrincipalListKeysInput struct {
 	ID       int     "arg:\"\" name:\"id\" help:\"キーを一覧表示するサービスプリンシパル ID。\""
 	Page     *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage  *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Ordering *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
-	factory  ServicePrincipalAPIFactory
-	runtime  core.Runtime
 }
 
-func (c *ServicePrincipalListKeysCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePrincipalListKeysInput) Request() (*serviceprincipal.ListKeysParams, error) {
 	request := &serviceprincipal.ListKeysParams{}
-	if c.Page != nil {
-		request.Page = c.Page
+	if in.Page != nil {
+		request.Page = in.Page
 	}
-	if c.PerPage != nil {
-		request.PerPage = c.PerPage
+	if in.PerPage != nil {
+		request.PerPage = in.PerPage
 	}
-	if c.Ordering != nil {
-		value := v1.ListServicePrincipalKeysOrdering(*c.Ordering)
+	if in.Ordering != nil {
+		value := v1.ListServicePrincipalKeysOrdering(*in.Ordering)
 		request.Ordering = &value
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListKeys(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ServicePrincipalEnableKeyCommand struct {
-	ID      int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
-	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"有効化するキー ID。\""
-	factory ServicePrincipalAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ServicePrincipalListKeysInput) Call(ctx context.Context, api ServicePrincipalAPI, request *serviceprincipal.ListKeysParams) (any, error) {
+	return api.ListKeys(ctx, in.ID, *request)
 }
 
-func (c *ServicePrincipalEnableKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.EnableKey(context.Background(), c.ID, c.KeyID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// ServicePrincipalEnableKeyInput は EnableKey の入力です。
+type ServicePrincipalEnableKeyInput struct {
+	ID    int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
+	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"有効化するキー ID。\""
 }
 
-type ServicePrincipalDisableKeyCommand struct {
-	ID      int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
-	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"無効化するキー ID。\""
-	factory ServicePrincipalAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePrincipalEnableKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ServicePrincipalDisableKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.DisableKey(context.Background(), c.ID, c.KeyID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call は API を呼び出します。
+func (in ServicePrincipalEnableKeyInput) Call(ctx context.Context, api ServicePrincipalAPI, _ core.NoRequest) (any, error) {
+	return api.EnableKey(ctx, in.ID, in.KeyID)
 }
 
-type ServicePrincipalDeleteKeyCommand struct {
-	ID      int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
-	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するキー ID。\""
-	factory ServicePrincipalAPIFactory
-	runtime core.Runtime
+// ServicePrincipalDisableKeyInput は DisableKey の入力です。
+type ServicePrincipalDisableKeyInput struct {
+	ID    int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
+	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"無効化するキー ID。\""
 }
 
-func (c *ServicePrincipalDeleteKeyCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.DeleteKey(context.Background(), c.ID, c.KeyID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePrincipalDisableKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in ServicePrincipalDisableKeyInput) Call(ctx context.Context, api ServicePrincipalAPI, _ core.NoRequest) (any, error) {
+	return api.DisableKey(ctx, in.ID, in.KeyID)
+}
+
+// ServicePrincipalDeleteKeyInput は DeleteKey の入力です。
+type ServicePrincipalDeleteKeyInput struct {
+	ID    int       "arg:\"\" name:\"id\" help:\"サービスプリンシパル ID。\""
+	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するキー ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ServicePrincipalDeleteKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in ServicePrincipalDeleteKeyInput) Call(ctx context.Context, api ServicePrincipalAPI, _ core.NoRequest) (any, error) {
+	return nil, api.DeleteKey(ctx, in.ID, in.KeyID)
 }

@@ -6,18 +6,18 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	projectapikey "github.com/sacloud/sacloud-sdk-go/api/iam/apis/projectapikey"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type ProjectAPIKeyCommands struct {
-	List   ProjectAPIKeyListCommand   "cmd:\"\" name:\"list-api-keys\" help:\"プロジェクト API キーを一覧表示します。\""
-	Create ProjectAPIKeyCreateCommand "cmd:\"\" name:\"create-api-key\" help:\"プロジェクト API キーを作成します。レスポンスにアクセストークンとシークレットが含まれるため、出力を安全に保管してください。\""
-	Read   ProjectAPIKeyReadCommand   "cmd:\"\" name:\"read-api-key\" help:\"ID を指定してプロジェクト API キーを読み取ります。\""
-	Update ProjectAPIKeyUpdateCommand "cmd:\"\" name:\"update-api-key\" help:\"プロジェクト API キーを更新します。現在の設定を read-api-key で確認し、変更後の設定を JSON で指定してください。\""
-	Delete ProjectAPIKeyDeleteCommand "cmd:\"\" name:\"delete-api-key\" help:\"ID を指定してプロジェクト API キーを削除します。\""
+	List   core.Command[ProjectAPIKeyAPI, *projectapikey.ListParams, ProjectAPIKeyListInput]     "cmd:\"\" name:\"list-api-keys\" help:\"プロジェクト API キーを一覧表示します。\""
+	Create core.Command[ProjectAPIKeyAPI, *projectapikey.CreateParams, ProjectAPIKeyCreateInput] "cmd:\"\" name:\"create-api-key\" help:\"プロジェクト API キーを作成します。レスポンスにアクセストークンとシークレットが含まれるため、出力を安全に保管してください。\""
+	Read   core.Command[ProjectAPIKeyAPI, core.NoRequest, ProjectAPIKeyReadInput]                "cmd:\"\" name:\"read-api-key\" help:\"ID を指定してプロジェクト API キーを読み取ります。\""
+	Update core.Command[ProjectAPIKeyAPI, *projectapikey.UpdateParams, ProjectAPIKeyUpdateInput] "cmd:\"\" name:\"update-api-key\" help:\"プロジェクト API キーを更新します。現在の設定を read-api-key で確認し、変更後の設定を JSON で指定してください。\""
+	Delete core.Command[ProjectAPIKeyAPI, core.NoRequest, ProjectAPIKeyDeleteInput]              "cmd:\"\" name:\"delete-api-key\" help:\"ID を指定してプロジェクト API キーを削除します。\""
 }
 
 type ProjectAPIKeyAPI interface {
@@ -32,166 +32,117 @@ type ProjectAPIKeyAPIFactory func() (ProjectAPIKeyAPI, error)
 
 func NewProjectAPIKeyCommands(runtime core.Runtime, factory ProjectAPIKeyAPIFactory) ProjectAPIKeyCommands {
 	var commands ProjectAPIKeyCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type ProjectAPIKeyListCommand struct {
+// ProjectAPIKeyListInput は List の入力です。
+type ProjectAPIKeyListInput struct {
 	Page     *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage  *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Ordering *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
-	factory  ProjectAPIKeyAPIFactory
-	runtime  core.Runtime
 }
 
-func (c *ProjectAPIKeyListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectAPIKeyListInput) Request() (*projectapikey.ListParams, error) {
 	request := &projectapikey.ListParams{}
-	if c.Page != nil {
-		request.Page = c.Page
+	if in.Page != nil {
+		request.Page = in.Page
 	}
-	if c.PerPage != nil {
-		request.PerPage = c.PerPage
+	if in.PerPage != nil {
+		request.PerPage = in.PerPage
 	}
-	if c.Ordering != nil {
-		value := v1.ListApiKeysOrdering(*c.Ordering)
+	if in.Ordering != nil {
+		value := v1.ListApiKeysOrdering(*in.Ordering)
 		request.Ordering = &value
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ProjectAPIKeyCreateCommand struct {
-	Request *string "help:\"API キー作成リクエスト全体を JSON で指定します。必須の project_id、name、description、IAM ロール配列 iam_roles を含めてください。シングルサーバコントロールパネルで使うキーは server_resource_id と zone_id も指定します（https://manual.sakura.ad.jp/cloud/api/apikey.html）。直接指定するか @path.json で読み込みます。レスポンスには秘密情報（アクセストークンとシークレット）が含まれるため、出力を安全に保管してください。\""
-	factory ProjectAPIKeyAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ProjectAPIKeyListInput) Call(ctx context.Context, api ProjectAPIKeyAPI, request *projectapikey.ListParams) (any, error) {
+	return api.List(ctx, *request)
 }
 
-func (c *ProjectAPIKeyCreateCommand) Run(ctx *kong.Context) error {
+// ProjectAPIKeyCreateInput は Create の入力です。
+type ProjectAPIKeyCreateInput struct {
+	core.CustomRequestFlag "set:\"request_help=API キー作成リクエスト全体を JSON で指定します。必須の project_id、name、description、IAM ロール配列 iam_roles を含めてください。シングルサーバコントロールパネルで使うキーは server_resource_id と zone_id も指定します（https://manual.sakura.ad.jp/cloud/api/apikey.html）。直接指定するか @path.json で読み込みます。レスポンスには秘密情報（アクセストークンとシークレット）が含まれるため、出力を安全に保管してください。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectAPIKeyCreateInput) Request() (*projectapikey.CreateParams, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &projectapikey.CreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ProjectAPIKeyReadCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"読み取る API キー ID。\""
-	factory ProjectAPIKeyAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ProjectAPIKeyCreateInput) Call(ctx context.Context, api ProjectAPIKeyAPI, request *projectapikey.CreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *ProjectAPIKeyReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// ProjectAPIKeyReadInput は Read の入力です。
+type ProjectAPIKeyReadInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"読み取る API キー ID。\""
 }
 
-type ProjectAPIKeyUpdateCommand struct {
-	ID      int     "arg:\"\" name:\"id\" help:\"更新する API キー ID。\""
-	Request *string "help:\"変更後の API キー設定全体を含む JSON。直接指定するか @path.json で読み込みます。\""
-	factory ProjectAPIKeyAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectAPIKeyReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ProjectAPIKeyUpdateCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in ProjectAPIKeyReadInput) Call(ctx context.Context, api ProjectAPIKeyAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// ProjectAPIKeyUpdateInput は Update の入力です。
+type ProjectAPIKeyUpdateInput struct {
+	ID                     int "arg:\"\" name:\"id\" help:\"更新する API キー ID。\""
+	core.CustomRequestFlag "set:\"request_help=変更後の API キー設定全体を含む JSON。直接指定するか @path.json で読み込みます。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectAPIKeyUpdateInput) Request() (*projectapikey.UpdateParams, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &projectapikey.UpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ProjectAPIKeyDeleteCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"削除する API キー ID。\""
-	factory ProjectAPIKeyAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ProjectAPIKeyUpdateInput) Call(ctx context.Context, api ProjectAPIKeyAPI, request *projectapikey.UpdateParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *ProjectAPIKeyDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// ProjectAPIKeyDeleteInput は Delete の入力です。
+type ProjectAPIKeyDeleteInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"削除する API キー ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectAPIKeyDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in ProjectAPIKeyDeleteInput) Call(ctx context.Context, api ProjectAPIKeyAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }

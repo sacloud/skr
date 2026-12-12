@@ -6,7 +6,7 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
@@ -14,11 +14,11 @@ import (
 )
 
 type LogRoutingCommands struct {
-	List   LogRoutingListCommand   "cmd:\"\" name:\"list-log-routings\" help:\"ログルーティングを一覧表示します。Publisher や種別、リソースで絞り込めます。\""
-	Create LogRoutingCreateCommand "cmd:\"\" name:\"create-log-routing\" help:\"ログルーティングを作成します。Publisher からログストレージへログを転送します。\""
-	Read   LogRoutingReadCommand   "cmd:\"\" name:\"read-log-routing\" help:\"ログルーティングを 1 件読み取ります。\""
-	Update LogRoutingUpdateCommand "cmd:\"\" name:\"patch-log-routing\" help:\"ログルーティングを部分更新します。指定した項目だけをリクエストに含めます。\""
-	Delete LogRoutingDeleteCommand "cmd:\"\" name:\"delete-log-routing\" help:\"ログルーティングを削除します。削除前に対象 ID を確認してください。\""
+	List   core.Command[LogRoutingAPI, *monitoringsuite.LogsRoutingsListParams, LogRoutingListInput]    "cmd:\"\" name:\"list-log-routings\" help:\"ログルーティングを一覧表示します。Publisher や種別、リソースで絞り込めます。\""
+	Create core.Command[LogRoutingAPI, *monitoringsuite.LogsRoutingCreateParams, LogRoutingCreateInput] "cmd:\"\" name:\"create-log-routing\" help:\"ログルーティングを作成します。Publisher からログストレージへログを転送します。\""
+	Read   core.Command[LogRoutingAPI, core.NoRequest, LogRoutingReadInput]                             "cmd:\"\" name:\"read-log-routing\" help:\"ログルーティングを 1 件読み取ります。\""
+	Update core.Command[LogRoutingAPI, *monitoringsuite.LogsRoutingUpdateParams, LogRoutingUpdateInput] "cmd:\"\" name:\"patch-log-routing\" help:\"ログルーティングを部分更新します。指定した項目だけをリクエストに含めます。\""
+	Delete core.Command[LogRoutingAPI, core.NoRequest, LogRoutingDeleteInput]                           "cmd:\"\" name:\"delete-log-routing\" help:\"ログルーティングを削除します。削除前に対象 ID を確認してください。\""
 }
 
 type LogRoutingAPI interface {
@@ -33,226 +33,177 @@ type LogRoutingAPIFactory func() (LogRoutingAPI, error)
 
 func NewLogRoutingCommands(runtime core.Runtime, factory LogRoutingAPIFactory) LogRoutingCommands {
 	var commands LogRoutingCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type LogRoutingListCommand struct {
+// LogRoutingListInput は List の入力です。
+type LogRoutingListInput struct {
 	Count         *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From          *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	PublisherCode *string "name:\"publisher-code\" help:\"任意: Publisher コードで絞り込みます。list-publishers で確認できます。\""
 	ResourceID    *int64  "name:\"resource-id\" help:\"任意: 対象リソース ID で絞り込みます。\""
 	Variant       *string "name:\"variant\" help:\"任意: ルーティングの種別で絞り込みます。\""
-	factory       LogRoutingAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *LogRoutingListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogRoutingListInput) Request() (*monitoringsuite.LogsRoutingsListParams, error) {
 	request := &monitoringsuite.LogsRoutingsListParams{}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.PublisherCode != nil {
-		request.PublisherCode = c.PublisherCode
+	if in.PublisherCode != nil {
+		request.PublisherCode = in.PublisherCode
 	}
-	if c.ResourceID != nil {
-		request.ResourceID = c.ResourceID
+	if in.ResourceID != nil {
+		request.ResourceID = in.ResourceID
 	}
-	if c.Variant != nil {
-		request.Variant = c.Variant
+	if in.Variant != nil {
+		request.Variant = in.Variant
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogRoutingCreateCommand struct {
-	Request       *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Call は API を呼び出します。
+func (in LogRoutingListInput) Call(ctx context.Context, api LogRoutingAPI, request *monitoringsuite.LogsRoutingsListParams) (any, error) {
+	return api.List(ctx, *request)
+}
+
+// LogRoutingCreateInput は Create の入力です。
+type LogRoutingCreateInput struct {
+	core.RequestFlag
 	PublisherCode *string "name:\"publisher-code\" help:\"必須: Publisher コード。list-publishers で確認できます。\""
 	ResourceID    *string "name:\"resource-id\" help:\"任意: 対象リソースの ID。指定しない場合はアカウント全体が対象です。\""
 	Variant       *string "name:\"variant\" help:\"必須: ルーティングの種別。Publisher の対応する種別を指定します。\""
 	LogStorageID  *string "name:\"log-storage-id\" help:\"必須: 転送先のログストレージのリソース ID。\""
-	factory       LogRoutingAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *LogRoutingCreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogRoutingCreateInput) Request() (*monitoringsuite.LogsRoutingCreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.PublisherCode != nil
-	flagsSet = flagsSet || c.ResourceID != nil
-	flagsSet = flagsSet || c.Variant != nil
-	flagsSet = flagsSet || c.LogStorageID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.PublisherCode != nil
+	flagsSet = flagsSet || in.ResourceID != nil
+	flagsSet = flagsSet || in.Variant != nil
+	flagsSet = flagsSet || in.LogStorageID != nil
 	request := &monitoringsuite.LogsRoutingCreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.PublisherCode == nil {
-			return fmt.Errorf("--publisher-code が必要です")
+		if in.PublisherCode == nil {
+			return nil, fmt.Errorf("--publisher-code が必要です")
 		}
-		if c.PublisherCode != nil {
-			request.PublisherCode = *c.PublisherCode
+		if in.PublisherCode != nil {
+			request.PublisherCode = *in.PublisherCode
 		}
-		if c.ResourceID != nil {
-			request.ResourceID = c.ResourceID
+		if in.ResourceID != nil {
+			request.ResourceID = in.ResourceID
 		}
-		if c.Variant == nil {
-			return fmt.Errorf("--variant が必要です")
+		if in.Variant == nil {
+			return nil, fmt.Errorf("--variant が必要です")
 		}
-		if c.Variant != nil {
-			request.Variant = *c.Variant
+		if in.Variant != nil {
+			request.Variant = *in.Variant
 		}
-		if c.LogStorageID == nil {
-			return fmt.Errorf("--log-storage-id が必要です")
+		if in.LogStorageID == nil {
+			return nil, fmt.Errorf("--log-storage-id が必要です")
 		}
-		if c.LogStorageID != nil {
-			request.LogStorageID = *c.LogStorageID
+		if in.LogStorageID != nil {
+			request.LogStorageID = *in.LogStorageID
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogRoutingReadCommand struct {
-	UID     uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取るログルーティングの UID。list-log-routings の出力にある UID。\""
-	factory LogRoutingAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in LogRoutingCreateInput) Call(ctx context.Context, api LogRoutingAPI, request *monitoringsuite.LogsRoutingCreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *LogRoutingReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.UID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// LogRoutingReadInput は Read の入力です。
+type LogRoutingReadInput struct {
+	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取るログルーティングの UID。list-log-routings の出力にある UID。\""
 }
 
-type LogRoutingUpdateCommand struct {
-	UID           uuid.UUID "arg:\"\" name:\"uid\" help:\"更新するログルーティングの UID。\""
-	Request       *string   "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	PublisherCode *string   "name:\"publisher-code\" help:\"任意: Publisher コード。省略するとリクエストに含まれません。\""
-	ResourceID    *string   "name:\"resource-id\" help:\"任意: 対象リソースの ID。省略するとリクエストに含まれません。\""
-	Variant       *string   "name:\"variant\" help:\"任意: ルーティングの種別。省略するとリクエストに含まれません。\""
-	LogStorageID  *string   "name:\"log-storage-id\" help:\"任意: 転送先のログストレージのリソース ID。省略するとリクエストに含まれません。\""
-	factory       LogRoutingAPIFactory
-	runtime       core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogRoutingReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *LogRoutingUpdateCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in LogRoutingReadInput) Call(ctx context.Context, api LogRoutingAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.UID)
+}
+
+// LogRoutingUpdateInput は Update の入力です。
+type LogRoutingUpdateInput struct {
+	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"更新するログルーティングの UID。\""
+	core.RequestFlag
+	PublisherCode *string "name:\"publisher-code\" help:\"任意: Publisher コード。省略するとリクエストに含まれません。\""
+	ResourceID    *string "name:\"resource-id\" help:\"任意: 対象リソースの ID。省略するとリクエストに含まれません。\""
+	Variant       *string "name:\"variant\" help:\"任意: ルーティングの種別。省略するとリクエストに含まれません。\""
+	LogStorageID  *string "name:\"log-storage-id\" help:\"任意: 転送先のログストレージのリソース ID。省略するとリクエストに含まれません。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogRoutingUpdateInput) Request() (*monitoringsuite.LogsRoutingUpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.PublisherCode != nil
-	flagsSet = flagsSet || c.ResourceID != nil
-	flagsSet = flagsSet || c.Variant != nil
-	flagsSet = flagsSet || c.LogStorageID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.PublisherCode != nil
+	flagsSet = flagsSet || in.ResourceID != nil
+	flagsSet = flagsSet || in.Variant != nil
+	flagsSet = flagsSet || in.LogStorageID != nil
 	request := &monitoringsuite.LogsRoutingUpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.PublisherCode != nil {
-			request.PublisherCode = c.PublisherCode
+		if in.PublisherCode != nil {
+			request.PublisherCode = in.PublisherCode
 		}
-		if c.ResourceID != nil {
-			request.ResourceID = c.ResourceID
+		if in.ResourceID != nil {
+			request.ResourceID = in.ResourceID
 		}
-		if c.Variant != nil {
-			request.Variant = c.Variant
+		if in.Variant != nil {
+			request.Variant = in.Variant
 		}
-		if c.LogStorageID != nil {
-			request.LogStorageID = c.LogStorageID
+		if in.LogStorageID != nil {
+			request.LogStorageID = in.LogStorageID
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.UID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type LogRoutingDeleteCommand struct {
-	UID     uuid.UUID "arg:\"\" name:\"uid\" help:\"削除するログルーティングの UID。\""
-	factory LogRoutingAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in LogRoutingUpdateInput) Call(ctx context.Context, api LogRoutingAPI, request *monitoringsuite.LogsRoutingUpdateParams) (any, error) {
+	return api.Update(ctx, in.UID, *request)
 }
 
-func (c *LogRoutingDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.UID)
+// LogRoutingDeleteInput は Delete の入力です。
+type LogRoutingDeleteInput struct {
+	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"削除するログルーティングの UID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in LogRoutingDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in LogRoutingDeleteInput) Call(ctx context.Context, api LogRoutingAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.UID)
 }

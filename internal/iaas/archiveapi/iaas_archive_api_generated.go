@@ -6,7 +6,7 @@ package archiveapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	types "github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
@@ -14,8 +14,8 @@ import (
 )
 
 type Commands struct {
-	Find FindCommand "cmd:\"\" help:\"アーカイブを指定したゾーンで検索して出力します。API の ID、Name、Description、DiskPlanID、DiskPlanName、SizeMB、Tags を確認できます。OS 種別またはタグで絞り込めます。例: skr iaas-api archive find --zone is1b --os-type ubuntu2404\""
-	Read ReadCommand "cmd:\"\" help:\"指定したゾーンと ID のアーカイブを読み取って出力します。API の DiskPlanID、DiskPlanName、SizeMB、Tags などを確認できます。例: skr iaas-api archive read --zone ZONE --id 123456789012\""
+	Find core.Command[API, *FindRequest, FindInput] "cmd:\"\" help:\"アーカイブを指定したゾーンで検索して出力します。API の ID、Name、Description、DiskPlanID、DiskPlanName、SizeMB、Tags を確認できます。OS 種別またはタグで絞り込めます。例: skr iaas-api archive find --zone is1b --os-type ubuntu2404\""
+	Read core.Command[API, *ReadRequest, ReadInput] "cmd:\"\" help:\"指定したゾーンと ID のアーカイブを読み取って出力します。API の DiskPlanID、DiskPlanName、SizeMB、Tags などを確認できます。例: skr iaas-api archive read --zone ZONE --id 123456789012\""
 }
 
 type API interface {
@@ -27,140 +27,114 @@ type APIFactory func() (API, error)
 
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.Find.runtime = runtime
-	commands.Find.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
+	core.Bind(&commands.Find, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
 	return commands
 }
 
-type FindCommand struct {
-	Request *string   "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (単一ゾーン名)。任意: OSType は --os-type で指定できます。Names (名前の文字列配列)、Tags (文字列配列)、Scope、Sort は JSON で指定できます。OSType の検索条件は Names または Tags の指定で対応する条件が上書きされます。Count と From は個別フラグです。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"Names\\\":[\\\"ARCHIVE-NAME\\\"]}'。ZONE と名前は実際の値に置き換えます。\""
-	Zone    *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
-	OSType  *string   "name:\"os-type\" help:\"任意: 公開アーカイブの OS 種別。例: ubuntu2404、debian12、almalinux9。Names または Tags を併用すると対応する検索条件が上書きされます。\""
-	Tags    *[]string "name:\"tags\" help:\"任意: タグで検索します。カンマ区切りで指定します。API の Tags フィールドに対応します。--os-type を併用すると OS 種別のタグ条件を上書きします。\" sep:\",\""
-	Count   *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From    *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
-	factory APIFactory
-	runtime core.Runtime
+// FindInput は Find の入力です。
+type FindInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: OSType は --os-type で指定できます。Names (名前の文字列配列)、Tags (文字列配列)、Scope、Sort は JSON で指定できます。OSType の検索条件は Names または Tags の指定で対応する条件が上書きされます。Count と From は個別フラグです。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"Names\\\":[\\\"ARCHIVE-NAME\\\"]}'。ZONE と名前は実際の値に置き換えます。\""
+	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
+	OSType           *string   "name:\"os-type\" help:\"任意: 公開アーカイブの OS 種別。例: ubuntu2404、debian12、almalinux9。Names または Tags を併用すると対応する検索条件が上書きされます。\""
+	Tags             *[]string "name:\"tags\" help:\"任意: タグで検索します。カンマ区切りで指定します。API の Tags フィールドに対応します。--os-type を併用すると OS 種別のタグ条件を上書きします。\" sep:\",\""
+	Count            *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From             *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
-func (c *FindCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FindInput) Request() (*FindRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.OSType != nil
-	flagsSet = flagsSet || c.Tags != nil
-	flagsSet = flagsSet || c.Count != nil
-	flagsSet = flagsSet || c.From != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.OSType != nil
+	flagsSet = flagsSet || in.Tags != nil
+	flagsSet = flagsSet || in.Count != nil
+	flagsSet = flagsSet || in.From != nil
 	request := &FindRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.OSType != nil {
-			value := parseArchiveOSType(*c.OSType)
+		if in.OSType != nil {
+			value := parseArchiveOSType(*in.OSType)
 			request.OSType = value
 		}
-		if c.Tags != nil {
-			request.Tags = *c.Tags
+		if in.Tags != nil {
+			request.Tags = *in.Tags
 		}
-		if c.Count != nil {
-			request.Count = *c.Count
+		if in.Count != nil {
+			request.Count = *in.Count
 		}
-		if c.From != nil {
-			request.From = *c.From
+		if in.From != nil {
+			request.From = *in.From
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
 	if err := ValidateFindRequest(request); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.FindWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ReadCommand struct {
-	Request *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ZONE と ID は実際の値に置き換えます。\""
-	Zone    *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID      *int64  "name:\"id\" help:\"必須: アーカイブ ID (数値)。\""
-	factory APIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (any, error) {
+	return api.FindWithContext(ctx, request)
 }
 
-func (c *ReadCommand) Run(ctx *kong.Context) error {
+// ReadInput は Read の入力です。
+type ReadInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ZONE と ID は実際の値に置き換えます。\""
+	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID               *int64  "name:\"id\" help:\"必須: アーカイブ ID (数値)。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ReadInput) Request() (*ReadRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.ID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.ID != nil
 	request := &ReadRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (any, error) {
+	return api.ReadWithContext(ctx, request)
 }

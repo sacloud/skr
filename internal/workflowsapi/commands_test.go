@@ -211,14 +211,14 @@ func TestValidateRevisionListRequest(t *testing.T) {
 
 func TestSetPatchWorkflowTags(t *testing.T) {
 	t.Run("sets tags", func(t *testing.T) {
-		command := &WorkflowUpdateCommand{Tags: []string{"env:prod", "team:infra"}}
+		command := &WorkflowUpdateInput{Tags: []string{"env:prod", "team:infra"}}
 		request := &v1.PatchWorkflowReq{}
 		require.NoError(t, SetPatchWorkflowTags(command, request))
 		require.Equal(t, []v1.PatchWorkflowReqTagsItem{{Name: "env:prod"}, {Name: "team:infra"}}, request.Tags)
 	})
 
 	t.Run("no tags keeps request unchanged", func(t *testing.T) {
-		command := &WorkflowUpdateCommand{}
+		command := &WorkflowUpdateInput{}
 		request := &v1.PatchWorkflowReq{}
 		require.NoError(t, SetPatchWorkflowTags(command, request))
 		require.Nil(t, request.Tags)
