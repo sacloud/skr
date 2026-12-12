@@ -15,7 +15,6 @@
 package cli
 
 import (
-	"github.com/sacloud/skr/internal/containerregistryapi"
 	"github.com/sacloud/skr/internal/iaas/archiveapi"
 	databaseapi "github.com/sacloud/skr/internal/iaas/databaseapi"
 	"github.com/sacloud/skr/internal/iaas/diskapi"
@@ -106,8 +105,4 @@ func setRegionAPIFactory(commandLine *cli, factory regionapi.APIFactory) {
 
 func setServiceClassAPIFactory(commandLine *cli, factory serviceclassapi.APIFactory) {
 	commandLine.IaaSAPI.ServiceClass = serviceclassapi.NewCommands(apiRuntime(), factory)
-}
-
-func setContainerRegistryAPIFactory(commandLine *cli, runtime containerregistryapi.Runtime, factory containerregistryapi.APIFactory) {
-	commandLine.ContainerRegistryAPI = containerregistryapi.NewCommands(runtime, factory)
 }

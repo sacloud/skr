@@ -19,15 +19,7 @@ import (
 )
 
 func (c *cli) initContainerRegistryAPI() {
-	c.ContainerRegistryAPI = containerregistryapi.NewCommands(containerRegistryRuntime(), func() (containerregistryapi.API, error) {
+	c.ContainerRegistryAPI = containerregistryapi.NewCommands(apiRuntime(), func() (containerregistryapi.API, error) {
 		return containerregistryapi.NewAPI(c.Trace)
 	})
-}
-
-func containerRegistryRuntime() containerregistryapi.Runtime {
-	return containerregistryapi.Runtime{
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-		ReadPassword:   containerregistryapi.ReadPasswordFile,
-	}
 }
