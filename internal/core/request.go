@@ -26,7 +26,7 @@ import (
 // RequestFlag は、API リクエストを JSON で受け取る --request フラグです。
 // --request を受け付ける入力の構造体に埋め込みます。
 type RequestFlag struct {
-	Request            *string `name:"request" help:"API リクエストの JSON を直接、@path (ファイル)、- (標準入力) のいずれかで指定します。個別フラグと併用できません。API リクエストにないフィールドを含む JSON はエラーにします。"`
+	Request            *string `name:"request" help:"API リクエストの JSON を直接、@path (ファイル)、- (標準入力) のいずれかで指定します。リクエストの内容を指定する個別フラグとは併用できません。API リクエストにないフィールドを含む JSON はエラーにします。"`
 	AllowUnknownFields bool    `name:"allow-unknown-fields" help:"--request の JSON に含まれる、API リクエストにないフィールドを無視します。read の出力を編集して渡す場合などに指定します。"`
 }
 
@@ -44,7 +44,7 @@ func (r RequestFlag) DecodeRequest(destination any, flagsSet bool) (bool, error)
 // 秘密情報をコマンドの引数に残さないため、JSON の直接指定を受け付けず、@path (ファイル) と - (標準入力) に限ります。
 // それ以外の扱いは RequestFlag と同じです。
 type ProtectedRequestFlag struct {
-	Request            *string `name:"request" help:"API リクエストの JSON を @path (ファイル) または - (標準入力) で指定します。秘密情報を含められるため、JSON を直接は指定できません。個別フラグと併用できません。API リクエストにないフィールドを含む JSON はエラーにします。"`
+	Request            *string `name:"request" help:"API リクエストの JSON を @path (ファイル) または - (標準入力) で指定します。秘密情報を含められるため、JSON を直接は指定できません。リクエストの内容を指定する個別フラグとは併用できません。API リクエストにないフィールドを含む JSON はエラーにします。"`
 	AllowUnknownFields bool    `name:"allow-unknown-fields" help:"--request の JSON に含まれる、API リクエストにないフィールドを無視します。read の出力を編集して渡す場合などに指定します。"`
 }
 
