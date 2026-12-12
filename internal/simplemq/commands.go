@@ -123,7 +123,9 @@ func (in SendInput) Call(ctx context.Context, api MessageAPI, request sendReques
 			return nil, fmt.Errorf("メッセージ本文のファイルを読み込めません: %w", err)
 		}
 		defer func() { _ = file.Close() }()
-		input = file
+		// FIFO やプロセス置換のパイプでは、入力が届くまで読み込みが戻りません。
+		// 割り込みで打ち切れるよう、context に連動させます。
+		input = core.CancelableReader(ctx, file)
 	}
 	return nil, Send(ctx, api, Contents(input, request.mode), func(sent SentMessage) error {
 		return console.Emit(sent)

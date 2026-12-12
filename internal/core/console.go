@@ -19,6 +19,8 @@ import (
 	"io"
 	"os"
 	"strings"
+
+	"golang.org/x/term"
 )
 
 // Console は、コマンドが利用者とやり取りする経路です。
@@ -75,12 +77,16 @@ type TextOutput struct{}
 func (TextOutput) textOutput() {}
 
 // isTerminal は、ファイルが端末かどうかを返します。
+// /dev/null のような端末でないキャラクタデバイスを、端末と誤って判定しません。
 func isTerminal(file *os.File) bool {
-	stat, err := file.Stat()
-	if err != nil {
-		return false
-	}
-	return stat.Mode()&os.ModeCharDevice != 0
+	return term.IsTerminal(int(file.Fd()))
+}
+
+// CancelableReader は、context がキャンセルされると読み込みを打ち切る Reader を返します。
+// パイプや FIFO のように、入力が届くまで読み込みが戻らない入力元に使います。
+// Console の Stdin には適用済みです。
+func CancelableReader(ctx context.Context, reader io.Reader) io.Reader {
+	return newCancelableReader(ctx, reader)
 }
 
 // cancelableReader は、context がキャンセルされると読み込みを打ち切る Reader です。
