@@ -29,7 +29,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/service/iaas/proxylb"
 )
 
-func createRequestFromFlags(command *CreateCommand) (*proxylb.CreateRequest, error) {
+func createRequestFromFlags(command *CreateInput) (*proxylb.CreateRequest, error) {
 	request := &proxylb.CreateRequest{
 		Name: *command.Name,
 		Plan: types.EProxyLBPlan(*command.Plan),
@@ -127,7 +127,7 @@ func createRequestFromFlags(command *CreateCommand) (*proxylb.CreateRequest, err
 	return request, nil
 }
 
-func updateRequestFromFlags(command *UpdateCommand) (*proxylb.UpdateRequest, error) {
+func updateRequestFromFlags(command *UpdateInput) (*proxylb.UpdateRequest, error) {
 	request := &proxylb.UpdateRequest{ID: types.ID(*command.ID)}
 	if command.Name != nil {
 		request.Name = command.Name
@@ -516,7 +516,7 @@ func parseServer(input string) (*iaas.ProxyLBServer, error) {
 	return server, nil
 }
 
-func setCertificatesRequestFromFlags(command *SetCertificatesCommand) (*proxylb.SetCertificatesRequest, error) {
+func setCertificatesRequestFromFlags(command *SetCertificatesInput) (*proxylb.SetCertificatesRequest, error) {
 	// 標準入力は1項目に制限します。複数の項目に - を指定すると最初の読み込みが
 	// 入力全体を消費し、後続の入力が空になるため、一式を渡す場合は --request - を案内します
 	stdinCount := 0
@@ -621,7 +621,7 @@ func readProtectedBytes(input, flag string) ([]byte, error) {
 	}
 }
 
-func buildMonitorConnectionCondition(command *MonitorConnectionCommand, request *proxylb.MonitorConnectionRequest) error {
+func buildMonitorConnectionCondition(command *MonitorConnectionInput, request *proxylb.MonitorConnectionRequest) error {
 	if command.Start == nil && command.End == nil {
 		return nil
 	}
