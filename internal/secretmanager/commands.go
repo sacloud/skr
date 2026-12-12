@@ -40,7 +40,7 @@ func (e *ExitError) Error() string {
 // Commands は skr secretmanager 配下のコマンド群です。
 type Commands struct {
 	Exec   core.Command[Unveiler, *ExecRequest, ExecInput]     `cmd:"" name:"exec" help:"Vault のシークレットを環境変数に設定してコマンドを実行します。--secret で指定したシークレットを取得し、現在の環境変数に重ねて COMMAND を実行します。同名の環境変数はシークレットの値で置き換えます。COMMAND の終了コードがそのまま終了コードになります。シークレットの値は標準出力にも標準エラー出力にも出力しません。例: skr secretmanager exec --vault-id 123456789012 --secret name=db-password -- ./my-app"`
-	Export core.Command[Unveiler, *ExportRequest, ExportInput] `cmd:"" name:"export" help:"Vault のシークレットを POSIX シェルの export 文として標準出力へ出力します。値は単一引用符で囲みます。出力に秘密情報が含まれるため、リダイレクト先とシェル履歴の取り扱いに注意してください。--query と --query-raw には対応しません。例: eval \"$(skr secretmanager export --vault-id 123456789012 --secret name=db-password)\""`
+	Export core.Command[Unveiler, *ExportRequest, ExportInput] `cmd:"" name:"export" help:"Vault のシークレットを POSIX シェルの export 文として標準出力へ出力します。値は単一引用符で囲みます。出力に秘密情報が含まれるため、リダイレクト先とシェル履歴の取り扱いに注意してください。--query と --query-raw は適用されません。例: eval \"$(skr secretmanager export --vault-id 123456789012 --secret name=db-password)\""`
 }
 
 // NewCommands は runtime と factory を各コマンドへ一括注入します。
@@ -115,10 +115,10 @@ func (in ExecInput) Call(ctx context.Context, api Unveiler, request *ExecRequest
 }
 
 // ExportInput はシークレットを export 文として出力します。
-// 出力はシェルに読み込ませるテキストのため、--query と --query-raw には対応しません。
+// 出力はシェルに読み込ませるテキストのため、--query と --query-raw は適用されません。
+// 従来から指定を無視しているため、core.TextOutput による拒否はしません。
 type ExportInput struct {
 	core.NoRequestJSON
-	core.TextOutput
 	secretFlags
 }
 
