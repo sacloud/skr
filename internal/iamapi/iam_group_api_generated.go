@@ -131,15 +131,15 @@ func (in GroupReadMembershipsInput) Call(ctx context.Context, api GroupAPI, _ co
 
 // GroupUpdateMembershipsInput は UpdateMemberships の入力です。
 type GroupUpdateMembershipsInput struct {
-	GroupID                     int "arg:\"\" name:\"group-id\" help:\"所属ユーザーを更新するグループ ID。\""
-	core.PlainCustomRequestFlag "set:\"request_help=ユーザー ID の JSON 配列を直接または @path.json で指定します。例: --request '[1,2,3]'\""
+	GroupID               int "arg:\"\" name:\"group-id\" help:\"所属ユーザーを更新するグループ ID。\""
+	core.PlainRequestFlag "set:\"request_help=ユーザー ID の JSON 配列を直接または @path.json で指定します。例: --request '[1,2,3]'\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
 func (in GroupUpdateMembershipsInput) Request() (*[]int, error) {
 	flagsSet := false
 	request := &[]int{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}

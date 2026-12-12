@@ -15,39 +15,127 @@
 package simplenotificationapi
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
-// DecodeRequest は CommonServiceItem 操作のリクエストを読み込みます。通知先
-// (saknoticedestination) のリクエストにはメールアドレスや Webhook URL が含まれ得るため、
-// デコードエラーを入力値を含まないメッセージへ変換します。通知先の更新リクエストで
-// Settings を含む入力は、@path.json 形式のみ受け付けます。
-func DecodeRequest(input string, destination any) error {
-	data, err := requestInput(input)
+// 作成と更新の入力の型は手書きです。通知先 (saknoticedestination) のリクエストにはメールアドレスや
+// Webhook URL が含まれ得るため、JSON の内容に応じて @path.json 以外の入力を拒否し、デコードエラーを
+// 入力値を含まないメッセージへ変換します。--request の読み込みとデコードは共通の処理
+// (core.PlainRequestFlag) に任せ、この package は内容に応じた判定とエラーの変換だけを行います。
+
+// CommonServiceItemCreateInput は Create の入力です。
+type CommonServiceItemCreateInput struct {
+	ProviderClass         string `name:"provider-class" help:"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。" required:""`
+	core.PlainRequestFlag `set:"request_help=CommonServiceItem の作成に使う JSON を直接または @path.json で指定します。Settings は種別ごとに異なります。通知先 (saknoticedestination) はメールアドレスや Webhook URL を保護するため @path.json で指定してください。Provider.Class と ServiceClass は自動設定します。"`
+}
+
+// FactoryArguments は API クライアントを構築する種別を返します。
+func (in CommonServiceItemCreateInput) FactoryArguments() string {
+	return in.ProviderClass
+}
+
+// Request は、--request の JSON に Provider、ServiceClass、未指定項目の既定値を設定して作成リクエストを組み立てます。
+func (in CommonServiceItemCreateInput) Request() (*v1.PostCommonServiceItemRequest, error) {
+	request := &v1.PostCommonServiceItemRequest{}
+	// デコードまで進んだ通知先リクエストだけ、エラーを入力値を含まないメッセージへ変換します
+	protect := false
+	adjust := func(input string) (string, error) {
+		adjusted, err := SetCreateRequestProviderInput(&in, input)
+		if err != nil {
+			return "", err
+		}
+		protect = isDestinationRequest([]byte(adjusted))
+		return adjusted, nil
+	}
+	decoded, err := in.DecodeAdjustedRequest(adjust, request, false)
 	if err != nil {
+		if protect {
+			return nil, protectDestinationDecodeError(err)
+		}
+		return nil, err
+	}
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
+	}
+	return request, nil
+}
+
+// Call は CommonServiceItem を作成します。
+func (in CommonServiceItemCreateInput) Call(ctx context.Context, api CommonServiceItemAPI, request *v1.PostCommonServiceItemRequest) (any, error) {
+	return api.Create(ctx, *request)
+}
+
+// CommonServiceItemUpdateInput は Update の入力です。
+type CommonServiceItemUpdateInput struct {
+	ProviderClass         string `name:"provider-class" help:"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。" required:""`
+	ID                    string `arg:"" name:"id" help:"更新するリソース ID。"`
+	core.PlainRequestFlag `set:"request_help=CommonServiceItem の更新に使う JSON を直接または @path.json で指定します。Name、Description、Tags、Icon は必須です。値を維持する項目は参照結果から再指定してください。Settings を指定する場合は種別の設定全体を指定し、通知先 (saknoticedestination) は Webhook URL 等を保護するため @path.json を使ってください。"`
+}
+
+// FactoryArguments は API クライアントを構築する種別を返します。
+func (in CommonServiceItemUpdateInput) FactoryArguments() string {
+	return in.ProviderClass
+}
+
+// Request は、--request の JSON から更新リクエストを組み立てます。
+// 通知先の更新リクエストで Settings を含む入力は、@path.json 形式だけを受け付けます。
+func (in CommonServiceItemUpdateInput) Request() (*v1.PutCommonServiceItemRequest, error) {
+	request := &v1.PutCommonServiceItemRequest{}
+	// デコードまで進んだ通知先リクエストだけ、エラーを入力値を含まないメッセージへ変換します
+	protect := false
+	adjust := func(input string) (string, error) {
+		// 内容で判定するため、JSON として読み込みます。形式の誤りは値を含まないエラーで返ります
+		var data json.RawMessage
+		if err := core.DecodeRequest(input, &data); err != nil {
+			return "", err
+		}
+		if !isDestinationRequest(data) {
+			return string(data), nil
+		}
+		if err := requireDestinationUpdateFile(input, data); err != nil {
+			return "", err
+		}
+		protect = true
+		return string(data), nil
+	}
+	decoded, err := in.DecodeAdjustedRequest(adjust, request, false)
+	if err != nil {
+		if protect {
+			return nil, protectDestinationDecodeError(err)
+		}
+		return nil, err
+	}
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
+	}
+	return request, nil
+}
+
+// Call は CommonServiceItem を更新します。
+func (in CommonServiceItemUpdateInput) Call(ctx context.Context, api CommonServiceItemAPI, request *v1.PutCommonServiceItemRequest) (any, error) {
+	return api.Update(ctx, in.ID, *request)
+}
+
+// protectDestinationDecodeError は、通知先リクエストのデコードエラーを入力値を含まないメッセージへ変換します。
+// API リクエストにないフィールドのエラーは、フィールドの名前だけを含み、--allow-unknown-fields を
+// 案内するため、そのまま返します。
+func protectDestinationDecodeError(err error) error {
+	if _, ok := errors.AsType[*core.UnknownRequestFieldsError](err); ok {
 		return err
 	}
-	if isDestinationRequest(data) {
-		if err := requireDestinationRequestFile(input, data, destination); err != nil {
-			return err
-		}
-		return protectDestinationError("通知先リクエストを読み込めません。JSON の形式と入力ファイルを確認してください",
-			decodeJSON(data, destination))
-	}
-	return decodeJSON(data, destination)
+	return protectDestinationError("通知先リクエストを読み込めません。JSON の形式と入力ファイルを確認してください", err)
 }
 
 // isDestinationRequest は入力 JSON が通知先のリクエストかどうかを返します。作成
-// リクエストは request_input_transform が設定した Provider.Class で、更新リクエストは
-// 通知先のみが持つ Settings.Type (email / webhook) で判定します。共通の
-// CommonServiceItem を含まないリクエスト (メッセージ送信やルーティング順序の変更など) は
-// false になります。
+// リクエストは --provider-class から設定した Provider.Class で、更新リクエストは
+// 通知先のみが持つ Settings.Type (email / webhook) で判定します。
 func isDestinationRequest(data []byte) bool {
 	var request struct {
 		CommonServiceItem struct {
@@ -74,14 +162,10 @@ func isDestinationRequest(data []byte) bool {
 		settingsType == v1.CommonServiceItemDestinationSettingsTypeWebhook
 }
 
-// requireDestinationRequestFile は通知先の更新リクエストが Settings を持つ場合に、
-// @path.json 形式以外の入力を拒否します。JSON の形式が不正な入力も拒否し、
-// Settings の有無で入力規則を回避できないようにします。作成リクエストは
-// request_input_transform で @path.json に限定済みです。
-func requireDestinationRequestFile(input string, data []byte, destination any) error {
-	if _, isUpdate := destination.(*v1.PutCommonServiceItemRequest); !isUpdate {
-		return nil
-	}
+// requireDestinationUpdateFile は通知先の更新リクエストが Settings を持つ場合に、
+// @path.json 形式以外の入力を拒否します。作成リクエストは SetCreateRequestProviderInput で
+// @path.json に限定済みです。
+func requireDestinationUpdateFile(input string, data []byte) error {
 	if strings.HasPrefix(input, "@") {
 		return nil
 	}
@@ -147,13 +231,9 @@ func applyCreateRequestInput(input string, class v1.CommonServiceItemProviderCla
 // decodeRequestItem は --request の入力を読み込み、CommonServiceItem の
 // オブジェクトとして展開します。
 func decodeRequestItem(input string) (map[string]json.RawMessage, map[string]json.RawMessage, error) {
-	data, err := requestInput(input)
-	if err != nil {
-		return nil, nil, err
-	}
 	var request map[string]json.RawMessage
-	if err := json.Unmarshal(data, &request); err != nil {
-		return nil, nil, fmt.Errorf("decode request JSON: %w", err)
+	if err := core.DecodeRequest(input, &request); err != nil {
+		return nil, nil, err
 	}
 	var item map[string]json.RawMessage
 	if err := json.Unmarshal(request["CommonServiceItem"], &item); err != nil {
@@ -178,13 +258,12 @@ func serviceClassFor(class v1.CommonServiceItemProviderClass) string {
 	}
 }
 
-// setRequestItemProvider は CommonServiceItem の Provider を指定した種別で上書きし、
+// setRequestItemProvider は CommonServiceItem の Provider の Class を指定した種別で上書きし、
 // ServiceClass も設定します。リクエスト JSON に種別を複写させる代わりに、
 // --provider-class の値を API のリクエストに反映します。
 func setRequestItemProvider(item map[string]json.RawMessage, class v1.CommonServiceItemProviderClass, serviceClass string) error {
-	provider, err := json.Marshal(struct {
-		Class v1.CommonServiceItemProviderClass `json:"Class"`
-	}{Class: class})
+	// Class だけを設定します。Provider の他の項目は残し、後続の未知フィールドの検査に委ねます。
+	provider, err := core.SetJSONObjectField(item["Provider"], "Class", class)
 	if err != nil {
 		return fmt.Errorf("encode notification provider: %w", err)
 	}
@@ -214,31 +293,4 @@ func marshalString(value string) string {
 		return `""`
 	}
 	return string(data)
-}
-
-// requestInput は --request の入力を読み込みます。@path はファイル、- は標準入力から読み込みます。
-func requestInput(input string) ([]byte, error) {
-	if input == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("read request from standard input: %w", err)
-		}
-		return data, nil
-	}
-	if strings.HasPrefix(input, "@") {
-		data, err := os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return nil, fmt.Errorf("read request file: %w", err)
-		}
-		return data, nil
-	}
-	return []byte(input), nil
-}
-
-// decodeJSON はリクエスト JSON を destination へ展開します。
-func decodeJSON(data []byte, destination any) error {
-	if err := json.Unmarshal(data, destination); err != nil {
-		return fmt.Errorf("decode request JSON: %w", err)
-	}
-	return nil
 }

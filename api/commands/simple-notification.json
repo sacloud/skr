@@ -42,11 +42,9 @@
       "help": "CommonServiceItem を作成します。--provider-class で指定した種別に応じて Settings を指定します。通知先 (saknoticedestination) は Settings に Type (email または webhook)、Value、任意の Disabled を指定します。メールアドレスは確認が完了するまで送信先として利用できません。メールアドレスや Webhook URL をコマンド引数に含めないでください。通知先グループ (saknoticegroup) は Settings.Destinations に通知先 ID を指定します。ルーティング設定 (saknoticerouting) は Settings にルーティング API の設定を指定します。Provider.Class と ServiceClass は自動設定します。",
       "method": "Create",
       "request_type": "v1.PostCommonServiceItemRequest",
-      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.CreateCommonServiceItemCreated",
-      "request_help": "CommonServiceItem の作成に使う JSON を直接または @path.json で指定します。Settings は種別ごとに異なります。通知先 (saknoticedestination) はメールアドレスや Webhook URL を保護するため @path.json で指定してください。Provider.Class と ServiceClass は自動設定します。",
-      "request_input_transform": "SetCreateRequestProviderInput",
+      "handwritten_input": true,
       "command_name": "create-common-service-item"
     },
     {
@@ -54,7 +52,6 @@
       "help": "CommonServiceItem を更新します。Name、Description、Tags、Icon は必須です。値を維持する項目は参照結果から再指定してください。Settings を指定する場合は --provider-class で指定した種別の設定全体を指定します。通知先アドレスは変更できません。",
       "method": "Update",
       "request_type": "v1.PutCommonServiceItemRequest",
-      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.UpdateCommonServiceItemOK",
       "arguments": [
@@ -65,7 +62,7 @@
           "help": "更新するリソース ID。"
         }
       ],
-      "request_help": "CommonServiceItem の更新に使う JSON を直接または @path.json で指定します。Name、Description、Tags、Icon は必須です。値を維持する項目は参照結果から再指定してください。Settings を指定する場合は種別の設定全体を指定し、通知先 (saknoticedestination) は Webhook URL 等を保護するため @path.json を使ってください。",
+      "handwritten_input": true,
       "command_name": "update-common-service-item"
     },
     {
@@ -127,6 +124,5 @@
     }
   ],
   "wiring_target": "SimpleNotificationAPI.CommonServiceItem",
-  "sdk_factory": "simplenotificationapi.NewCommonServiceItemAPI",
-  "decoder": "simplenotificationapi.DecodeRequest"
+  "sdk_factory": "simplenotificationapi.NewCommonServiceItemAPI"
 }

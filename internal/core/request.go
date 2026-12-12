@@ -83,70 +83,6 @@ func (r ProtectedRequestFlag) requireProtectedSource() error {
 	return nil
 }
 
-// PlainCustomRequestFlag は、API リクエストの JSON を独自の処理でデコードする操作の --request フラグです。
-// JSON の項目名が SDK の型と異なるなど、共通のデコードを使えない操作に限って使います。
-// 未知のフィールドの扱いはデコードする処理が決めるため、--allow-unknown-fields は持ちません。
-type PlainCustomRequestFlag struct {
-	Request *string `name:"request" help:"API リクエストの JSON を直接または @path (ファイル) で指定します。リクエストの内容を指定する個別フラグとは併用できません。${request_help=}"`
-}
-
-// DecodeRequest は、--request が指定されていれば decode で destination へデコードして true を返します。
-// --request の有無と個別フラグとの排他の判定は PlainRequestFlag.DecodeRequest と同じです。
-func (r PlainCustomRequestFlag) DecodeRequest(decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
-	if r.Request == nil {
-		return false, nil
-	}
-	if flagsSet {
-		return false, fmt.Errorf("--request と個別フラグは併用できません")
-	}
-	if err := decode(*r.Request, destination); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
-// ProtectedCustomRequestFlag は、秘密情報を含められる API リクエストを独自の処理でデコードする操作の
-// --request フラグです。PlainCustomRequestFlag と同じくデコードは指定した処理に任せ、JSON の直接指定を拒否します。
-type ProtectedCustomRequestFlag struct {
-	Request *string `name:"request" help:"API リクエストの JSON を @path (ファイル) または - (標準入力) で指定します。秘密情報を含められるため、JSON を直接は指定できません。リクエストの内容を指定する個別フラグとは併用できません。${request_help=}"`
-}
-
-// DecodeRequest は PlainCustomRequestFlag.DecodeRequest と同じ処理をします。
-// JSON が直接指定された場合は、入力の値を含まないエラーを返します。
-func (r ProtectedCustomRequestFlag) DecodeRequest(decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
-	if err := (ProtectedRequestFlag{Request: r.Request}).requireProtectedSource(); err != nil {
-		return false, err
-	}
-	return PlainCustomRequestFlag(r).DecodeRequest(decode, destination, flagsSet)
-}
-
-// DecodeAdjustedRequest は PlainCustomRequestFlag.DecodeAdjustedRequest と同じ処理をします。
-// JSON が直接指定された場合は、adjust を呼ぶ前にエラーにします。
-func (r ProtectedCustomRequestFlag) DecodeAdjustedRequest(adjust func(input string) (string, error), decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
-	if err := (ProtectedRequestFlag{Request: r.Request}).requireProtectedSource(); err != nil {
-		return false, err
-	}
-	return PlainCustomRequestFlag(r).DecodeAdjustedRequest(adjust, decode, destination, flagsSet)
-}
-
-// DecodeAdjustedRequest は DecodeRequest と同じ判定をし、デコードの前に adjust で入力を加工します。
-func (r PlainCustomRequestFlag) DecodeAdjustedRequest(adjust func(input string) (string, error), decode func(input string, destination any) error, destination any, flagsSet bool) (bool, error) {
-	if r.Request == nil {
-		return false, nil
-	}
-	if flagsSet {
-		return false, fmt.Errorf("--request と個別フラグは併用できません")
-	}
-	adjusted, err := adjust(*r.Request)
-	if err != nil {
-		return false, err
-	}
-	if err := decode(adjusted, destination); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
 func decodeRequestFlag(request *string, allowUnknownFields bool, adjust func(string) (string, error), destination any, flagsSet bool) (bool, error) {
 	if request == nil {
 		if allowUnknownFields {
@@ -203,7 +139,7 @@ func DecodeStrictRequest(input string, destination any) error {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(destination); err != nil {
 		if field, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
-			return fmt.Errorf("decode request JSON: API リクエストにないフィールド %s が含まれています。無視する場合は --allow-unknown-fields を指定してください", field)
+			return &UnknownRequestFieldsError{Fields: field}
 		}
 		return fmt.Errorf("decode request JSON: %w", err)
 	}
@@ -215,9 +151,21 @@ func DecodeStrictRequest(input string, destination any) error {
 		return fmt.Errorf("decode request JSON: %w", err)
 	}
 	if len(unknown) > 0 {
-		return fmt.Errorf("decode request JSON: API リクエストにないフィールド %s が含まれています。無視する場合は --allow-unknown-fields を指定してください", strings.Join(unknown, ", "))
+		return &UnknownRequestFieldsError{Fields: strings.Join(unknown, ", ")}
 	}
 	return nil
+}
+
+// UnknownRequestFieldsError は、--request の JSON に API リクエストにないフィールドが含まれる場合のエラーです。
+// メッセージにはフィールドの名前だけを含め、値は含めません。
+// デコードのエラーを入力の値を含まない文言に置き換える操作が、このエラーだけをそのまま返すために判別します。
+type UnknownRequestFieldsError struct {
+	// Fields は、該当するフィールドの名前をカンマ区切りで並べたものです。
+	Fields string
+}
+
+func (e *UnknownRequestFieldsError) Error() string {
+	return fmt.Sprintf("decode request JSON: API リクエストにないフィールド %s が含まれています。無視する場合は --allow-unknown-fields を指定してください", e.Fields)
 }
 
 func readRequest(input string) ([]byte, error) {
@@ -239,8 +187,7 @@ func readRequest(input string) ([]byte, error) {
 }
 
 // requestInputDeclaration は、--request の扱いの宣言です。
-// 入力の型は、PlainRequestFlag、ProtectedRequestFlag、PlainCustomRequestFlag、ProtectedCustomRequestFlag、
-// NoRequestJSON のいずれか 1 つを埋め込んで実装します。メソッドが非公開のため、ほかの方法では実装できません。
+// 入力の型は、PlainRequestFlag、ProtectedRequestFlag、NoRequestJSON のいずれか 1 つを埋め込んで実装します。メソッドが非公開のため、ほかの方法では実装できません。
 // 宣言のない入力の型と、複数を埋め込んだ入力の型は、コマンドとしてコンパイルできません。
 type requestInputDeclaration interface {
 	requestInput()
@@ -250,16 +197,32 @@ var (
 	_ requestInputDeclaration = NoRequestJSON{}
 	_ requestInputDeclaration = PlainRequestFlag{}
 	_ requestInputDeclaration = ProtectedRequestFlag{}
-	_ requestInputDeclaration = PlainCustomRequestFlag{}
-	_ requestInputDeclaration = ProtectedCustomRequestFlag{}
 )
 
 // NoRequestJSON は、--request を持たない操作の宣言です。
 // 引数と個別フラグだけから入力を受け取る操作の入力の型に埋め込みます。
 type NoRequestJSON struct{}
 
-func (NoRequestJSON) requestInput()              {}
-func (PlainRequestFlag) requestInput()           {}
-func (ProtectedRequestFlag) requestInput()       {}
-func (PlainCustomRequestFlag) requestInput()     {}
-func (ProtectedCustomRequestFlag) requestInput() {}
+func (NoRequestJSON) requestInput()        {}
+func (PlainRequestFlag) requestInput()     {}
+func (ProtectedRequestFlag) requestInput() {}
+
+// SetJSONObjectField は、JSON オブジェクト object の key に value を設定した JSON を返します。
+// フラグの値を --request の JSON に反映する前処理で使います。object の他のキーは残すため、
+// 後続のデコードで未知のフィールドとして検査されます。
+// object が未指定、null、またはオブジェクト以外の場合は、key だけを持つオブジェクトを返します。
+func SetJSONObjectField(object json.RawMessage, key string, value any) (json.RawMessage, error) {
+	fields := map[string]json.RawMessage{}
+	if len(object) > 0 {
+		var existing map[string]json.RawMessage
+		if err := json.Unmarshal(object, &existing); err == nil && existing != nil {
+			fields = existing
+		}
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, fmt.Errorf("encode %s: %w", key, err)
+	}
+	fields[key] = encoded
+	return json.Marshal(fields)
+}

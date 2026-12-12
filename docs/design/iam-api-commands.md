@@ -10,6 +10,8 @@
 
 単純な値は名前付きフラグまたは位置引数で指定し、配列や複雑なリクエストは `--request` に JSON または `@path.json` で指定します。`--request` と個別フラグは同時に指定できません。リスト操作は未指定時に SDK の既定条件で実行できるよう、生成設定の `request_optional` を使います。
 
+`--request` の読み込みとデコードは共通の処理 (`core.PlainRequestFlag`) が行い、`internal/iamapi` は独自の decoder を持ちません。標準入力 (`-`) も受け付け、API リクエストにないフィールドはエラーにして `--allow-unknown-fields` で無視できます。フォルダとプロジェクトの作成、組織のサービス利用ポリシーの参照、プロジェクト API キーの作成と更新は、SDK のリクエストの型が json タグを持たないため、設定で `handwritten_input` を指定して入力の型を手書きにしています (`internal/iamapi/api_field_inputs.go`)。JSON は API のフィールド名 (`parent_id` など) のタグを付けた構造体へデコードし、リクエストの型へ詰め替えます。リクエストの型にフィールドが増えたときは、構造体と詰め替えの両方に追加します。
+
 サービスプリンシパルの update では、OpenAPI 定義の `required` 配列は `name` のみを含み、`description` は任意と定義されています。ogen 生成コードも定義に忠実に `Description` を `OptString` として扱います。しかし実際の API は `description` を必須として扱います。`description` を省いたリクエストに対して API は 400 を返し、`errors.description` に `code: required` を含めます。定義と実際の API の間に不整合があるため、CLI では実際の API 挙動に合わせて `--description` を必須にし、省略時の API エラーを事前に防ぎます。2026-10-26 にライブで確認しました。
 
 ユーザーのパスワード、サービスプリンシパルの公開鍵とアサーションは専用のファイル入力を使い、値をコマンド引数に含めません。API キーや SCIM トークンなど、応答に秘密情報を含み得る操作は、保存先のアクセス制御と作成・再発行後の安全な取り扱いをヘルプおよび利用者向けチュートリアルで案内します。

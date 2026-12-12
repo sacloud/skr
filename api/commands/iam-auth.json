@@ -80,6 +80,5 @@
     }
   ],
   "wiring_target": "IAMAPI.Auth",
-  "sdk_factory": "iamapi.NewAuthAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewAuthAPI"
 }

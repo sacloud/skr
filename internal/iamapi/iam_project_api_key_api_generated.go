@@ -5,7 +5,6 @@ package iamapi
 
 import (
 	"context"
-	"fmt"
 
 	projectapikey "github.com/sacloud/sacloud-sdk-go/api/iam/apis/projectapikey"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
@@ -69,30 +68,6 @@ func (in ProjectAPIKeyListInput) Call(ctx context.Context, api ProjectAPIKeyAPI,
 	return api.List(ctx, *request)
 }
 
-// ProjectAPIKeyCreateInput は Create の入力です。
-type ProjectAPIKeyCreateInput struct {
-	core.PlainCustomRequestFlag "set:\"request_help=API キー作成リクエスト全体を JSON で指定します。必須の project_id、name、description、IAM ロール配列 iam_roles を含めてください。シングルサーバコントロールパネルで使うキーは server_resource_id と zone_id も指定します（https://manual.sakura.ad.jp/cloud/api/apikey.html）。直接指定するか @path.json で読み込みます。レスポンスには秘密情報（アクセストークンとシークレット）が含まれるため、出力を安全に保管してください。\""
-}
-
-// Request は入力を検証して API リクエストを組み立てます。
-func (in ProjectAPIKeyCreateInput) Request() (*projectapikey.CreateParams, error) {
-	flagsSet := false
-	request := &projectapikey.CreateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
-	if err != nil {
-		return nil, err
-	}
-	if !decoded {
-		return nil, fmt.Errorf("--request が必要です")
-	}
-	return request, nil
-}
-
-// Call は API を呼び出します。
-func (in ProjectAPIKeyCreateInput) Call(ctx context.Context, api ProjectAPIKeyAPI, request *projectapikey.CreateParams) (any, error) {
-	return api.Create(ctx, *request)
-}
-
 // ProjectAPIKeyReadInput は Read の入力です。
 type ProjectAPIKeyReadInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"読み取る API キー ID。\""
@@ -107,31 +82,6 @@ func (in ProjectAPIKeyReadInput) Request() (core.NoRequest, error) {
 // Call は API を呼び出します。
 func (in ProjectAPIKeyReadInput) Call(ctx context.Context, api ProjectAPIKeyAPI, _ core.NoRequest) (any, error) {
 	return api.Read(ctx, in.ID)
-}
-
-// ProjectAPIKeyUpdateInput は Update の入力です。
-type ProjectAPIKeyUpdateInput struct {
-	ID                          int "arg:\"\" name:\"id\" help:\"更新する API キー ID。\""
-	core.PlainCustomRequestFlag "set:\"request_help=変更後の API キー設定全体を含む JSON。直接指定するか @path.json で読み込みます。\""
-}
-
-// Request は入力を検証して API リクエストを組み立てます。
-func (in ProjectAPIKeyUpdateInput) Request() (*projectapikey.UpdateParams, error) {
-	flagsSet := false
-	request := &projectapikey.UpdateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
-	if err != nil {
-		return nil, err
-	}
-	if !decoded {
-		return nil, fmt.Errorf("--request が必要です")
-	}
-	return request, nil
-}
-
-// Call は API を呼び出します。
-func (in ProjectAPIKeyUpdateInput) Call(ctx context.Context, api ProjectAPIKeyAPI, request *projectapikey.UpdateParams) (any, error) {
-	return api.Update(ctx, in.ID, *request)
 }
 
 // ProjectAPIKeyDeleteInput は Delete の入力です。

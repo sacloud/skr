@@ -16,9 +16,7 @@ package simplenotificationapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -97,7 +95,7 @@ func TestDestinationCreateInputSetsProviderAndPreservesSettings(t *testing.T) {
 	require.NoError(t, os.WriteFile(requestFile, []byte(requestJSON), 0o600))
 	requestInput := "@" + requestFile
 	input := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
-	input.PlainCustomRequestFlag.Request = &requestInput
+	input.PlainRequestFlag.Request = &requestInput
 
 	gotRequest, err := input.Request()
 
@@ -116,7 +114,7 @@ func TestDestinationCreateInputSetsProviderAndPreservesSettings(t *testing.T) {
 func TestCreateCommandRejectsInlineDestinationRequest(t *testing.T) {
 	input := `{"CommonServiceItem":{"Name":"test"}}`
 	command := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
-	command.PlainCustomRequestFlag.Request = &input
+	command.PlainRequestFlag.Request = &input
 
 	_, err := command.Request()
 
@@ -282,7 +280,7 @@ func TestDestinationUpdateRequiresFileForSettings(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			command := CommonServiceItemUpdateInput{ProviderClass: "saknoticedestination", ID: "123456789012"}
-			command.PlainCustomRequestFlag.Request = &test.input
+			command.PlainRequestFlag.Request = &test.input
 
 			request, err := command.Request()
 
@@ -305,7 +303,7 @@ func TestDestinationUpdateProtectsDecodeErrorsAndPreservesCause(t *testing.T) {
 	// デコードエラーはそのまま返します。
 	input := `{"CommonServiceItem":{"Name":123}}`
 	command := CommonServiceItemUpdateInput{ProviderClass: "saknoticedestination", ID: "123456789012"}
-	command.PlainCustomRequestFlag.Request = &input
+	command.PlainRequestFlag.Request = &input
 	_, err := command.Request()
 	require.ErrorContains(t, err, "decode request JSON")
 
@@ -314,7 +312,7 @@ func TestDestinationUpdateProtectsDecodeErrorsAndPreservesCause(t *testing.T) {
 	settingsFile := filepath.Join(t.TempDir(), "destination.json")
 	require.NoError(t, os.WriteFile(settingsFile, []byte(settingsInput), 0o600))
 	fileInput := "@" + settingsFile
-	command.PlainCustomRequestFlag.Request = &fileInput
+	command.PlainRequestFlag.Request = &fileInput
 	_, err = command.Request()
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "https://", "error must not contain request values")
@@ -325,7 +323,7 @@ func TestDestinationUpdateProtectsDecodeErrorsAndPreservesCause(t *testing.T) {
 func TestUpdateInputPassesRequestThrough(t *testing.T) {
 	input := `{"CommonServiceItem":{"Name":"updated-group","Description":"kept description","Tags":["kept-tag"],"Icon":null,"Settings":{"Destinations":["123456789012"]}}}`
 	command := CommonServiceItemUpdateInput{ProviderClass: "saknoticegroup", ID: "123456789013"}
-	command.PlainCustomRequestFlag.Request = &input
+	command.PlainRequestFlag.Request = &input
 
 	gotRequest, err := command.Request()
 
@@ -346,12 +344,10 @@ func TestCreateCommandSupportsFileAndPreservesFields(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(input), 0o600))
 	fileInput := "@" + path
 
-	var request v1.PostCommonServiceItemRequest
 	command := CommonServiceItemCreateInput{ProviderClass: "saknoticegroup"}
-	// デコード結果を確認するため、変換後の入力を同じ経路でデコードします。
-	adjusted, err := SetCreateRequestProviderInput(&command, fileInput)
+	command.PlainRequestFlag.Request = &fileInput
+	request, err := command.Request()
 	require.NoError(t, err)
-	require.NoError(t, DecodeRequest(adjusted, &request))
 	item := request.CommonServiceItem
 	require.Equal(t, "test-group", item.Name)
 	require.Equal(t, "kept description", item.Description)
@@ -380,7 +376,7 @@ func TestCreateCommandInputErrors(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			command := CommonServiceItemCreateInput{ProviderClass: test.providerClass}
-			command.PlainCustomRequestFlag.Request = &test.input
+			command.PlainRequestFlag.Request = &test.input
 
 			_, err := command.Request()
 
@@ -394,46 +390,60 @@ func TestReorderCommandRequiresRequest(t *testing.T) {
 	require.ErrorContains(t, err, "--request が必要です")
 }
 
-func TestDecodeRequestDispatchesDestinationProtection(t *testing.T) {
-	data, err := json.Marshal(map[string]any{
-		"CommonServiceItem": map[string]any{
-			"Name":     "test",
-			"Provider": map[string]any{"Class": "saknoticedestination"},
-			// 不正な型でデコードエラーを起こし、エラー保護の適用を確認します。
-			"Settings": []string{"unexpected"},
-		},
-	})
-	require.NoError(t, err)
-	err = DecodeRequest(string(data), &v1.PostCommonServiceItemRequest{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "通知先リクエストを読み込めません")
+func TestCreateInputProtectsDestinationDecodeErrors(t *testing.T) {
+	// 不正な型でデコードエラーを起こし、通知先だけエラーを入力値を含まないメッセージへ変換することを確認します。
+	const body = `{"CommonServiceItem":{"Name":"test","Settings":["https://example.test/secret"]}}`
+	path := filepath.Join(t.TempDir(), "request.json")
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	fileInput := "@" + path
 
-	data, err = json.Marshal(map[string]any{
-		"CommonServiceItem": map[string]any{
-			"Name":     "test",
-			"Provider": map[string]any{"Class": "saknoticegroup"},
-			"Settings": []string{"unexpected"},
-		},
-	})
-	require.NoError(t, err)
-	err = DecodeRequest(string(data), &v1.PostCommonServiceItemRequest{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "decode request JSON")
+	destination := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
+	destination.PlainRequestFlag.Request = &fileInput
+	_, err := destination.Request()
+	require.ErrorContains(t, err, "通知先リクエストを読み込めません")
+	require.NotContains(t, err.Error(), "https://")
+	require.NotNil(t, errors.Unwrap(err), "decode error cause should be preserved")
+
+	group := CommonServiceItemCreateInput{ProviderClass: "saknoticegroup"}
+	group.PlainRequestFlag.Request = &fileInput
+	_, err = group.Request()
+	require.ErrorContains(t, err, "decode request JSON")
 }
 
-func TestRequestInputReadsFileAndStdin(t *testing.T) {
+func TestDestinationInputsReportUnknownFieldsByName(t *testing.T) {
+	// API リクエストにないフィールドのエラーは、名前だけを含むため通知先でも変換せず、回避方法を案内します。
+	const webhookURL = "https://example.test/secret"
+	body := `{"CommonServiceItem":{"Name":"destination","Description":"","Tags":[],"Icon":null,"Settings":{"Type":"webhook","Value":"` + webhookURL + `"},"Unknown":"x"}}`
 	path := filepath.Join(t.TempDir(), "request.json")
-	require.NoError(t, os.WriteFile(path, []byte(`{"CommonServiceItem":{"Name":"file"}}`), 0o600))
-	data, err := requestInput("@" + path)
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	fileInput := "@" + path
+
+	create := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
+	create.PlainRequestFlag.Request = &fileInput
+	_, err := create.Request()
+	require.ErrorContains(t, err, "CommonServiceItem.Unknown")
+	require.ErrorContains(t, err, "--allow-unknown-fields")
+	require.NotContains(t, err.Error(), webhookURL)
+
+	update := CommonServiceItemUpdateInput{ProviderClass: "saknoticedestination", ID: "123456789012"}
+	update.PlainRequestFlag.Request = &fileInput
+	_, err = update.Request()
+	require.ErrorContains(t, err, "CommonServiceItem.Unknown")
+	require.NotContains(t, err.Error(), webhookURL)
+
+	update.AllowUnknownFields = true
+	request, err := update.Request()
 	require.NoError(t, err)
-	require.Contains(t, string(data), "file")
+	require.Equal(t, "destination", request.CommonServiceItem.Name)
+}
 
-	_, err = requestInput("@" + filepath.Join(t.TempDir(), "missing.json"))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "read request file")
-
-	_, err = requestInput(fmt.Sprintf("@%s/..\x00", t.TempDir()))
-	require.Error(t, err)
+func TestCreateInputReportsUnknownFieldInsideProvider(t *testing.T) {
+	// Provider の Class を --provider-class で上書きしても、他の未知の項目は検査の対象に残します。
+	body := `{"CommonServiceItem":{"Name":"group","Description":"","Tags":[],"Icon":null,"Settings":{"Destinations":[]},"Provider":{"Class":"saknoticegroup","Extra":"x"}}}`
+	create := CommonServiceItemCreateInput{ProviderClass: "saknoticegroup"}
+	create.PlainRequestFlag.Request = &body
+	_, err := create.Request()
+	require.ErrorContains(t, err, "--allow-unknown-fields")
 }
 
 func TestResourceSpecificInputsFixProviderClass(t *testing.T) {

@@ -133,6 +133,5 @@
     }
   ],
   "wiring_target": "AppRunAPI.Version",
-  "sdk_factory": "apprunapi.NewVersionAPI",
-  "decoder": "apprunapi.DecodeRequest"
+  "sdk_factory": "apprunapi.NewVersionAPI"
 }

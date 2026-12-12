@@ -218,13 +218,6 @@ func TestGenerateFileOnlyRequestInput(t *testing.T) {
 	} {
 		require.Contains(t, string(source), want, "generated source does not contain %q", want)
 	}
-	// 独自の decoder を使う設定でも、JSON の直接指定を拒否するフラグを出力します
-	config.Decoder = "exampleapi.DecodeRequest"
-	operation := config.resolve(ModeIaaS).Operations[0]
-	require.Equal(t, "ProtectedCustomRequestFlag", operation.RequestFlagType)
-	require.Equal(t, "DecodeRequest", operation.DecoderExpr)
-	config.Decoder = ""
-
 	config.Operations[0].RequestType = ""
 	err = config.Validate(ModeIaaS)
 	require.Error(t, err)

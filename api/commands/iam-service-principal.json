@@ -296,6 +296,5 @@
     }
   ],
   "wiring_target": "IAMAPI.ServicePrincipal",
-  "sdk_factory": "iamapi.NewServicePrincipalAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewServicePrincipalAPI"
 }

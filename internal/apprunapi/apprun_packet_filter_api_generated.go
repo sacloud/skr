@@ -48,15 +48,15 @@ func (in PacketFilterReadInput) Call(ctx context.Context, api PacketFilterAPI, _
 
 // PacketFilterUpdateInput は Update の入力です。
 type PacketFilterUpdateInput struct {
-	ApplicationID               string "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
-	core.PlainCustomRequestFlag "set:\"request_help=PatchPacketFilterBody JSON。is_enabled と settings（from_ip、from_ip_prefix_length）の形式です。直接指定、@path.json、または -（標準入力）に対応します。\""
+	ApplicationID         string "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
+	core.PlainRequestFlag "set:\"request_help=PatchPacketFilterBody JSON。is_enabled と settings（from_ip、from_ip_prefix_length）の形式です。直接指定、@path.json、または -（標準入力）に対応します。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
 func (in PacketFilterUpdateInput) Request() (*v1.PatchPacketFilterBody, error) {
 	flagsSet := false
 	request := &v1.PatchPacketFilterBody{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}

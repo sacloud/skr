@@ -22,19 +22,19 @@ Version の作成は Application の更新で新しいバージョンが作ら�
 
 Application / Version の一覧で指定する `sort-order` は、SDK の enum 検証を SDK 呼び出し前に実行します。受け付ける値は `asc` と `desc` です。
 
-生成された各リソースの `Commands`、API interface、factory、Runtime に加え、パッケージはリソースごとの constructor (`NewApplicationAPI` など) を公開します。`internal/cli/` の配線は `make generate` から生成し、各リソースの factory が SDK クライアントを共通の認証設定から作成し、ドメイン固有の request decoder と共通出力処理を Runtime に接続します。
+生成された各リソースの `Commands`、API interface、factory、Runtime に加え、パッケージはリソースごとの constructor (`NewApplicationAPI` など) を公開します。`internal/cli/` の配線は `make generate` から生成し、各リソースの factory が SDK クライアントを共通の認証設定から作成し、共通出力処理を Runtime に接続します。
 
 ## リクエスト入力と秘密情報
 
 - アプリケーションの Create / Update は `CreateApplicationBody` / `PatchApplicationBody` を `--request` で受け付けます。レジストリ認証情報や Secret 値を含む可能性があるため、`@path.json` または `-`（標準入力）に限定し、インライン JSON を拒否します。
 - PacketFilter の Update と Traffic の Update は SDK の request model を `--request` で受け付けます。これらは直接 JSON、`@path.json`、標準入力 `-` を利用できます。
 - Application / Version の一覧ではページ番号、ページサイズ、並び替えを個別フラグで指定できます。`--request` と個別フラグの同時指定はできません。
-- `DecodeRequest` は標準の JSON unmarshal を使います。構造体にない JSON フィールドは無視され、型違い、不正な JSON、末尾の余分な JSON 値はエラーになります。更新リクエストの省略フィールドと明示したゼロ値は SDK の Optional 型で区別します。
+- `--request` の読み込みとデコードは共通の処理 (`core.PlainRequestFlag` / `core.ProtectedRequestFlag`) が行い、このパッケージは独自の decoder を持ちません。API リクエストにないフィールド、型違い、不正な JSON、末尾の余分な JSON 値はエラーになり、API リクエストにないフィールドは `--allow-unknown-fields` で無視できます。更新リクエストの省略フィールドと明示したゼロ値は SDK の Optional 型で区別します。
 - AppRun の出力と API エラーは共通の JSON 出力・エラー伝播経路に接続します。認証情報をレスポンスやエラーに追加する処理は行いません。
 
 ## テスト
 
-`internal/apprunapi/` の単体テストは、JSON 入力のファイル・標準入力・インライン形式、読み込みエラー、JSON 型エラー、更新フィールドの省略と明示値を検証します。`internal/cli/apprun_test.go` は help と秘密情報のインライン拒否、sakumock AppRun サーバーを使った CLI 操作、出力に Secret 値を含めないこと、削除後の不在を検証します。
+`internal/apprunapi/` の単体テストは、一覧の `sort-order` の検証を対象にします。`--request` の読み込みとデコードは共通の処理のため、`internal/core` のテストで確認します。`internal/cli/apprun_test.go` は help と秘密情報のインライン拒否、sakumock AppRun サーバーを使った CLI 操作、出力に Secret 値を含めないこと、削除後の不在を検証します。
 
 `test/e2e/apprun/` は testing.T ベースのシナリオテストです。`SKR_E2E` を設定して `go test` を実行すると `skr-e2e` プロファイルでライブ実行し、通常の `go test` では実行環境を変更しません。シナリオは一意名の Application を1件作成し、一覧・詳細・ステータス・公開 URL の応答を検証してから、その実行で作成した ID と設定が一致する場合だけ削除します。ステータスが `Healthy` になるまで期限付きで待機し、`UnHealthy` は失敗として扱います。公開 URL へのリクエストが課金対象のインスタンスを起動する可能性があるため、実行前にライブ環境のプロファイルとプロジェクトを確認してください。
 

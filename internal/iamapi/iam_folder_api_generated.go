@@ -5,7 +5,6 @@ package iamapi
 
 import (
 	"context"
-	"fmt"
 
 	folder "github.com/sacloud/sacloud-sdk-go/api/iam/apis/folder"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
@@ -73,50 +72,6 @@ func (in FolderListInput) Request() (*folder.ListParams, error) {
 // Call は API を呼び出します。
 func (in FolderListInput) Call(ctx context.Context, api FolderAPI, request *folder.ListParams) (any, error) {
 	return api.List(ctx, *request)
-}
-
-// FolderCreateInput は Create の入力です。
-type FolderCreateInput struct {
-	core.PlainCustomRequestFlag "set:\"request_help=フォルダ名、説明、任意の親フォルダ ID を含む JSON。直接指定するか @path.json で読み込みます。\""
-	Name                        *string "name:\"name\" help:\"必須: フォルダ名。\""
-	Description                 *string "name:\"description\" help:\"任意: フォルダの説明。\""
-	ParentID                    *int    "name:\"parent-id\" help:\"任意: 親フォルダ ID。\""
-}
-
-// Request は入力を検証して API リクエストを組み立てます。
-func (in FolderCreateInput) Request() (*folder.CreateParams, error) {
-	flagsSet := false
-	flagsSet = flagsSet || in.Name != nil
-	flagsSet = flagsSet || in.Description != nil
-	flagsSet = flagsSet || in.ParentID != nil
-	request := &folder.CreateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
-	if err != nil {
-		return nil, err
-	}
-	if !decoded {
-		if !flagsSet {
-			return nil, fmt.Errorf("--request または個別フラグが必要です")
-		}
-		if in.Name == nil {
-			return nil, fmt.Errorf("--name が必要です")
-		}
-		if in.Name != nil {
-			request.Name = *in.Name
-		}
-		if in.Description != nil {
-			request.Description = in.Description
-		}
-		if in.ParentID != nil {
-			request.ParentID = in.ParentID
-		}
-	}
-	return request, nil
-}
-
-// Call は API を呼び出します。
-func (in FolderCreateInput) Call(ctx context.Context, api FolderAPI, request *folder.CreateParams) (any, error) {
-	return api.Create(ctx, *request)
 }
 
 // FolderReadInput は Read の入力です。

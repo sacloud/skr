@@ -69,8 +69,8 @@ func (in ScimListInput) Call(ctx context.Context, api ScimAPI, request *scim.Lis
 
 // ScimCreateInput は Create の入力です。
 type ScimCreateInput struct {
-	core.PlainCustomRequestFlag "set:\"request_help=ユーザープロビジョニング設定の JSON。name を指定し、直接または @path.json で読み込みます。\""
-	Name                        *string "name:\"name\" help:\"必須: 設定名。\""
+	core.PlainRequestFlag "set:\"request_help=ユーザープロビジョニング設定の JSON。name を指定し、直接または @path.json で読み込みます。\""
+	Name                  *string "name:\"name\" help:\"必須: 設定名。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -78,7 +78,7 @@ func (in ScimCreateInput) Request() (*scim.CreateParams, error) {
 	flagsSet := false
 	flagsSet = flagsSet || in.Name != nil
 	request := &scim.CreateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}
@@ -119,9 +119,9 @@ func (in ScimReadInput) Call(ctx context.Context, api ScimAPI, _ core.NoRequest)
 
 // ScimUpdateInput は Update の入力です。
 type ScimUpdateInput struct {
-	ID                          string "arg:\"\" name:\"id\" help:\"更新する設定 ID。\""
-	core.PlainCustomRequestFlag "set:\"request_help=更新後の設定名を含む JSON。name は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
-	Name                        *string "name:\"name\" help:\"必須: 更新後の設定名。\""
+	ID                    string "arg:\"\" name:\"id\" help:\"更新する設定 ID。\""
+	core.PlainRequestFlag "set:\"request_help=更新後の設定名を含む JSON。name は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
+	Name                  *string "name:\"name\" help:\"必須: 更新後の設定名。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -129,7 +129,7 @@ func (in ScimUpdateInput) Request() (*scim.UpdateParams, error) {
 	flagsSet := false
 	flagsSet = flagsSet || in.Name != nil
 	request := &scim.UpdateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}

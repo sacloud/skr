@@ -138,6 +138,10 @@ func TestRequestFlagDecodeRequest(t *testing.T) {
 		require.ErrorContains(t, err, `"Unknown"`)
 		// 回避方法をエラーメッセージで案内します
 		require.ErrorContains(t, err, "--allow-unknown-fields")
+		// デコードのエラーを置き換える操作が判別できるよう、専用の型で返します
+		var unknown *UnknownRequestFieldsError
+		require.ErrorAs(t, err, &unknown)
+		require.Equal(t, `"Unknown"`, unknown.Fields)
 	})
 	t.Run("--allow-unknown-fields を指定すると無視する", func(t *testing.T) {
 		var got request
@@ -263,74 +267,6 @@ func TestProtectedRequestFlagRejectsInlineJSONBeforeAdjust(t *testing.T) {
 
 	require.ErrorContains(t, err, "@path")
 	require.NotContains(t, err.Error(), "example")
-}
-
-func TestCustomRequestFlagDecodeRequest(t *testing.T) {
-	input := "input"
-	decode := func(value string, destination any) error {
-		*destination.(*string) = "decoded:" + value
-		return nil
-	}
-
-	t.Run("指定した処理でデコードする", func(t *testing.T) {
-		var destination string
-
-		decoded, err := PlainCustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, false)
-
-		require.NoError(t, err)
-		require.True(t, decoded)
-		require.Equal(t, "decoded:input", destination)
-	})
-
-	t.Run("加工してからデコードする", func(t *testing.T) {
-		var destination string
-		adjust := func(value string) (string, error) { return "adjusted:" + value, nil }
-
-		decoded, err := PlainCustomRequestFlag{Request: &input}.DecodeAdjustedRequest(adjust, decode, &destination, false)
-
-		require.NoError(t, err)
-		require.True(t, decoded)
-		require.Equal(t, "decoded:adjusted:input", destination)
-	})
-
-	t.Run("個別フラグとの併用を拒否する", func(t *testing.T) {
-		var destination string
-
-		_, err := PlainCustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, true)
-		require.ErrorContains(t, err, "併用できません")
-
-		_, err = PlainCustomRequestFlag{Request: &input}.DecodeAdjustedRequest(nil, decode, &destination, true)
-		require.ErrorContains(t, err, "併用できません")
-		require.Empty(t, destination)
-	})
-
-	t.Run("--request がなければデコードしない", func(t *testing.T) {
-		var destination string
-
-		decoded, err := PlainCustomRequestFlag{}.DecodeRequest(decode, &destination, true)
-
-		require.NoError(t, err)
-		require.False(t, decoded)
-	})
-}
-
-func TestProtectedCustomRequestFlagRejectsInlineJSON(t *testing.T) {
-	decode := func(string, any) error {
-		t.Fatal("decode が呼ばれました")
-		return nil
-	}
-	input := `{"Name":"example"}`
-	var destination string
-
-	_, err := ProtectedCustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, false)
-	require.ErrorContains(t, err, "@path")
-	require.NotContains(t, err.Error(), "example")
-
-	_, err = ProtectedCustomRequestFlag{Request: &input}.DecodeAdjustedRequest(func(string) (string, error) {
-		t.Fatal("adjust が呼ばれました")
-		return "", nil
-	}, decode, &destination, false)
-	require.ErrorContains(t, err, "@path")
 }
 
 // consoleOperation は、Console を使う操作です。確認を読み、案内を書き、結果を 1 件ずつ出力します。

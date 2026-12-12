@@ -65,14 +65,14 @@ func (in SSOListInput) Call(ctx context.Context, api SSOAPI, _ core.NoRequest) (
 
 // SSOCreateInput は Create の入力です。
 type SSOCreateInput struct {
-	core.PlainCustomRequestFlag "set:\"request_help=SSO プロファイル作成 JSON（name、description、IdP の entity ID、login/logout URL、X.509 certificate）。直接指定するか @path.json で読み込みます。\""
+	core.PlainRequestFlag "set:\"request_help=SSO プロファイル作成 JSON（name、description、IdP の entity ID、login/logout URL、X.509 certificate）。直接指定するか @path.json で読み込みます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
 func (in SSOCreateInput) Request() (*sso.CreateParams, error) {
 	flagsSet := false
 	request := &sso.CreateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}
@@ -105,15 +105,15 @@ func (in SSOReadInput) Call(ctx context.Context, api SSOAPI, _ core.NoRequest) (
 
 // SSOUpdateInput は Update の入力です。
 type SSOUpdateInput struct {
-	ID                          int "arg:\"\" name:\"id\" help:\"更新する SSO プロファイル ID。\""
-	core.PlainCustomRequestFlag "set:\"request_help=SSO プロファイルの更新 JSON。直接指定するか @path.json で読み込みます。\""
+	ID                    int "arg:\"\" name:\"id\" help:\"更新する SSO プロファイル ID。\""
+	core.PlainRequestFlag "set:\"request_help=SSO プロファイルの更新 JSON。直接指定するか @path.json で読み込みます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
 func (in SSOUpdateInput) Request() (*sso.UpdateParams, error) {
 	flagsSet := false
 	request := &sso.UpdateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}

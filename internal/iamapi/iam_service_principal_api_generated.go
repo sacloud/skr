@@ -94,10 +94,10 @@ func (in ServicePrincipalListInput) Call(ctx context.Context, api ServicePrincip
 
 // ServicePrincipalCreateInput は Create の入力です。
 type ServicePrincipalCreateInput struct {
-	core.PlainCustomRequestFlag "set:\"request_help=サービスプリンシパル作成 JSON。直接指定するか @path.json で読み込みます。\""
-	ProjectID                   *int    "name:\"project-id\" help:\"必須: 対象プロジェクト ID。\""
-	Name                        *string "name:\"name\" help:\"必須: サービスプリンシパル名。\""
-	Description                 *string "name:\"description\" help:\"必須: サービスプリンシパルの説明。\""
+	core.PlainRequestFlag "set:\"request_help=サービスプリンシパル作成 JSON。直接指定するか @path.json で読み込みます。\""
+	ProjectID             *int    "name:\"project-id\" help:\"必須: 対象プロジェクト ID。\""
+	Name                  *string "name:\"name\" help:\"必須: サービスプリンシパル名。\""
+	Description           *string "name:\"description\" help:\"必須: サービスプリンシパルの説明。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -107,7 +107,7 @@ func (in ServicePrincipalCreateInput) Request() (*serviceprincipal.CreateParams,
 	flagsSet = flagsSet || in.Name != nil
 	flagsSet = flagsSet || in.Description != nil
 	request := &serviceprincipal.CreateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}
@@ -160,10 +160,10 @@ func (in ServicePrincipalReadInput) Call(ctx context.Context, api ServicePrincip
 
 // ServicePrincipalUpdateInput は Update の入力です。
 type ServicePrincipalUpdateInput struct {
-	ID                          int "arg:\"\" name:\"id\" help:\"更新するサービスプリンシパル ID。\""
-	core.PlainCustomRequestFlag "set:\"request_help=更新後のサービスプリンシパル設定を含む JSON。name と description は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
-	Name                        *string "name:\"name\" help:\"必須: 更新後のサービスプリンシパル名。\""
-	Description                 *string "name:\"description\" help:\"必須: 更新後のサービスプリンシパルの説明。\""
+	ID                    int "arg:\"\" name:\"id\" help:\"更新するサービスプリンシパル ID。\""
+	core.PlainRequestFlag "set:\"request_help=更新後のサービスプリンシパル設定を含む JSON。name と description は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
+	Name                  *string "name:\"name\" help:\"必須: 更新後のサービスプリンシパル名。\""
+	Description           *string "name:\"description\" help:\"必須: 更新後のサービスプリンシパルの説明。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -172,7 +172,7 @@ func (in ServicePrincipalUpdateInput) Request() (*serviceprincipal.UpdateParams,
 	flagsSet = flagsSet || in.Name != nil
 	flagsSet = flagsSet || in.Description != nil
 	request := &serviceprincipal.UpdateParams{}
-	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
 		return nil, err
 	}
