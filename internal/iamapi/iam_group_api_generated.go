@@ -13,7 +13,7 @@ import (
 )
 
 type GroupCommands struct {
-	List              GroupListCommand                                                  "cmd:\"\" name:\"list-groups\" help:\"IAM グループを一覧表示します。--user-id で指定したユーザーが所属するグループに絞り込めます。\""
+	List              core.Command[GroupAPI, *group.ListParams, GroupListInput]         "cmd:\"\" name:\"list-groups\" help:\"IAM グループを一覧表示します。--user-id で指定したユーザーが所属するグループに絞り込めます。\""
 	Create            core.Command[GroupAPI, core.NoRequest, GroupCreateInput]          "cmd:\"\" name:\"create-group\" help:\"IAM グループを作成します。作成後、update-memberships でユーザーを所属させてください。\""
 	Read              core.Command[GroupAPI, core.NoRequest, GroupReadInput]            "cmd:\"\" name:\"read-group\" help:\"ID を指定して IAM グループを読み取ります。\""
 	Update            core.Command[GroupAPI, core.NoRequest, GroupUpdateInput]          "cmd:\"\" name:\"update-group\" help:\"IAM グループの名前と説明を更新します。どちらも必須で、指定しない項目は空で上書きされます。\""
@@ -36,8 +36,7 @@ type GroupAPIFactory func() (GroupAPI, error)
 
 func NewGroupCommands(runtime core.Runtime, factory GroupAPIFactory) GroupCommands {
 	var commands GroupCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
+	core.Bind(&commands.List, runtime, factory)
 	core.Bind(&commands.Create, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
 	core.Bind(&commands.Update, runtime, factory)
