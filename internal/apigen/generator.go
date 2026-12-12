@@ -95,6 +95,15 @@ type Operation struct {
 	// 必要がある場合に使います。手書き操作でのみ指定できます。
 	RequestInputTransform string `json:"request_input_transform,omitempty"`
 	Handwritten           bool   `json:"handwritten,omitempty"`
+	// HandwrittenInput は、入力の型 (<操作名>Input) を手書きにする指定です。生成器は入力の型を出力せず、
+	// 親コマンドの core.Command のフィールド、API interface のメソッド、依存の注入だけを生成します。
+	// 入力の型は、生成コードと同じ package に Request と Call を実装して置きます。
+	// handwritten (コマンド構造体と Run を手書きにする従来の指定) とは併用できません。
+	HandwrittenInput bool `json:"handwritten_input,omitempty"`
+	// HandwrittenRequestType は、handwritten_input の操作で Request が返す型を Go の型の式で指定します
+	// (例: "*kms.CreateParams"、"encryptRequest")。省略時は request_type へのポインター、
+	// request_type もなければ core.NoRequest です。
+	HandwrittenRequestType string `json:"handwritten_request_type,omitempty"`
 	// InterfaceExclude は API interface からこの操作を除外します。手書き操作が
 	// 種別ごとの SDK 操作に存在しないメソッド (eventbus の UpdateSecret など) で
 	// 使います。手書き操作でのみ指定できます。
@@ -139,7 +148,9 @@ type importSpec struct {
 // resolvedOperation は操作ごとのコマンド型名を導出した結果を表します。
 type resolvedOperation struct {
 	Operation
-	CommandType string
+	// IsHandwritten は、入力の型を生成しない操作かどうかです。
+	IsHandwritten bool
+	CommandType   string
 	// InputType は生成する入力の型の名前です (例: FindInput)。
 	InputType string
 	// RequestGoType は core.Operation の Req に渡す型です。リクエストを持たない操作は core.NoRequest です。
@@ -165,9 +176,15 @@ const (
 	requestInputProtected = "protected"
 )
 
+// isHandwritten は、操作の入力処理を手書きにするかを返します。
+// コマンド構造体ごと手書きにする従来の指定と、入力の型だけを手書きにする指定の両方が該当します。
+func (o Operation) isHandwritten() bool {
+	return o.Handwritten || o.HandwrittenInput
+}
+
 // generatesRequestFlag は、操作に --request を生成するかを返します。
 func (o Operation) generatesRequestFlag() bool {
-	return !o.Handwritten && o.RequestType != "" && !o.NoRequestFlag
+	return !o.isHandwritten() && o.RequestType != "" && !o.NoRequestFlag
 }
 
 // typeNames は mode に応じてトップレベルの生成型名を導出します。
@@ -196,6 +213,7 @@ func (c Config) resolve(mode Mode) resolvedConfig {
 		commandType := c.commandTypeName(mode, operation.Name)
 		resolved := resolvedOperation{
 			Operation:       operation,
+			IsHandwritten:   operation.isHandwritten(),
 			CommandType:     commandType,
 			InputType:       strings.TrimSuffix(commandType, "Command") + "Input",
 			RequestGoType:   "core.NoRequest",
@@ -203,6 +221,9 @@ func (c Config) resolve(mode Mode) resolvedConfig {
 		}
 		if operation.RequestType != "" {
 			resolved.RequestGoType = "*" + operation.RequestType
+		}
+		if operation.HandwrittenInput && operation.HandwrittenRequestType != "" {
+			resolved.RequestGoType = operation.HandwrittenRequestType
 		}
 		if c.Decoder != "" {
 			// 独自のデコード処理は生成先と同じ package に置くため、package の修飾を外して呼び出します
@@ -294,7 +315,7 @@ func New{{.CommandsType}}(runtime core.Runtime, factory {{.FactoryType}}) {{.Com
 }
 
 {{range .Operations}}
-{{- if not .Handwritten }}
+{{- if not .IsHandwritten }}
 // {{.InputType}} は {{.Name}} の入力です。
 type {{.InputType}} struct {
 {{- range $.FactoryArguments }}
@@ -593,6 +614,12 @@ func (c Config) Validate(mode Mode) error {
 		if !operation.Handwritten {
 			operationType = strings.TrimSuffix(operationType, "Command") + "Input"
 		}
+		if operation.Handwritten && operation.HandwrittenInput {
+			return fmt.Errorf("operation %q handwritten cannot be combined with handwritten_input", operation.Name)
+		}
+		if operation.HandwrittenRequestType != "" && !operation.HandwrittenInput {
+			return fmt.Errorf("operation %q handwritten_request_type requires handwritten_input", operation.Name)
+		}
 		if err := registerGeneratedTypeName(commandTypes, operationType); err != nil {
 			return err
 		}
@@ -623,7 +650,7 @@ func (c Config) Validate(mode Mode) error {
 			if operation.RequestInputTransform != "" {
 				return fmt.Errorf("operation %q no_request_flag cannot be combined with request_input_transform", operation.Name)
 			}
-			if operation.Handwritten {
+			if operation.isHandwritten() {
 				return fmt.Errorf("operation %q no_request_flag cannot be combined with handwritten", operation.Name)
 			}
 			if len(operation.Flags) == 0 && len(operation.RepeatedFlags) == 0 {
@@ -634,12 +661,12 @@ func (c Config) Validate(mode Mode) error {
 			len(operation.Flags) > 0 || len(operation.RepeatedFlags) > 0) {
 			return fmt.Errorf("operation %q request_input protected cannot be combined with request_optional, flags, or repeated_flags", operation.Name)
 		}
-		if operation.ValidateZone && (operation.RequestType == "" || operation.Handwritten) {
+		if operation.ValidateZone && (operation.RequestType == "" || operation.isHandwritten()) {
 			return fmt.Errorf("operation %q validate_zone requires a generated request operation", operation.Name)
 		}
 		// interface_exclude は、手書き操作が SDK 操作ごとに存在しない場合 (eventbus の
 		// UpdateSecret など) に API interface への組み込みを避けるために使います。
-		if operation.InterfaceExclude && !operation.Handwritten {
+		if operation.InterfaceExclude && !operation.isHandwritten() {
 			return fmt.Errorf("operation %q interface_exclude requires handwritten", operation.Name)
 		}
 		if err := validateType(operation.ResponseType); err != nil {
@@ -668,7 +695,7 @@ func (c Config) Validate(mode Mode) error {
 			if !token.IsIdentifier(operation.RequestTransform) || !token.IsExported(operation.RequestTransform) {
 				return fmt.Errorf("operation %q request_transform must be an exported Go identifier", operation.Name)
 			}
-			if operation.RequestType == "" || operation.Handwritten {
+			if operation.RequestType == "" || operation.isHandwritten() {
 				return fmt.Errorf("operation %q request_transform requires a generated request operation", operation.Name)
 			}
 			if transforms[operation.RequestTransform] {
@@ -682,7 +709,7 @@ func (c Config) Validate(mode Mode) error {
 			if !token.IsIdentifier(operation.RequestInputTransform) || !token.IsExported(operation.RequestInputTransform) {
 				return fmt.Errorf("operation %q request_input_transform must be an exported Go identifier", operation.Name)
 			}
-			if operation.RequestType == "" || operation.Handwritten {
+			if operation.RequestType == "" || operation.isHandwritten() {
 				return fmt.Errorf("operation %q request_input_transform requires a generated request operation", operation.Name)
 			}
 			if transforms[operation.RequestInputTransform] {
@@ -696,7 +723,7 @@ func (c Config) Validate(mode Mode) error {
 		if operation.RequestType == "" && len(operation.Flags) > 0 {
 			return fmt.Errorf("operation %q cannot define flags without request_type", operation.Name)
 		}
-		if operation.Handwritten && len(operation.Flags) > 0 {
+		if operation.isHandwritten() && len(operation.Flags) > 0 {
 			return fmt.Errorf("handwritten operation %q cannot define generated flags", operation.Name)
 		}
 		argumentNames := make(map[string]bool, len(operation.Arguments))
@@ -898,7 +925,7 @@ func Generate(config Config, mode Mode) ([]byte, error) {
 	// 生成コードが fmt を使うのは、必須の入力がない場合のエラーを返す操作があるときだけです
 	usesFmt := false
 	for _, operation := range config.Operations {
-		if operation.Handwritten || operation.RequestType == "" {
+		if operation.isHandwritten() || operation.RequestType == "" {
 			continue
 		}
 		if !operation.NoRequestFlag && !operation.RequestOptional {

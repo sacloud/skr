@@ -52,7 +52,7 @@
       "request_type": "kms.CreateParams",
       "request_by_value": true,
       "response_type": "*v1.CreateKeyResponse",
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "create-key"
     },
     {
@@ -123,7 +123,8 @@
           "help": "設定する状態。active (有効: 暗号化・復号可)、restricted (制限中: 復号のみ可)、suspended (一時停止中: 操作不可) のいずれか。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "v1.ChangeKeyStateRequestStatus",
       "command_name": "change-key-status"
     },
     {
@@ -174,7 +175,8 @@
           "help": "暗号化アルゴリズム。aes-256-gcm、aes-256-cbc、aes-256-kw のいずれか。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "KeyEncryptRequest",
       "command_name": "encrypt-data-with-key"
     },
     {
@@ -196,7 +198,8 @@
           "help": "encrypt-data-with-key の出力にある暗号文 (base64 テキスト)。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "string",
       "command_name": "decrypt-data-with-key"
     }
   ],

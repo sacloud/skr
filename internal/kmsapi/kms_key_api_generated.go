@@ -13,15 +13,15 @@ import (
 )
 
 type KeyCommands struct {
-	List                core.Command[KeyAPI, core.NoRequest, KeyListInput]                "cmd:\"\" name:\"list-keys\" help:\"KMS キーを一覧表示します。--count と --from でページングできます。\""
-	Read                core.Command[KeyAPI, core.NoRequest, KeyReadInput]                "cmd:\"\" name:\"read-key\" help:\"ID を指定して KMS キーを読み取ります。\""
-	Create              KeyCreateCommand                                                  "cmd:\"\" name:\"create-key\" help:\"KMS キーを作成します。\""
-	Update              core.Command[KeyAPI, *kms.UpdateParams, KeyUpdateInput]           "cmd:\"\" name:\"update-key\" help:\"KMS キーの名前、説明、タグを更新します。--name が必須です。Description は指定した場合だけリクエストに含まれます。Tags は常にリクエストに含まれ、個別フラグのみでの更新では null (タグのクリア) として送信されます。タグを設定・維持する場合は --request JSON で Tags を指定してください。\""
-	Rotate              core.Command[KeyAPI, core.NoRequest, KeyRotateInput]              "cmd:\"\" name:\"rotate-key\" help:\"KMS キーをローテーションします。有効 (active) なキーだけが対象で、BYOK モードでインポートしたキーはローテーションできません。\""
-	ChangeStatus        KeyChangeStatusCommand                                            "cmd:\"\" name:\"change-key-status\" help:\"KMS キーの状態を変更します。\""
-	ScheduleDestruction core.Command[KeyAPI, core.NoRequest, KeyScheduleDestructionInput] "cmd:\"\" name:\"schedule-key-destruction\" help:\"KMS キーの削除を予約します。削除予約中のキーは利用できませんが、状態変更で削除を取り消せます。\""
-	Encrypt             KeyEncryptCommand                                                 "cmd:\"\" name:\"encrypt-data-with-key\" help:\"KMS キーで平文を暗号化します。\""
-	Decrypt             KeyDecryptCommand                                                 "cmd:\"\" name:\"decrypt-data-with-key\" help:\"KMS キーで暗号文を復号します。\""
+	List                core.Command[KeyAPI, core.NoRequest, KeyListInput]                         "cmd:\"\" name:\"list-keys\" help:\"KMS キーを一覧表示します。--count と --from でページングできます。\""
+	Read                core.Command[KeyAPI, core.NoRequest, KeyReadInput]                         "cmd:\"\" name:\"read-key\" help:\"ID を指定して KMS キーを読み取ります。\""
+	Create              core.Command[KeyAPI, *kms.CreateParams, KeyCreateInput]                    "cmd:\"\" name:\"create-key\" help:\"KMS キーを作成します。\""
+	Update              core.Command[KeyAPI, *kms.UpdateParams, KeyUpdateInput]                    "cmd:\"\" name:\"update-key\" help:\"KMS キーの名前、説明、タグを更新します。--name が必須です。Description は指定した場合だけリクエストに含まれます。Tags は常にリクエストに含まれ、個別フラグのみでの更新では null (タグのクリア) として送信されます。タグを設定・維持する場合は --request JSON で Tags を指定してください。\""
+	Rotate              core.Command[KeyAPI, core.NoRequest, KeyRotateInput]                       "cmd:\"\" name:\"rotate-key\" help:\"KMS キーをローテーションします。有効 (active) なキーだけが対象で、BYOK モードでインポートしたキーはローテーションできません。\""
+	ChangeStatus        core.Command[KeyAPI, v1.ChangeKeyStateRequestStatus, KeyChangeStatusInput] "cmd:\"\" name:\"change-key-status\" help:\"KMS キーの状態を変更します。\""
+	ScheduleDestruction core.Command[KeyAPI, core.NoRequest, KeyScheduleDestructionInput]          "cmd:\"\" name:\"schedule-key-destruction\" help:\"KMS キーの削除を予約します。削除予約中のキーは利用できませんが、状態変更で削除を取り消せます。\""
+	Encrypt             core.Command[KeyAPI, KeyEncryptRequest, KeyEncryptInput]                   "cmd:\"\" name:\"encrypt-data-with-key\" help:\"KMS キーで平文を暗号化します。\""
+	Decrypt             core.Command[KeyAPI, string, KeyDecryptInput]                              "cmd:\"\" name:\"decrypt-data-with-key\" help:\"KMS キーで暗号文を復号します。\""
 }
 
 type KeyAPI interface {
@@ -42,17 +42,13 @@ func NewKeyCommands(runtime core.Runtime, factory KeyAPIFactory) KeyCommands {
 	var commands KeyCommands
 	core.Bind(&commands.List, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
 	core.Bind(&commands.Update, runtime, factory)
 	core.Bind(&commands.Rotate, runtime, factory)
-	commands.ChangeStatus.runtime = runtime
-	commands.ChangeStatus.factory = factory
+	core.Bind(&commands.ChangeStatus, runtime, factory)
 	core.Bind(&commands.ScheduleDestruction, runtime, factory)
-	commands.Encrypt.runtime = runtime
-	commands.Encrypt.factory = factory
-	commands.Decrypt.runtime = runtime
-	commands.Decrypt.factory = factory
+	core.Bind(&commands.Encrypt, runtime, factory)
+	core.Bind(&commands.Decrypt, runtime, factory)
 	return commands
 }
 

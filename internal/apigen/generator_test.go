@@ -1052,3 +1052,53 @@ func TestValidateRequiresRequestInputDeclaration(t *testing.T) {
 		})
 	}
 }
+
+// TestHandwrittenInputOperation は、入力の型だけを手書きにする操作の生成を確認します。
+// 生成器は core.Command のフィールドと依存の注入を出力し、入力の型は出力しません。
+func TestHandwrittenInputOperation(t *testing.T) {
+	base := `{"package":"exampleapi","resource":"Example","operations":[
+		{"name":"Find","help":"検索します。","method":"Find","request_type":"FindRequest","handwritten_input":true},
+		{"name":"Encrypt","help":"暗号化します。","method":"Encrypt","response_type":"string","arguments":[{"name":"id","field":"ID","type":"string","help":"ID。"}],"handwritten_input":true,"handwritten_request_type":"EncryptRequest"},
+		{"name":"Ping","help":"確認します。","method":"Ping","handwritten_input":true}
+	]}`
+	config, err := DecodeConfig([]byte(base), ModeIaaS)
+	require.NoError(t, err)
+	source, err := Generate(config, ModeIaaS)
+	require.NoError(t, err)
+	_, err = parser.ParseFile(token.NewFileSet(), "generated.go", source, parser.AllErrors)
+	require.NoError(t, err, "generated source does not parse")
+	text := string(source)
+	for _, want := range []string{
+		// Req の型は、指定がなければ request_type へのポインター、それもなければ core.NoRequest です
+		"core.Command[API, *FindRequest, FindInput]",
+		"core.Command[API, EncryptRequest, EncryptInput]",
+		"core.Command[API, core.NoRequest, PingInput]",
+		"core.Bind(&commands.Find, runtime, factory)",
+		"Encrypt(context.Context, string) (string, error)",
+	} {
+		require.Contains(t, text, want)
+	}
+	require.NotContains(t, text, "type FindInput struct", "handwritten input type was generated")
+	require.NotContains(t, text, "func (in EncryptInput)", "handwritten input method was generated")
+	require.NotContains(t, text, "commands.Find.runtime", "old wiring was generated")
+
+	for _, test := range []struct {
+		name   string
+		change func(*Config)
+		want   string
+	}{
+		{name: "handwritten と併用", change: func(c *Config) { c.Operations[0].Handwritten = true }, want: "handwritten cannot be combined with handwritten_input"},
+		{name: "request_input は書けない", change: func(c *Config) { c.Operations[0].RequestInput = "plain" }, want: "request_input"},
+		{name: "handwritten_request_type は単独で書けない", change: func(c *Config) {
+			c.Operations[2].HandwrittenInput = false
+			c.Operations[2].HandwrittenRequestType = "string"
+		}, want: "handwritten_request_type requires handwritten_input"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			config, err := DecodeConfig([]byte(base), ModeIaaS)
+			require.NoError(t, err)
+			test.change(&config)
+			require.ErrorContains(t, config.Validate(ModeIaaS), test.want)
+		})
+	}
+}
