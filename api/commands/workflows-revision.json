@@ -21,7 +21,7 @@
           "help": "リビジョンを登録するワークフロー ID。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "create-revision"
     },
     {
@@ -31,7 +31,7 @@
       "request_type": "v1.ListRevisionsParams",
       "request_by_value": true,
       "response_type": "*v1.ListRevisionsOK",
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "list-revisions"
     },
     {
