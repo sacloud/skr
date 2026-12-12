@@ -23,5 +23,6 @@ func apiRuntime() core.Runtime {
 		DecodeRequest:  decodeRequest,
 		ValidateOutput: validateOutput,
 		WriteOutput:    writeOutput,
+		RejectQuery:    rejectQuery,
 	}
 }
