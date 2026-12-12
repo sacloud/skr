@@ -1,5 +1,18 @@
 # Changelog
 
+## [v0.5.2](https://github.com/sacloud/skr/compare/v0.5.1...v0.5.2) - 2026-12-12
+
+### 🚀 Changes
+- mise.toml と go.mod の Go を 1.27.5 に上げる by @tokuhirom in https://github.com/sacloud/skr/pull/349
+- tests.yaml の lint-go ジョブから govulncheck を独立ジョブに切り出す by @tokuhirom in https://github.com/sacloud/skr/pull/351
+- build: sakumock を v0.17.0 に更新し、sacloud-sdk-go v0.9.0 の新 API に適応する by @tokuhirom in https://github.com/sacloud/skr/pull/348
+- apprun-dedicated create-cluster の待受ポート照合を順序非依存にする by @tokuhirom in https://github.com/sacloud/skr/pull/353
+- TestRunnerHeredocCommand を wc に依存しない形に修正する by @tokuhirom in https://github.com/sacloud/skr/pull/354
+- 引数なしの make をビルドだけにする by @fujiwara in https://github.com/sacloud/skr/pull/359
+- ヘルプは 1 つ下の階層だけを一覧にし、最上位をグループに分ける (ADR 0107) by @fujiwara in https://github.com/sacloud/skr/pull/360
+- フレームワークに従えば満たされることを確かめるテストを削除する (ADR 0108) by @fujiwara in https://github.com/sacloud/skr/pull/362
+- ライブ E2E をリリース前と SDK 更新時に実行する (ADR 0110) by @fujiwara in https://github.com/sacloud/skr/pull/364
+
 ## [v0.5.1](https://github.com/sacloud/skr/compare/v0.5.0...v0.5.1) - 2026-12-08
 
 ### 🚀 Changes
