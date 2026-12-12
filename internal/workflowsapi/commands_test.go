@@ -18,6 +18,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -27,6 +28,14 @@ import (
 )
 
 func TestReadRunbookFile(t *testing.T) {
+	t.Run("標準入力の内容は、空や空白だけでも検査せずに返します", func(t *testing.T) {
+		for _, content := range []string{"", "   \n"} {
+			runbook, err := readRunbook("-", strings.NewReader(content))
+			require.NoError(t, err)
+			require.Equal(t, content, runbook)
+		}
+	})
+
 	t.Run("file", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "runbook.yaml")
 		require.NoError(t, os.WriteFile(path, []byte("steps:\n  done:\n    return: hello\n"), 0o600))

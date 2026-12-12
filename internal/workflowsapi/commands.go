@@ -121,8 +121,13 @@ func validateConcurrencyModeValue(value string) error {
 
 // readRunbookFile は --runbook-file の内容を読み込みます。- で標準入力から読み込めます。
 func readRunbookFile(path string) (string, error) {
+	return readRunbook(path, os.Stdin)
+}
+
+// readRunbook は、標準入力の読み込み元を受け取って Runbook を読み込みます。
+func readRunbook(path string, stdin io.Reader) (string, error) {
 	// 空白だけの内容を拒否するのは、ファイルから読み込む場合だけです。標準入力の内容は検査しません。
-	data, err := core.SecretFile{Flag: "--runbook-file", RejectBlank: path != "-"}.Read(path, os.Stdin)
+	data, err := core.SecretFile{Flag: "--runbook-file", RejectBlank: path != "-"}.Read(path, stdin)
 	if err != nil {
 		return "", err
 	}
