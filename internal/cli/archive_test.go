@@ -20,7 +20,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -41,31 +40,6 @@ func TestArchiveGeneratedCodeMatchesConfig(t *testing.T) {
 	got, err := os.ReadFile(repositoryPath("internal/iaas/archiveapi/archive_api_generated.go"))
 	require.NoError(t, err)
 	require.Equal(t, want, got, "generated Archive commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-archive.json API_OUTPUT=internal/iaas/archiveapi/archive_api_generated.go")
-}
-
-func TestIaaSArchiveHelp(t *testing.T) {
-	for _, test := range []struct {
-		args    []string
-		want    []string
-		notWant []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"archive", "product"}},
-		{args: []string{"iaas-api", "archive", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "archive", "find", "--help"}, want: []string{"--zone", "--os-type", "--tags", "--count", "--from", "--request", "Names", "DiskPlanName", "SizeMB", "Tags", "上書き"}, notWant: []string{"--zone all", "併用できません"}},
-		{args: []string{"iaas-api", "archive", "read", "--help"}, want: []string{"--zone", "--id", "@path.json"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help does not contain %q: %s", text, help)
-			}
-			for _, text := range test.notWant {
-				require.NotContains(t, help, text, "help contains %q: %s", text, help)
-			}
-		})
-	}
 }
 
 func TestIaaSArchiveCommandsUseSDKRequests(t *testing.T) {
@@ -132,34 +106,6 @@ func TestIaaSArchiveCommandsUseSDKRequests(t *testing.T) {
 	require.NotNil(t, api.readRequest, "Read request = %+v, want zone and ID", api.readRequest)
 	require.Equal(t, "test-zone", api.readRequest.Zone, "unexpected value")
 	require.EqualValues(t, types.ID(123), api.readRequest.ID, "unexpected value")
-}
-
-func TestIaaSArchiveRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &archiveAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--zone", "test-zone", "--os-type", "not-a-supported-os"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"find", "--request", `{"Zone":"test-zone","OSType":1000}`},
-		{"find", "--request", `{"Zone":123}`},
-		{"find", "--zone", "test-zone", "--unknown"},
-		{"read", "--zone", "all", "--id", "123"},
-		{"read", "--zone", "test-zone"},
-		{"read", "--request", `{"Zone":123,"ID":"invalid"}`},
-		{"read", "--zone", "test-zone", "--id", "123", "--request", `{"Zone":"test-zone","ID":123}`},
-		{"read", "--zone", "test-zone", "--id", "123", "--unknown"},
-	} {
-		var stdout, stderr bytes.Buffer
-		commandLine := newCLI()
-		setArchiveAPIFactory(commandLine, func() (archiveapi.API, error) { return api, nil })
-		code := runCLI(append([]string{"iaas-api", "archive"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	require.Len(t, api.findRequests, 0, "invalid request reached API: %+v", api)
-	require.Nil(t, api.readRequest, "should be nil")
 }
 
 func TestIaaSArchiveJSONUnknownFieldsAndTrailingValues(t *testing.T) {

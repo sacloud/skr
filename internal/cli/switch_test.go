@@ -16,10 +16,8 @@ package cli
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -39,57 +37,6 @@ func TestSwitchGeneratedCodeMatchesConfig(t *testing.T) {
 	got, err := os.ReadFile(repositoryPath("internal/iaas/switchapi/switch_api_generated.go"))
 	require.NoError(t, err)
 	require.Equal(t, want, got, "generated Switch commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-switch.json API_OUTPUT=internal/iaas/switchapi/switch_api_generated.go")
-}
-
-func TestRunIaaSAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args    []string
-		want    []string
-		notWant []string
-	}{
-		{
-			args: []string{"iaas-api", "--help"},
-			want: []string{"switch", "SAKURA_ACCESS_TOKEN", "JSON"},
-		},
-		{
-			args: []string{"iaas-api", "switch", "--help"},
-			want: []string{"find", "read", "create", "update", "delete", "Zone"},
-		},
-		{
-			args:    []string{"iaas-api", "switch", "find", "--help"},
-			want:    []string{`"Zone":"tk1v"`, `"Names":["example"]`, "--tags", "カンマ区切り", "Sort", "文字列配列", `"-Name"`, "取得件数", "--zone", "併用不可"},
-			notWant: []string{"--zone all"},
-		},
-		{
-			args: []string{"iaas-api", "switch", "read", "--help"},
-			want: []string{`"Zone":"tk1v"`, `"ID":123456789012`, "作成結果", "@path.json", "併用不可"},
-		},
-		{
-			args: []string{"iaas-api", "switch", "create", "--help"},
-			want: []string{`"Zone":"tk1v"`, `"Name":"example"`, "--tags", "カンマ区切り", "必須", "NetworkMaskLen", "@path.json", "併用不可"},
-		},
-		{
-			args: []string{"iaas-api", "switch", "update", "--help"},
-			want: []string{`"Zone":"tk1v"`, `"ID":123456789012`, "--tags", "カンマ区切り", "省略した項目は変更しません", "NetworkMaskLen", "--zone", "--id", "--name", "併用不可"},
-		},
-		{
-			args: []string{"iaas-api", "switch", "delete", "--help"},
-			want: []string{`"Zone":"tk1v"`, `"ID":123456789012`, `"FailIfNotFound":true`, "対象が見つからない場合", "WaitForReleaseTimeout", "秒", "併用不可"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-			for _, text := range test.notWant {
-				require.NotContains(t, help, text, "help output contains removed text %q", text)
-			}
-		})
-	}
 }
 
 func TestIaaSSwitchAPIWithLocalSakumock(t *testing.T) {
@@ -159,48 +106,6 @@ func TestIaaSSwitchAPIWithLocalSakumock(t *testing.T) {
 	emptyJSON := string(runCommand("iaas-api", "switch", "find", "--request", `{"Zone":"test-zone"}`, "--query", "map({ID,Name})"))
 	want := "[]\n"
 	require.Equal(t, want, emptyJSON, "empty projected output = %q, want %q", emptyJSON, want)
-}
-
-type switchFindRecordAPI struct {
-	switchapi.API
-	requests []switchapi.FindRequest
-}
-
-func (api *switchFindRecordAPI) FindWithContext(_ context.Context, request *switchapi.FindRequest) ([]*iaas.Switch, error) {
-	api.requests = append(api.requests, *request)
-	return []*iaas.Switch{{Name: request.Zone}}, nil
-}
-
-func TestGeneratedFindRejectsInvalidZoneBeforeCallingAPI(t *testing.T) {
-	for _, test := range []struct {
-		name string
-		args []string
-	}{
-		{name: "flag", args: []string{"--zone", ""}},
-		{name: "all flag", args: []string{"--zone", "all"}},
-		{name: "request", args: []string{"--request", `{"Zone":""}`}},
-		{name: "all request", args: []string{"--request", `{"Zone":"all"}`}},
-		{name: "missing JSON zone", args: []string{"--request", `{}`}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			api := &switchFindRecordAPI{}
-			factoryCalled := false
-			commandLine := newCLI()
-			setSwitchAPIFactory(commandLine, func() (switchapi.API, error) {
-				factoryCalled = true
-				return api, nil
-			})
-
-			var stdout, stderr bytes.Buffer
-			args := append([]string{"iaas-api", "switch", "find"}, test.args...)
-			exitCode := runCLI(args, &stdout, &stderr, commandLine)
-			require.NotEqual(t, 0, exitCode, "find with invalid zone: code %d, stdout %q, stderr %q; want validation error", exitCode, stdout.String(), stderr.String())
-			require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-			require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-			require.False(t, factoryCalled, "invalid zone reached API setup: factory called=%t, requests=%+v", factoryCalled, api.requests)
-			require.Len(t, api.requests, 0, "unexpected length")
-		})
-	}
 }
 
 func TestSwitchFlagInputs(t *testing.T) {

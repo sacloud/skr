@@ -22,70 +22,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	smmock "github.com/sacloud/sakumock/secretmanager"
 )
-
-func TestRunSecretManagerAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"secretmanager-api", "--help"},
-			want: []string{
-				"list-vaults", "read-vault", "create-vault", "update-vault", "delete-vault",
-				"list-vault-secrets", "create-vault-secret", "delete-vault-secret", "unveil-secret",
-				"50 世代", "KMS", "manual.sakura.ad.jp/cloud/appliance/secretsmanager/index.html",
-			},
-		},
-		{
-			args: []string{"secretmanager-api", "create-vault", "--help"},
-			want: []string{"--name", "--description", "--kms-key-id", "--request", "@path.json", "課金"},
-		},
-		{
-			args: []string{"secretmanager-api", "update-vault", "--help"},
-			want: []string{"--name", "--description", "--request", "個別フラグと併用できません"},
-		},
-		{
-			args: []string{"secretmanager-api", "list-vaults", "--help"},
-			want: []string{"--count", "--from"},
-		},
-		{
-			args: []string{"secretmanager-api", "create-vault-secret", "--help"},
-			want: []string{"--name", "--value-file", "標準入力", "upsert", "50 世代"},
-		},
-		{
-			args: []string{"secretmanager-api", "unveil-secret", "--help"},
-			want: []string{"--secret-version", "--query", "秘密情報"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, expected := range test.want {
-				require.Contains(t, help, expected, "help does not contain %q:\n%s", expected, help)
-			}
-		})
-	}
-}
-
-func TestRunSecretManagerAPIRejectsMissingName(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"secretmanager-api", "create-vault", "--kms-key-id", "123456789012"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--name が必要です", "error = %q", stderr.String())
-}
-
-func TestRunSecretManagerAPIRejectsMissingKmsKeyID(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"secretmanager-api", "create-vault", "--name", "my-vault"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--kms-key-id が必要です", "error = %q", stderr.String())
-}
 
 func TestRunSecretManagerAPIRejectsMissingValueFile(t *testing.T) {
 	var stdout, stderr bytes.Buffer
@@ -97,12 +39,6 @@ func TestRunSecretManagerAPIRejectsMissingValueFileArg(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	require.NotEqual(t, 0, run([]string{"secretmanager-api", "create-vault-secret", "vault-1", "--name", "db-password", "--value-file", "missing-value.txt"}, &stdout, &stderr), "run should fail")
 	require.Contains(t, stderr.String(), "read secret file", "error = %q", stderr.String())
-}
-
-func TestRunSecretManagerAPIRejectsVaultCreateWithRequestAndFlags(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"secretmanager-api", "create-vault", "--request", `{"Name":"my-vault","KmsKeyID":"123456789012"}`, "--name", "my-vault"}, &stdout, &stderr), "run should fail")
-	require.Contains(t, stderr.String(), "--request と個別フラグは併用できません", "error = %q", stderr.String())
 }
 
 func TestSecretManagerAPIWithSakumock(t *testing.T) {

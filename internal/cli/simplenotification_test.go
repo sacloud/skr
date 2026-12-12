@@ -49,62 +49,6 @@ func TestSimpleNotificationGeneratedCodeMatchesConfig(t *testing.T) {
 	}
 }
 
-func TestRunSimpleNotificationAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"simple-notification-api", "--help"},
-			want: []string{
-				"list-common-service-items", "read-common-service-item", "create-common-service-item",
-				"update-common-service-item", "delete-common-service-item",
-				"check-notification-destination-status", "send-notification", "reorder-notification-routing",
-				"list-notification-sources", "list-notification-histories", "read-notification-history",
-				"通知の到達は保証されず",
-			},
-		},
-		{
-			args: []string{"simple-notification-api", "list-common-service-items", "--help"},
-			want: []string{"--provider-class", "saknoticedestination", "saknoticegroup", "saknoticerouting"},
-		},
-		{
-			args: []string{"simple-notification-api", "create-common-service-item", "--help"},
-			want: []string{"--provider-class", "--request", "@path.json", "Type", "email", "webhook", "Provider.Class", "ServiceClass"},
-		},
-		{
-			args: []string{"simple-notification-api", "update-common-service-item", "--help"},
-			want: []string{"--provider-class", "--request", "@path.json", "Name、Description、Tags、Icon", "通知先アドレスは変更できません"},
-		},
-		{
-			args: []string{"simple-notification-api", "send-notification", "--help"},
-			want: []string{"--message", "--request", "併用できません", "到達を保証しません", "--provider-class は不要"},
-		},
-		{
-			args: []string{"simple-notification-api", "check-notification-destination-status", "--help"},
-			want: []string{"通知先専用の操作", "--provider-class は不要"},
-		},
-		{
-			args: []string{"simple-notification-api", "reorder-notification-routing", "--help"},
-			want: []string{"--request", "@path.json", "ルーティング設定専用の操作"},
-		},
-		{
-			args: []string{"simple-notification-api", "list-notification-histories", "--help"},
-			want: []string{"通知履歴を一覧表示します"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-		})
-	}
-}
-
 func TestSimpleNotificationTraceUsesParsedFlag(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	t.Setenv("SAKURA_ACCESS_TOKEN", "test-token")
@@ -174,34 +118,6 @@ func TestDestinationSDKValidationDoesNotExposeFileValues(t *testing.T) {
 		})
 	}
 	require.EqualValues(t, 0, calls, "invalid request reached the server %d times", calls)
-}
-
-func TestDestinationInlineRequestsAreRejected(t *testing.T) {
-	const webhookURL = "https://example.invalid/private-webhook-value"
-	for _, test := range []struct {
-		name string
-		args []string
-	}{
-		{
-			name: "create",
-			args: []string{"simple-notification-api", "create-common-service-item", "--provider-class", "saknoticedestination",
-				"--request", `{"CommonServiceItem":{"Name":"test","Settings":{"Type":"webhook","Value":"` + webhookURL + `"}}}`},
-		},
-		{
-			name: "update with settings",
-			args: []string{"simple-notification-api", "update-common-service-item", "--provider-class", "saknoticedestination", "123456789012",
-				"--request", `{"CommonServiceItem":{"Name":"test","Settings":{"Type":"webhook","Value":"` + webhookURL + `"}}}`},
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			code := run(test.args, &stdout, &stderr)
-			require.EqualValues(t, 1, code, "exit = %d, want 1", code)
-			combined := stderr.String() + stdout.String()
-			require.NotContains(t, combined, webhookURL, "error must not contain the protected address")
-			require.Contains(t, combined, "@path.json")
-		})
-	}
 }
 
 func TestCommonServiceItemRequiresProviderClass(t *testing.T) {

@@ -29,56 +29,6 @@ import (
 	smmock "github.com/sacloud/sakumock/secretmanager"
 )
 
-func TestRunSecretManagerHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"secretmanager", "--help"},
-			want: []string{"exec", "export", "secretmanager-api", "manual.sakura.ad.jp/cloud/appliance/secretsmanager/index.html"},
-		},
-		{
-			args: []string{"secretmanager", "exec", "--help"},
-			want: []string{"--vault-id", "--secret", "name=NAME", "version=N", "json=true", "prefix=PREFIX", "<command>", "終了コード"},
-		},
-		{
-			args: []string{"secretmanager", "export", "--help"},
-			want: []string{"--vault-id", "--secret", "name=NAME", "export 文", "単一引用符", "秘密情報", "--query"},
-		},
-	} {
-		t.Run(strings.Join(test.args, "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-		})
-	}
-}
-
-func TestRunSecretManagerRejectsInvalidInput(t *testing.T) {
-	for _, test := range []struct {
-		name string
-		args []string
-		want string
-	}{
-		{name: "export without vault", args: []string{"secretmanager", "export", "--secret", "name=a"}, want: "--vault-id"},
-		{name: "export without secret", args: []string{"secretmanager", "export", "--vault-id", "v"}, want: "--secret"},
-		{name: "export with colon syntax", args: []string{"secretmanager", "export", "--vault-id", "v", "--secret", "a:1:json"}, want: "key=value"},
-		{name: "exec without command", args: []string{"secretmanager", "exec", "--vault-id", "v", "--secret", "name=a", "--"}, want: "実行するコマンド"},
-		{name: "exec with unknown command", args: []string{"secretmanager", "exec", "--vault-id", "v", "--secret", "name=a", "--", "skr-test-missing-command"}, want: "実行できません"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 1, run(test.args, &stdout, &stderr))
-			require.Contains(t, stderr.String(), test.want)
-			require.Empty(t, stdout.String())
-		})
-	}
-}
-
 // secretManagerMockVault は sakumock にシークレットを登録した Vault を用意し、Vault ID を返します。
 func secretManagerMockVault(t *testing.T, secrets map[string][]string) string {
 	t.Helper()

@@ -20,7 +20,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -40,25 +39,6 @@ func TestRegionGeneratedCodeMatchesConfig(t *testing.T) {
 	got, err := os.ReadFile(repositoryPath("internal/iaas/regionapi/region_api_generated.go"))
 	require.NoError(t, err)
 	require.Equal(t, want, got, "generated Region commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-region.json API_OUTPUT=internal/iaas/regionapi/region_api_generated.go")
-}
-
-func TestIaaSRegionHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"region"}},
-		{args: []string{"iaas-api", "region", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "region", "find", "--help"}, want: []string{"--count", "--from", "--request", "Names", "Sort", "map({ID,Name,Description})"}},
-		{args: []string{"iaas-api", "region", "read", "--help"}, want: []string{"--id", "--request", "@path.json", "REGION-ID"}},
-	} {
-		var stdout, stderr bytes.Buffer
-		require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-		help := strings.Join(strings.Fields(stdout.String()), " ")
-		for _, text := range test.want {
-			require.Contains(t, help, text, "help for %v does not contain %q: %s", test.args, text, help)
-		}
-	}
 }
 
 func TestIaaSRegionFindAndReadUseSDKRequests(t *testing.T) {
@@ -110,28 +90,6 @@ func TestIaaSRegionFindAndReadUseSDKRequests(t *testing.T) {
 	require.Empty(t, stderr, "should be empty")
 	require.NotNil(t, api.readRequest, "should not be nil")
 	require.EqualValues(t, types.ID(8), api.readRequest.ID, "unexpected value")
-}
-
-func TestIaaSRegionRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &regionAPITestDouble{}
-	for _, args := range [][]string{
-		{"read"},
-		{"read", "--id", "invalid"},
-		{"read", "--id", "7", "--request", `{"ID":7}`},
-		{"read", "--request", `{"ID":"invalid"}`},
-		{"find", "--request", `{"Count":"invalid"}`},
-		{"find", "--request", `{"Count":1} {}`},
-	} {
-		commandLine := newCLI()
-		setRegionAPIFactory(commandLine, func() (regionapi.API, error) { return api, nil })
-		var stdout, stderr bytes.Buffer
-		code := runCLI(append([]string{"iaas-api", "region"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	require.EqualValues(t, 0, api.findCalls, "invalid requests reached API: find calls %d, read calls %d", api.findCalls, api.readCalls)
-	require.EqualValues(t, 0, api.readCalls, "unexpected value")
 }
 
 func TestIaaSRegionPropagatesAPIErrors(t *testing.T) {

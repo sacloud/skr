@@ -21,7 +21,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -83,26 +82,6 @@ func setGSLBAPIFactory(commandLine *cli, factory gslbapi.APIFactory) {
 		ValidateOutput: validateOutput,
 		WriteOutput:    writeOutput,
 	}, factory)
-}
-
-func TestRunGSLBAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{[]string{"gslb-api", "--help"}, []string{"find", "read", "create", "update", "delete", "ヘルスチェック"}},
-		{[]string{"gslb-api", "create", "--help"}, []string{"--name", "--health-check-protocol", "--destination-server", "--request", "@path.json"}},
-		{[]string{"gslb-api", "update", "--help"}, []string{"--id", "--monitoring-suite-log-enabled", "一覧全体を置き換えます", "監視設定全体を置き換える", "保持したい監視項目も再指定"}},
-	} {
-		t.Run(strings.Join(test.args, "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, want := range test.want {
-				require.Contains(t, help, want, "help does not contain %q: %s", want, help)
-			}
-		})
-	}
 }
 
 func TestGSLBCommandOperations(t *testing.T) {

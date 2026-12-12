@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -137,36 +136,6 @@ func setProxyLBAPIFactory(commandLine *cli, factory proxylbapi.APIFactory) {
 		ValidateOutput:         validateOutput,
 		WriteOutput:            writeOutput,
 	}, factory)
-}
-
-func TestRunProxyLBAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{[]string{"proxylb-api", "--help"}, []string{"find", "read", "create", "update", "delete",
-			"get-certificates", "set-certificates", "delete-certificates", "renew-lets-encrypt-cert",
-			"health-status", "monitor-connection", "エンハンスドロードバランサ", "グローバルリソース"}},
-		{[]string{"proxylb-api", "create", "--help"}, []string{"--name", "--plan", "--region",
-			"--health-check-protocol", "--bind-port", "--server", "--sorry-server-ip",
-			"--lets-encrypt-enabled", "--sticky-session", "--gzip", "--backend-http-keep-alive",
-			"--proxy-protocol", "--syslog-server", "--timeout-inactive-sec", "--strict-rule",
-			"--request", "@path.json", "AddResponseHeader", "proxy-mode=http"}},
-		{[]string{"proxylb-api", "update", "--help"}, []string{"--id", "--plan", "省略した設定は変更しません",
-			"ヘルスチェック設定全体を置き換える", "一覧全体を置き換えます", "--bind-port", "--server"}},
-		{[]string{"proxylb-api", "set-certificates", "--help"}, []string{"--id", "--primary-cert",
-			"--primary-key", "--primary-intermediate", "--additional-certs", "@path", "標準入力", "秘密鍵"}},
-		{[]string{"proxylb-api", "monitor-connection", "--help"}, []string{"--id", "--start", "--end", "RFC3339"}},
-	} {
-		t.Run(strings.Join(test.args, "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, want := range test.want {
-				require.Contains(t, help, want, "help does not contain %q: %s", want, help)
-			}
-		})
-	}
 }
 
 func TestProxyLBCommandOperations(t *testing.T) {

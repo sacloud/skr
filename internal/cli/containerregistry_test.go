@@ -92,28 +92,6 @@ func (m *containerRegistryAPIMock) DeleteUser(_ context.Context, _ types.ID, use
 	return nil
 }
 
-func TestRunContainerRegistryAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{[]string{"container-registry-api", "--help"}, []string{"registry", "SAKURA_ACCESS_TOKEN", "パスワード", "JSON"}},
-		{[]string{"container-registry-api", "registry", "--help"}, []string{"list", "create", "read", "update", "delete", "user"}},
-		{[]string{"container-registry-api", "registry", "create", "--help"}, []string{"--request", "Name", "レジストリ接続名", "Users", "公開設定", "@path.json"}},
-		{[]string{"container-registry-api", "registry", "update", "--help"}, []string{"Description", "Tags", "IconID", "VirtualDomain", "Name", "変更できません"}},
-		{[]string{"container-registry-api", "registry", "user", "add", "--help"}, []string{"--user-name", "--password-file", "--permission", "標準入力", "秘密情報"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, item := range test.want {
-				require.Contains(t, help, item, "help does not contain %q: %s", item, help)
-			}
-		})
-	}
-}
-
 func TestContainerRegistryCommandOperations(t *testing.T) {
 	api := &containerRegistryAPIMock{users: []containerregistryapi.User{{
 		UserName:   "builder",

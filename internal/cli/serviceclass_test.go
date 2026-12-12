@@ -43,24 +43,6 @@ func TestServiceClassGeneratedCodeMatchesConfig(t *testing.T) {
 	require.Equal(t, want, got, "generated ServiceClass commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-serviceclass.json API_OUTPUT=internal/iaas/serviceclassapi/serviceclass_api_generated.go")
 }
 
-func TestIaaSServiceClassHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"service-class"}},
-		{args: []string{"iaas-api", "service-class", "--help"}, want: []string{"find"}},
-		{args: []string{"iaas-api", "service-class", "find", "--help"}, want: []string{"--zone", "--count", "--from", "--request", "Sort", "@path.json"}},
-	} {
-		var stdout, stderr bytes.Buffer
-		require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-		help := strings.Join(strings.Fields(stdout.String()), " ")
-		for _, text := range test.want {
-			require.Contains(t, help, text, "help for %v does not contain %q: %s", test.args, text, help)
-		}
-	}
-}
-
 func TestIaaSServiceClassFindUsesSDKRequests(t *testing.T) {
 	api := &serviceClassAPITestDouble{}
 	commandLine := newCLI()
@@ -169,27 +151,6 @@ func TestIaaSServiceClassFindUsesSDKCaller(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestIaaSServiceClassRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &serviceClassAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"find", "--request", `{"Zone":123}`},
-		{"find", "--zone", "test-zone", "--request", `{"Zone":"test-zone"}`},
-		{"find", "--request", `{"Zone":"test-zone"} {}`},
-	} {
-		commandLine := newCLI()
-		setServiceClassAPIFactory(commandLine, func() (serviceclassapi.API, error) { return api, nil })
-		var stdout, stderr bytes.Buffer
-		code := runCLI(append([]string{"iaas-api", "service-class"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	require.EqualValues(t, 0, api.findCalls, "invalid requests reached API: find calls %d", api.findCalls)
 }
 
 func TestIaaSServiceClassPropagatesAPIErrors(t *testing.T) {

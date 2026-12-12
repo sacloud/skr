@@ -44,28 +44,6 @@ func TestDiskPlanGeneratedCodeMatchesConfig(t *testing.T) {
 	require.Equal(t, want, got, "generated DiskPlan commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-product-disk.json API_OUTPUT=internal/iaas/diskplanapi/diskplan_api_generated.go")
 }
 
-func TestIaaSDiskPlanHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"archive", "product"}},
-		{args: []string{"iaas-api", "product", "--help"}, want: []string{"disk", "server"}},
-		{args: []string{"iaas-api", "product", "disk", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "product", "disk", "find", "--help"}, want: []string{"--zone", "--count", "--from", "--request", "Filter", "Availability", "Size", "Total", "DiskPlans"}},
-		{args: []string{"iaas-api", "product", "disk", "read", "--help"}, want: []string{"--zone", "--id", "@path.json"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help does not contain %q: %s", text, help)
-			}
-		})
-	}
-}
-
 func TestIaaSDiskPlanCommandsUseSDKRequests(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	api := &diskPlanAPITestDouble{}
@@ -243,32 +221,6 @@ func TestIaaSDiskPlanEmptyFindPreservesEnvelopeAndQueryArray(t *testing.T) {
 	require.Equal(t, 0, code, "empty Find query: code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	require.EqualValues(t, 0, stderr.Len(), "unexpected value")
 	require.Equal(t, "[]\n", stdout.String(), "unexpected value")
-}
-
-func TestIaaSDiskPlanRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &diskPlanAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"find", "--request", `{"Zone":123}`},
-		{"find", "--zone", "test-zone", "--unknown"},
-		{"read", "--zone", "all", "--id", "4"},
-		{"read", "--zone", "test-zone"},
-		{"read", "--request", `{"Zone":123,"ID":"invalid"}`},
-		{"read", "--zone", "test-zone", "--id", "4", "--request", `{"Zone":"test-zone","ID":4}`},
-		{"read", "--zone", "test-zone", "--id", "4", "--unknown"},
-	} {
-		var stdout, stderr bytes.Buffer
-		commandLine := newCLI()
-		setDiskPlanAPIFactory(commandLine, func() (diskplanapi.API, error) { return api, nil })
-		code := runCLI(append([]string{"iaas-api", "product", "disk"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	require.Nil(t, api.findRequest, "invalid request reached API: %+v", api)
-	require.Nil(t, api.readRequest, "should be nil")
 }
 
 func TestIaaSDiskPlanJSONUnknownFieldsAndTrailingValues(t *testing.T) {

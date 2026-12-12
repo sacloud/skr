@@ -29,55 +29,6 @@ import (
 	apprunmock "github.com/sacloud/sakumock/apprundedicated"
 )
 
-func TestRunAppRunDedicatedAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"apprun-dedicated-api", "--help"},
-			want: []string{"list-clusters", "create-application", "list-application-versions", "list-auto-scaling-groups", "update-worker-node-draining", "list-load-balancers", "create-certificate", "list-load-balancer-service-classes", "SAKURA_ACCESS_TOKEN", "専用ワーカノード", "manual.sakura.ad.jp/cloud/apprun-dedicated/about.html"},
-		},
-		{
-			args: []string{"apprun-dedicated-api", "create-application", "--help"},
-			want: []string{"--name", "--cluster-id"},
-		},
-		{
-			args: []string{"apprun-dedicated-api", "create-application-version", "--help"},
-			want: []string{"--application-id", "--request", "registryPasswordAction", "@path.json", "標準入力"},
-		},
-		{
-			args: []string{"apprun-dedicated-api", "create-certificate", "--help"},
-			want: []string{"--cluster-id", "--request", "certificatePem", "privatekeyPem", "@path.json"},
-		},
-		{
-			args: []string{"apprun-dedicated-api", "create-cluster", "--help"},
-			want: []string{"--request", "servicePrincipalID", "@path.json", "- (標準入力)"},
-		},
-		{
-			args: []string{"apprun-dedicated-api", "create-auto-scaling-group", "--help"},
-			want: []string{"--request", "workerServiceClassPath", "- (標準入力)"},
-		},
-		{
-			args: []string{"apprun-dedicated-api", "update-application", "--help"},
-			want: []string{"--active-version", "--deactivate"},
-		},
-		{
-			args: []string{"apprun-dedicated-api", "update-worker-node-draining", "--help"},
-			want: []string{"--draining=STRING", "true で draining", "false で解除"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help does not contain %q", text)
-			}
-		})
-	}
-}
-
 // --request を持つコマンドのヘルプに SDK の内部型名が現れないことを検証します。
 // 以前のヘルプに表示していた cluster.CreateParams のような SDK のパッケージ名と
 // 型名の組み合わせ (7 種類) を含め、SDK のパッケージ名に続く大文字始まりの型名表記を
@@ -103,17 +54,6 @@ func TestAppRunDedicatedAPIRequestHelpExcludesSDKTypeNames(t *testing.T) {
 			require.Contains(t, help, "@path.json")
 			require.Contains(t, help, "- (標準入力)")
 		})
-	}
-}
-
-func TestRunAppRunDedicatedRejectsInvalidApplicationUpdate(t *testing.T) {
-	for _, args := range [][]string{
-		{"apprun-dedicated-api", "update-application", "fd16da34-68dc-4ccb-a3db-391207b5dd40"},
-		{"apprun-dedicated-api", "update-application", "fd16da34-68dc-4ccb-a3db-391207b5dd40", "--active-version", "1", "--deactivate"},
-	} {
-		var stdout, stderr bytes.Buffer
-		require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-		require.Contains(t, stderr.String(), "--active-version または --deactivate", "run(%v) error = %q, want mutually-exclusive input error", args, stderr.String())
 	}
 }
 

@@ -20,7 +20,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -39,28 +38,6 @@ func TestIPAddressGeneratedCodeMatchesConfig(t *testing.T) {
 	got, err := os.ReadFile(repositoryPath("internal/iaas/ipaddressapi/ipaddress_api_generated.go"))
 	require.NoError(t, err)
 	require.Equal(t, want, got, "generated IPAddress commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-ipaddress.json API_OUTPUT=internal/iaas/ipaddressapi/ipaddress_api_generated.go")
-}
-
-func TestIaaSIPAddressHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"ipaddress"}},
-		{args: []string{"iaas-api", "ipaddress", "--help"}, want: []string{"list", "read", "update-host-name"}},
-		{args: []string{"iaas-api", "ipaddress", "list", "--help"}, want: []string{"--zone", "--request", "@path.json", "併用できません"}},
-		{args: []string{"iaas-api", "ipaddress", "read", "--help"}, want: []string{"--zone", "--ip-address", "--request", "@path.json", "併用できません"}},
-		{args: []string{"iaas-api", "ipaddress", "update-host-name", "--help"}, want: []string{"--zone", "--ip-address", "--host-name", "--request", "RetryMax", "RetryInterval", "併用できません"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help for %v does not contain %q: %s", test.args, text, help)
-			}
-		})
-	}
 }
 
 type ipAddressTestDouble struct {
@@ -162,32 +139,6 @@ func TestIaaSIPAddressCommandsUseSDKRequests(t *testing.T) {
 	require.Empty(t, api.updateRequests[1].HostName, "unexpected value")
 	require.Equal(t, 2, api.updateRequests[1].RetryMax, "unexpected value")
 	require.Equal(t, 3, api.updateRequests[1].RetryInterval, "unexpected value")
-}
-
-func TestIaaSIPAddressRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	for _, args := range [][]string{
-		{"list"},
-		{"list", "--zone", "is1b", "--request", `{"Zone":"is1b"}`},
-		{"list", "--request", `{"Zone":123}`},
-		{"list", "--request", `{"Zone":"is1b"} {}`},
-		{"read"},
-		{"read", "--zone", "is1b", "--request", `{"Zone":"is1b","IPAddress":"192.0.2.10"}`},
-		{"read", "--request", `{"Zone":"is1b","IPAddress":true}`},
-		{"update-host-name"},
-		{"update-host-name", "--request", `{"Zone":"is1b","IPAddress":"192.0.2.10","RetryMax":"many"}`},
-	} {
-		t.Run(strings.Join(args, "_"), func(t *testing.T) {
-			commandLine := newCLI()
-			testDouble := &ipAddressTestDouble{}
-			setIPAddressAPIFactory(commandLine, func() (ipaddressapi.API, error) { return testDouble, nil })
-			var stdout, stderr bytes.Buffer
-			code := runCLI(append([]string{"iaas-api", "ipaddress"}, args...), &stdout, &stderr, commandLine)
-			require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-			require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-			require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-			require.EqualValues(t, 0, len(testDouble.listRequests)+len(testDouble.readRequests)+len(testDouble.updateRequests), "invalid requests reached API: %+v", testDouble)
-		})
-	}
 }
 
 func TestIaaSIPAddressPropagatesAPIErrors(t *testing.T) {

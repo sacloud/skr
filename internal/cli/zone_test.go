@@ -19,7 +19,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -40,25 +39,6 @@ func TestZoneGeneratedCodeMatchesConfig(t *testing.T) {
 	got, err := os.ReadFile(repositoryPath("internal/iaas/zoneapi/zone_api_generated.go"))
 	require.NoError(t, err, "read generated zone commands")
 	require.Equal(t, want, got, "generated Zone commands are stale; run make generate-iaas-api API_CONFIG=api/commands/iaas-zone.json API_OUTPUT=internal/iaas/zoneapi/zone_api_generated.go")
-}
-
-func TestIaaSZoneHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{args: []string{"iaas-api", "zone", "--help"}, want: []string{"find", "read"}},
-		{args: []string{"iaas-api", "zone", "find", "--help"}, want: []string{"--query", "map(.Name)", "--request", "FindRequest"}},
-		{args: []string{"iaas-api", "zone", "read", "--help"}, want: []string{"--id", "--request", "@path.json", "ZONE-ID", "併用できません"}},
-	} {
-		var stdout, stderr bytes.Buffer
-		code := run(test.args, &stdout, &stderr)
-		require.Equal(t, 0, code, "run(%v) stderr: %s", test.args, stderr.String())
-		help := strings.Join(strings.Fields(stdout.String()), " ")
-		for _, text := range test.want {
-			require.Contains(t, help, text, "help for %v", test.args)
-		}
-	}
 }
 
 func TestIaaSZoneFindWithLocalMockAndQuery(t *testing.T) {

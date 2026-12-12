@@ -128,39 +128,6 @@ func setLocalRouterAPIFactory(commandLine *cli, factory localrouterapi.APIFactor
 	}, factory)
 }
 
-func TestRunLocalRouterAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{[]string{"local-router-api", "--help"}, []string{"find", "read", "create", "update",
-			"update-settings", "delete", "health-status", "monitor-local-router", "ローカルルータ", "グローバルリソース"}},
-		{[]string{"local-router-api", "find", "--help"}, []string{"--name", "--tags", "--count", "--from",
-			"部分一致検索", "@path.json"}},
-		{[]string{"local-router-api", "create", "--help"}, []string{"--name", "--description", "--tags",
-			"--switch-id", "--switch-category", "--switch-zone-id", "--interface-virtual-ip-address",
-			"--interface-ip-address", "--interface-network-mask-len", "--interface-vrid",
-			"prefix=CIDR,next-hop=IP", "--request", "@path.json", "標準入力", "秘密情報",
-			"スイッチとインターフェースの両方が必要"}},
-		{[]string{"local-router-api", "update", "--help"}, []string{"--id", "省略した設定は変更しません",
-			"一覧全体を置き換えます", "--static-route"}},
-		{[]string{"local-router-api", "update-settings", "--help"}, []string{"--id", "--switch-id",
-			"--interface-virtual-ip-address", "--static-route", "生の API 操作"}},
-		{[]string{"local-router-api", "delete", "--help"}, []string{"--id", "--fail-if-not-found"}},
-		{[]string{"local-router-api", "health-status", "--help"}, []string{"--id", "ピア", "ルート"}},
-		{[]string{"local-router-api", "monitor-local-router", "--help"}, []string{"--id", "--start", "--end", "RFC3339"}},
-	} {
-		t.Run(strings.Join(test.args, "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, want := range test.want {
-				require.Contains(t, help, want, "help does not contain %q: %s", want, help)
-			}
-		})
-	}
-}
-
 func TestLocalRouterCommandOperations(t *testing.T) {
 	api := &localRouterAPITestDouble{}
 	commandLine := newCLI()

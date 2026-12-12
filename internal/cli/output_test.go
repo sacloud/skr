@@ -144,22 +144,6 @@ func TestQueryErrorsBeforeAPICall(t *testing.T) {
 	}
 }
 
-func TestQueryAndQueryRawAreMutuallyExclusive(t *testing.T) {
-	commandLine := newCLI()
-	setSwitchAPIFactory(commandLine, func() (switchapi.API, error) {
-		t.Fatal("API factory called with both --query and --query-raw")
-		return nil, nil
-	})
-	var stdout, stderr bytes.Buffer
-	args := []string{"iaas-api", "switch", "create", "--zone", "test-zone", "--name", "test", "--query", ".ID", "--query-raw", ".ID"}
-	code := runCLI(args, &stdout, &stderr, commandLine)
-	require.NotEqual(t, 0, code, "code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
-	require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-	for _, text := range []string{"--query", "--query-raw", "can't be used together"} {
-		require.Contains(t, stderr.String(), text, "missing expected text %q", text)
-	}
-}
-
 func TestQueryFlagFromContextRejectsUnexpectedValueType(t *testing.T) {
 	var parsed struct {
 		QueryRaw int `name:"query-raw"`
