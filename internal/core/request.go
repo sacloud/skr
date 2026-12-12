@@ -37,8 +37,28 @@ type RequestFlag struct {
 // destination の型にないフィールドは、項目名の誤りを黙って無視しないようにエラーにします。
 // --allow-unknown-fields を指定した場合は無視します。
 func (r RequestFlag) DecodeRequest(destination any, flagsSet bool) (bool, error) {
-	if r.Request == nil {
-		if r.AllowUnknownFields {
+	return decodeRequestFlag(r.Request, r.AllowUnknownFields, destination, flagsSet)
+}
+
+// ProtectedRequestFlag は、秘密情報を含められる API リクエストを JSON で受け取る --request フラグです。
+// 秘密情報をコマンドの引数に残さないため、JSON の直接指定を受け付けず、@path (ファイル) と - (標準入力) に限ります。
+// それ以外の扱いは RequestFlag と同じです。
+type ProtectedRequestFlag struct {
+	Request            *string `name:"request" help:"API リクエストの JSON を @path (ファイル) または - (標準入力) で指定します。秘密情報を含められるため、JSON を直接は指定できません。個別フラグと併用できません。API リクエストにないフィールドを含む JSON はエラーにします。"`
+	AllowUnknownFields bool    `name:"allow-unknown-fields" help:"--request の JSON に含まれる、API リクエストにないフィールドを無視します。read の出力を編集して渡す場合などに指定します。"`
+}
+
+// DecodeRequest は RequestFlag.DecodeRequest と同じ判定をします。JSON が直接指定された場合はエラーにします。
+func (r ProtectedRequestFlag) DecodeRequest(destination any, flagsSet bool) (bool, error) {
+	if r.Request != nil && *r.Request != "-" && !strings.HasPrefix(*r.Request, "@") {
+		return false, fmt.Errorf("秘密情報を含む可能性があるため、--request は @path (ファイル) または - (標準入力) で指定してください")
+	}
+	return decodeRequestFlag(r.Request, r.AllowUnknownFields, destination, flagsSet)
+}
+
+func decodeRequestFlag(request *string, allowUnknownFields bool, destination any, flagsSet bool) (bool, error) {
+	if request == nil {
+		if allowUnknownFields {
 			return false, fmt.Errorf("--allow-unknown-fields は --request と併せて指定します")
 		}
 		return false, nil
@@ -46,10 +66,13 @@ func (r RequestFlag) DecodeRequest(destination any, flagsSet bool) (bool, error)
 	if flagsSet {
 		return false, fmt.Errorf("--request と個別フラグは併用できません")
 	}
-	if r.AllowUnknownFields {
-		return true, DecodeRequest(*r.Request, destination)
+	if allowUnknownFields {
+		if err := DecodeRequest(*request, destination); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
-	if err := DecodeStrictRequest(*r.Request, destination); err != nil {
+	if err := DecodeStrictRequest(*request, destination); err != nil {
 		return false, err
 	}
 	return true, nil
