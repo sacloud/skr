@@ -11,14 +11,14 @@ import (
 )
 
 type QueueCommands struct {
-	List          core.Command[QueueAPI, core.NoRequest, QueueListInput]          "cmd:\"\" name:\"list-queues\" help:\"キューを一覧表示します。\""
-	Read          core.Command[QueueAPI, core.NoRequest, QueueReadInput]          "cmd:\"\" name:\"read-queue\" help:\"ID を指定してキューを読み取ります。\""
-	Create        QueueCreateCommand                                              "cmd:\"\" name:\"create-queue\" help:\"キューを作成します。作成後、rotate-api-key でメッセージ API 用のキーを発行してください。\""
-	Config        QueueConfigCommand                                              "cmd:\"\" name:\"update-queue\" help:\"キューの設定を更新します。--visibility-timeout-seconds と --expire-seconds を指定するか、--request JSON を指定してください。\""
-	Delete        core.Command[QueueAPI, core.NoRequest, QueueDeleteInput]        "cmd:\"\" name:\"delete-queue\" help:\"ID を指定してキューを削除します。\""
-	CountMessages QueueCountMessagesCommand                                       "cmd:\"\" name:\"read-message-count\" help:\"キュー内のメッセージ数を取得します。\""
-	RotateAPIKey  QueueRotateAPIKeyCommand                                        "cmd:\"\" name:\"rotate-api-key\" help:\"メッセージ API キーを発行または再発行し、結果を出力します。APIKey は認証情報として安全に扱ってください。\""
-	ClearMessages core.Command[QueueAPI, core.NoRequest, QueueClearMessagesInput] "cmd:\"\" name:\"clear-queue\" help:\"キュー内のメッセージをすべて削除します。\""
+	List          core.Command[QueueAPI, core.NoRequest, QueueListInput]             "cmd:\"\" name:\"list-queues\" help:\"キューを一覧表示します。\""
+	Read          core.Command[QueueAPI, core.NoRequest, QueueReadInput]             "cmd:\"\" name:\"read-queue\" help:\"ID を指定してキューを読み取ります。\""
+	Create        core.Command[QueueAPI, queue.CreateQueueRequest, QueueCreateInput] "cmd:\"\" name:\"create-queue\" help:\"キューを作成します。作成後、rotate-api-key でメッセージ API 用のキーを発行してください。\""
+	Config        core.Command[QueueAPI, queue.ConfigQueueRequest, QueueConfigInput] "cmd:\"\" name:\"update-queue\" help:\"キューの設定を更新します。--visibility-timeout-seconds と --expire-seconds を指定するか、--request JSON を指定してください。\""
+	Delete        core.Command[QueueAPI, core.NoRequest, QueueDeleteInput]           "cmd:\"\" name:\"delete-queue\" help:\"ID を指定してキューを削除します。\""
+	CountMessages core.Command[QueueAPI, core.NoRequest, QueueCountMessagesInput]    "cmd:\"\" name:\"read-message-count\" help:\"キュー内のメッセージ数を取得します。\""
+	RotateAPIKey  core.Command[QueueAPI, core.NoRequest, QueueRotateAPIKeyInput]     "cmd:\"\" name:\"rotate-api-key\" help:\"メッセージ API キーを発行または再発行し、結果を出力します。APIKey は認証情報として安全に扱ってください。\""
+	ClearMessages core.Command[QueueAPI, core.NoRequest, QueueClearMessagesInput]    "cmd:\"\" name:\"clear-queue\" help:\"キュー内のメッセージをすべて削除します。\""
 }
 
 type QueueAPI interface {
@@ -38,15 +38,11 @@ func NewQueueCommands(runtime core.Runtime, factory QueueAPIFactory) QueueComman
 	var commands QueueCommands
 	core.Bind(&commands.List, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Config.runtime = runtime
-	commands.Config.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Config, runtime, factory)
 	core.Bind(&commands.Delete, runtime, factory)
-	commands.CountMessages.runtime = runtime
-	commands.CountMessages.factory = factory
-	commands.RotateAPIKey.runtime = runtime
-	commands.RotateAPIKey.factory = factory
+	core.Bind(&commands.CountMessages, runtime, factory)
+	core.Bind(&commands.RotateAPIKey, runtime, factory)
 	core.Bind(&commands.ClearMessages, runtime, factory)
 	return commands
 }
