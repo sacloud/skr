@@ -82,9 +82,7 @@ func TestIaaSProductPlanCommandsUseSDKRequests(t *testing.T) {
 	require.Empty(t, stderr, "should be empty")
 	require.Contains(t, output, `"Dedicated": true`, "missing expected text %q", `"Dedicated": true`)
 
-	if got, want := len(caller.calls), 5; got != want {
-		t.Fatalf("API calls = %d, want %d: %+v", got, want, caller.calls)
-	}
+	require.Len(t, caller.calls, 5)
 }
 
 type productPlanAPICaller struct {
