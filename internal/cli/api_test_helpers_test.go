@@ -24,15 +24,12 @@ import (
 	ipaddressapi "github.com/sacloud/skr/internal/iaas/ipaddressapi"
 	ipv6addrapi "github.com/sacloud/skr/internal/iaas/ipv6addrapi"
 	ipv6netapi "github.com/sacloud/skr/internal/iaas/ipv6netapi"
-	"github.com/sacloud/skr/internal/iaas/licenseinfoapi"
 	"github.com/sacloud/skr/internal/iaas/packetfilterapi"
 	"github.com/sacloud/skr/internal/iaas/privatehostplanapi"
-	"github.com/sacloud/skr/internal/iaas/regionapi"
 	"github.com/sacloud/skr/internal/iaas/serverapi"
 	"github.com/sacloud/skr/internal/iaas/serverplanapi"
 	"github.com/sacloud/skr/internal/iaas/serviceclassapi"
 	"github.com/sacloud/skr/internal/iaas/switchapi"
-	"github.com/sacloud/skr/internal/iaas/zoneapi"
 )
 
 func setArchiveAPIFactory(commandLine *cli, factory archiveapi.APIFactory) {
@@ -71,10 +68,6 @@ func setIPv6NetAPIFactory(commandLine *cli, factory ipv6netapi.APIFactory) {
 	commandLine.IaaSAPI.IPv6Net = ipv6netapi.NewCommands(apiRuntime(), factory)
 }
 
-func setLicenseInfoAPIFactory(commandLine *cli, factory licenseinfoapi.APIFactory) {
-	commandLine.IaaSAPI.Product.License = licenseinfoapi.NewCommands(apiRuntime(), factory)
-}
-
 func setPacketFilterAPIFactory(commandLine *cli, factory packetfilterapi.APIFactory) {
 	commandLine.IaaSAPI.PacketFilter = packetfilterapi.NewCommands(apiRuntime(), factory)
 }
@@ -93,14 +86,6 @@ func setServerPlanAPIFactory(commandLine *cli, factory serverplanapi.APIFactory)
 
 func setSwitchAPIFactory(commandLine *cli, factory switchapi.APIFactory) {
 	commandLine.IaaSAPI.Switch = switchapi.NewCommands(apiRuntime(), factory)
-}
-
-func setZoneAPIFactory(commandLine *cli, factory zoneapi.APIFactory) {
-	commandLine.IaaSAPI.Zone = zoneapi.NewCommands(apiRuntime(), factory)
-}
-
-func setRegionAPIFactory(commandLine *cli, factory regionapi.APIFactory) {
-	commandLine.IaaSAPI.Region = regionapi.NewCommands(apiRuntime(), factory)
 }
 
 func setServiceClassAPIFactory(commandLine *cli, factory serviceclassapi.APIFactory) {

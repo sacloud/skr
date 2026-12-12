@@ -13,7 +13,7 @@ import (
 )
 
 type Commands struct {
-	Find FindCommand                                "cmd:\"\" help:\"ゾーン一覧を取得します。名前の抽出例: skr iaas-api zone find --query 'map(.Name)'\""
+	Find core.Command[API, *FindRequest, FindInput] "cmd:\"\" help:\"ゾーン一覧を取得します。名前の抽出例: skr iaas-api zone find --query 'map(.Name)'\""
 	Read core.Command[API, *ReadRequest, ReadInput] "cmd:\"\" help:\"指定した ID のゾーン情報を取得します。例: skr iaas-api zone read --id ZONE-ID\""
 }
 
@@ -26,8 +26,7 @@ type APIFactory func() (API, error)
 
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.Find.runtime = runtime
-	commands.Find.factory = factory
+	core.Bind(&commands.Find, runtime, factory)
 	core.Bind(&commands.Read, runtime, factory)
 	return commands
 }

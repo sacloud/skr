@@ -21,7 +21,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
 	"github.com/sacloud/skr/internal/iaas/zones"
@@ -51,39 +50,37 @@ func TransformCreateRequest(c *CreateInput, request *CreateRequest) error {
 	return nil
 }
 
-type BootCommand struct {
+// BootInput は Boot の入力です。
+// Boot は --request を持たず、個別フラグだけで入力を受けます。
+type BootInput struct {
+	core.NoRequestJSON
 	Zone     string  `name:"zone" required:"" help:"必須: 対象ゾーン名。"`
 	ID       int64   `name:"id" required:"" help:"必須: 起動するサーバ ID。"`
 	UserData *string `name:"user-data" help:"任意: cloud-init user-data。省略すると user-data なしで起動します。@path.yaml でファイルから、- で標準入力から読み込みます。インライン値は指定できません。"`
-	factory  APIFactory
-	runtime  core.Runtime
 }
 
-func (c *BootCommand) Run(_ *kong.Context) error {
-	if err := zones.ValidateSingleZone(c.Zone); err != nil {
-		return err
-	}
-	var userData string
-	if c.UserData != nil {
-		var err error
-		userData, err = readUserData(*c.UserData, os.Stdin)
-		if err != nil {
-			return err
-		}
+// Request は、ゾーンと user-data を検証して起動リクエストを組み立てます。
+func (in BootInput) Request() (*BootRequest, error) {
+	if err := zones.ValidateSingleZone(in.Zone); err != nil {
+		return nil, err
 	}
 	request := &BootRequest{
-		Zone:     c.Zone,
-		ID:       types.ID(c.ID),
-		UserData: userData,
+		Zone: in.Zone,
+		ID:   types.ID(in.ID),
 	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
+	if in.UserData != nil {
+		userData, err := readUserData(*in.UserData, os.Stdin)
+		if err != nil {
+			return nil, err
+		}
+		request.UserData = userData
 	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.BootWithContext(context.Background(), request)
+	return request, nil
+}
+
+// Call はサーバを起動します。起動は結果を出力しないため、nil を返します。
+func (in BootInput) Call(ctx context.Context, api API, request *BootRequest) (any, error) {
+	return nil, api.BootWithContext(ctx, request)
 }
 
 func readUserData(input string, stdin io.Reader) (string, error) {
