@@ -300,7 +300,7 @@ func TestCreateInputRequestSecretInput(t *testing.T) {
 		input := baseCreateInput(t)
 		input.Password = new("inline-secret")
 		_, err := input.buildRequest(strings.NewReader(""))
-		require.ErrorContains(t, err, "@path または - で指定")
+		require.ErrorContains(t, err, "--password には @path または - (標準入力) を指定してください")
 		require.NotContains(t, err.Error(), "inline-secret")
 	})
 
@@ -308,7 +308,7 @@ func TestCreateInputRequestSecretInput(t *testing.T) {
 		input := baseCreateInput(t)
 		input.Password = new("@/nonexistent/password.txt")
 		_, err := input.buildRequest(strings.NewReader(""))
-		require.ErrorContains(t, err, "read --password file")
+		require.ErrorContains(t, err, "--password: ファイルを読み込めません")
 	})
 
 	t.Run("rejects empty password file", func(t *testing.T) {
@@ -332,7 +332,7 @@ func TestCreateInputRequestSecretInput(t *testing.T) {
 		input.ReplicaUserPassword = new("@/nonexistent/replica.txt")
 		input.Password = new("-")
 		_, err := input.buildRequest(strings.NewReader("secret\n"))
-		require.ErrorContains(t, err, "read --replica-user-password file")
+		require.ErrorContains(t, err, "--replica-user-password: ファイルを読み込めません")
 	})
 }
 

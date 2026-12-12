@@ -40,13 +40,13 @@ func TestReadRunbookFile(t *testing.T) {
 		require.NoError(t, os.WriteFile(path, []byte("   \n"), 0o600))
 		_, err := readRunbookFile(path)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "runbook file is empty")
+		require.Equal(t, "--runbook-file: 内容が空です", err.Error())
 	})
 
 	t.Run("missing file", func(t *testing.T) {
 		_, err := readRunbookFile(filepath.Join(t.TempDir(), "not-found.yaml"))
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "read runbook file")
+		require.ErrorIs(t, err, os.ErrNotExist)
 	})
 }
 
@@ -302,7 +302,7 @@ func TestWorkflowCreateInputRequest(t *testing.T) {
 	t.Run("runbook file not found", func(t *testing.T) {
 		missing := filepath.Join(t.TempDir(), "not-found.yaml")
 		_, err := WorkflowCreateInput{Name: new("wf"), RunbookFile: &missing}.Request()
-		require.ErrorContains(t, err, "read runbook file")
+		require.ErrorIs(t, err, os.ErrNotExist)
 	})
 
 	t.Run("invalid concurrency mode", func(t *testing.T) {

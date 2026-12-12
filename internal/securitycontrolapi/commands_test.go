@@ -356,7 +356,7 @@ func TestAutomatedActionCreateRejectsInlineArgs(t *testing.T) {
 		Args:               new(`{"server_id": 12345}`),
 	})
 	require.ErrorContains(t, err, "--args には @path または - (標準入力) を指定してください")
-	require.ErrorContains(t, err, "秘密情報を含められるため、値を直接指定することはできません")
+	require.ErrorContains(t, err, "--args には @path または - (標準入力) を指定してください")
 	require.NotContains(t, err.Error(), "server_id")
 }
 
@@ -406,8 +406,7 @@ func TestAutomatedActionCreateRejectsMissingArgsFile(t *testing.T) {
 		WorkflowID:         new("workflow-1"),
 		Args:               new("@" + filepath.Join(t.TempDir(), "missing.json")),
 	})
-	require.ErrorContains(t, err, "--args のファイル")
-	require.ErrorContains(t, err, "の読み込みに失敗しました")
+	require.ErrorContains(t, err, "--args: ファイルを読み込めません")
 }
 
 func TestAutomatedActionCreateRejectsInlineRequest(t *testing.T) {

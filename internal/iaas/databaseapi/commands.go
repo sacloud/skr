@@ -18,8 +18,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
-	"strings"
 	"time"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -27,6 +25,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/helper/wait"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/search"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 )
 
 // databaseAPI は生成コマンドが使う API 実装です。
@@ -265,24 +264,11 @@ func derefValue[T any](v *T) T {
 }
 
 // readSecret は秘密情報を @path または標準入力から読み込みます。
-// インライン値は受け付けず、シェルの履歴に秘密情報が残らないようにします。
+// インライン値は受け付けず、シェルの履歴に秘密情報が残らないようにします。末尾の改行は除去します。
 func readSecret(input string, stdin io.Reader, flag string) (string, error) {
-	var data []byte
-	switch {
-	case input == "-":
-		var err error
-		data, err = io.ReadAll(stdin)
-		if err != nil {
-			return "", fmt.Errorf("read %s from standard input: %w", flag, err)
-		}
-	case strings.HasPrefix(input, "@") && len(input) > 1:
-		var err error
-		data, err = os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return "", fmt.Errorf("read %s file: %w", flag, err)
-		}
-	default:
-		return "", fmt.Errorf("%s は @path または - で指定してください。インライン値は指定できません", flag)
+	data, err := core.SecretFile{Flag: flag, AtPath: true, Trim: core.SecretTrimLineEndings}.Read(input, stdin)
+	if err != nil {
+		return "", err
 	}
-	return strings.TrimRight(string(data), "\r\n"), nil
+	return string(data), nil
 }

@@ -56,7 +56,7 @@ func TestKeyCreateInputRequest(t *testing.T) {
 		plainKeyPath := filepath.Join(t.TempDir(), "plainkey.txt")
 		require.NoError(t, os.WriteFile(plainKeyPath, []byte(" \n"), 0o600))
 		_, err := KeyCreateInput{Name: new("my-key"), PlainKeyFile: &plainKeyPath}.Request()
-		require.ErrorContains(t, err, "plain key file is empty")
+		require.ErrorContains(t, err, "--plain-key-file: 内容が空です")
 	})
 
 	t.Run("request json file", func(t *testing.T) {
@@ -187,19 +187,5 @@ func TestDecodeCipherText(t *testing.T) {
 		decoded, err := base64.StdEncoding.DecodeString(cipher)
 		require.NoError(t, err)
 		require.Equal(t, plain, string(decoded))
-	})
-}
-
-func TestReadSecretFile(t *testing.T) {
-	t.Run("file", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "secret.txt")
-		require.NoError(t, os.WriteFile(path, []byte("value\n"), 0o600))
-		data, err := readSecretFile(path)
-		require.NoError(t, err)
-		require.Equal(t, "value\n", string(data))
-	})
-	t.Run("missing file", func(t *testing.T) {
-		_, err := readSecretFile(filepath.Join(t.TempDir(), "missing.txt"))
-		require.Error(t, err)
 	})
 }

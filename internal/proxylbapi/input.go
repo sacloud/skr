@@ -17,7 +17,6 @@ package proxylbapi
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 	"strconv"
@@ -27,6 +26,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/sacloud-sdk-go/service/iaas/proxylb"
+	"github.com/sacloud/skr/internal/core"
 )
 
 func createRequestFromFlags(command *CreateInput) (*proxylb.CreateRequest, error) {
@@ -599,26 +599,7 @@ func decodeProtectedJSON(input string, destination any) error {
 }
 
 func readProtectedBytes(input, flag string) ([]byte, error) {
-	switch {
-	case input == "-":
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("%s: 標準入力を読み込めません: %w", flag, err)
-		}
-		return data, nil
-	case strings.HasPrefix(input, "@"):
-		path := strings.TrimPrefix(input, "@")
-		if path == "" {
-			return nil, fmt.Errorf("%s: ファイルパスが空です", flag)
-		}
-		data, err := os.ReadFile(path) // #nosec G304 -- パスはユーザーが明示的に指定する。
-		if err != nil {
-			return nil, fmt.Errorf("%s: ファイルを読み込めません: %w", flag, err)
-		}
-		return data, nil
-	default:
-		return nil, fmt.Errorf("%s は秘密情報を含むため、@path または -（標準入力）で指定してください", flag)
-	}
+	return core.SecretFile{Flag: flag, AtPath: true}.Read(input, os.Stdin)
 }
 
 func buildMonitorConnectionCondition(command *MonitorConnectionInput, request *proxylb.MonitorConnectionRequest) error {

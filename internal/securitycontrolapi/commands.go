@@ -20,7 +20,6 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strings"
 
 	securitycontrol "github.com/sacloud/sacloud-sdk-go/api/security-control"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
@@ -388,22 +387,9 @@ func (f *automatedActionFlags) buildInput(stdin io.Reader) (*v1.AutomatedActionI
 // 含められるため、@path で保護したファイルか - (標準入力) のみを受け付け、
 // インラインの値は拒否します。
 func workflowArgsValue(input string, stdin io.Reader) (string, error) {
-	switch {
-	case input == "-":
-		data, err := io.ReadAll(stdin)
-		if err != nil {
-			return "", fmt.Errorf("--args の標準入力の読み込みに失敗しました: %w", err)
-		}
-		return string(data), nil
-	case strings.HasPrefix(input, "@"):
-		path := strings.TrimPrefix(input, "@")
-		//nolint:gosec // パスは --args でユーザーが明示的に指定したものです。
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return "", fmt.Errorf("--args のファイル %q の読み込みに失敗しました: %w", path, err)
-		}
-		return string(data), nil
-	default:
-		return "", fmt.Errorf("--args には @path または - (標準入力) を指定してください。ワークフロー引数に秘密情報を含められるため、値を直接指定することはできません")
+	data, err := core.SecretFile{Flag: "--args", AtPath: true}.Read(input, stdin)
+	if err != nil {
+		return "", err
 	}
+	return string(data), nil
 }

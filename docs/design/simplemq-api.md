@@ -43,8 +43,8 @@ skr simplemq-api delete-message --queue-name ... --api-key-file ... <message-id>
 
 `QueueAPI` は queue API クライアントで作成し、メッセージ操作ではキュー名と API キーを使って
 message API クライアントを作成します。キュー管理の API 認証とメッセージ API のキー認証は
-SDK が行います。認証情報を含む値を CLI のフラグとして受け取らず、API キー入力は既存の
-秘密ファイル／標準入力読み込み関数を利用します。
+SDK が行います。認証情報を含む値を CLI のフラグとして受け取らず、API キーは共有の
+`core.SecretFile` でファイルまたは標準入力から読み込みます。前後の空白を除去し、空の内容を拒否します。
 
 ## 入力と出力
 

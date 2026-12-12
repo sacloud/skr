@@ -90,35 +90,6 @@ func TestNewCommonServiceItemAPISelectsOperationsByProviderClass(t *testing.T) {
 	}
 }
 
-func TestReadSecretFile(t *testing.T) {
-	const content = `{"APIKey":"test-only-secret"}`
-	path := writeRequestFile(t, content)
-	for _, source := range []string{path, "-"} {
-		t.Run(source, func(t *testing.T) {
-			if source == "-" {
-				setStdin(t, content, false)
-			}
-			data, err := readSecretFile(source)
-			if err != nil || string(data) != content {
-				t.Fatalf("readSecretFile() = %q, %v", data, err)
-			}
-		})
-	}
-	t.Run("missing file", func(t *testing.T) {
-		_, err := readSecretFile(filepath.Join(t.TempDir(), "missing"))
-		if !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), "read secret file") {
-			t.Fatalf("error = %v", err)
-		}
-	})
-	t.Run("stdin failure", func(t *testing.T) {
-		setStdin(t, "", true)
-		_, err := readSecretFile("-")
-		if !errors.Is(err, os.ErrClosed) || !strings.Contains(err.Error(), "read secret from standard input") {
-			t.Fatalf("error = %v", err)
-		}
-	})
-}
-
 // secretUpdaterAPI はシークレット更新を含む API 操作の差し替えです。
 type secretUpdaterAPI struct {
 	CommonServiceItemAPI
@@ -166,7 +137,7 @@ func TestUpdateSecretInputRequestErrors(t *testing.T) {
 		want  string
 		cause error
 	}{
-		{"read", filepath.Join(t.TempDir(), "missing"), "read secret file", os.ErrNotExist},
+		{"read", filepath.Join(t.TempDir(), "missing"), "--secret-file: ファイルを読み込めません", os.ErrNotExist},
 		{"decode", writeRequestFile(t, `{"APIKey":"test-only-secret"`), "decode request JSON", nil},
 		{"type", writeRequestFile(t, `{"APIKey":{"value":"test-only-secret"}}`), "decode request JSON", nil},
 	} {

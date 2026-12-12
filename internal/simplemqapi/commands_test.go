@@ -247,13 +247,13 @@ func TestQueueRotateAPIKeyInputCall(t *testing.T) {
 func TestNewMessageAPIReadsAPIKeyFile(t *testing.T) {
 	t.Run("missing file", func(t *testing.T) {
 		_, err := NewMessageAPI("queue", filepath.Join(t.TempDir(), "missing.key"), false)
-		require.ErrorContains(t, err, "read secret file")
+		require.ErrorIs(t, err, os.ErrNotExist)
 	})
 
 	t.Run("blank file", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "blank.key")
 		require.NoError(t, os.WriteFile(path, []byte(" \n"), 0o600))
 		_, err := NewMessageAPI("queue", path, false)
-		require.ErrorContains(t, err, "API key file is empty")
+		require.EqualError(t, err, "--api-key-file: 内容が空です")
 	})
 }

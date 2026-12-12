@@ -55,7 +55,7 @@ func (in CommonServiceItemUpdateSecretInput) FactoryArguments() string {
 
 // Request は --secret-file の内容を読み込み、シークレットの更新リクエストを組み立てます。
 func (in CommonServiceItemUpdateSecretInput) Request() (*v1.SetSecretRequest, error) {
-	data, err := readSecretFile(in.SecretFile)
+	data, err := core.SecretFile{Flag: "--secret-file"}.Read(in.SecretFile, os.Stdin)
 	if err != nil {
 		return nil, err
 	}
@@ -195,20 +195,4 @@ func newClient(trace bool) (*v1.Client, error) {
 		return nil, err
 	}
 	return eventbus.NewClient(client)
-}
-
-func readSecretFile(path string) ([]byte, error) {
-	if path == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("read secret from standard input: %w", err)
-		}
-		return data, nil
-	}
-	//nolint:gosec // パスは --secret-file 経由でユーザーが明示的に指定したものです。
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read secret file: %w", err)
-	}
-	return data, nil
 }
