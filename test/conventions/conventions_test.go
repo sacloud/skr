@@ -17,6 +17,7 @@
 package conventions
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -110,6 +111,66 @@ func TestDomainPackagesDoNotImportCLI(t *testing.T) {
 	}
 	slices.Sort(violations)
 	require.Empty(t, violations, "internal/cli に依存できるのは internal/cli 自身と cmd/、test/ だけです")
+}
+
+// TestCommandsDoNotDefineRun は、コマンドごとの Run を手書きしていないことを確認する。
+// コマンドは入力の型と共通の実行処理 core.Command で構成し、kong から呼ばれる Run を持つのは
+// core.Command だけにする。入力の型は Request と Call を実装し、kong を使わずにテストできる。
+func TestCommandsDoNotDefineRun(t *testing.T) {
+	var violations []string
+	for _, dir := range []string{"internal", "cmd"} {
+		err := filepath.WalkDir(filepath.Join(repoRoot, dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			rel, err := filepath.Rel(repoRoot, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			if rel == "internal/core/command.go" {
+				return nil
+			}
+			file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			for _, decl := range file.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok || fn.Recv == nil || fn.Name.Name != "Run" {
+					continue
+				}
+				if takesKongContext(fn) {
+					violations = append(violations, rel)
+				}
+			}
+			return nil
+		})
+		require.NoError(t, err)
+	}
+	slices.Sort(violations)
+	require.Empty(t, violations, "コマンドごとの Run は書かず、入力の型と core.Command で構成します")
+}
+
+// takesKongContext は、関数が *kong.Context を引数に取るかを返す。
+func takesKongContext(fn *ast.FuncDecl) bool {
+	for _, param := range fn.Type.Params.List {
+		star, ok := param.Type.(*ast.StarExpr)
+		if !ok {
+			continue
+		}
+		selector, ok := star.X.(*ast.SelectorExpr)
+		if !ok {
+			continue
+		}
+		if pkg, ok := selector.X.(*ast.Ident); ok && pkg.Name == "kong" && selector.Sel.Name == "Context" {
+			return true
+		}
+	}
+	return false
 }
 
 // TestE2ELayout は、E2E の配置と命名を確認する。ディレクトリ名は kebab-case、

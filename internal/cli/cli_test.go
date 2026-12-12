@@ -23,7 +23,6 @@ import (
 	"testing"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
-	"github.com/sacloud/sacloud-sdk-go/common/saclient"
 	eventbusmock "github.com/sacloud/sakumock/eventbus"
 	"github.com/sacloud/skr/version"
 	"github.com/stretchr/testify/require"
@@ -38,11 +37,8 @@ func TestRunVersion(t *testing.T) {
 		t.Run(strings.Join(args, "_"), func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			require.Equal(t, 0, run(args, &stdout, &stderr), "stderr: %s", stderr.String())
-			if got, want := stdout.String(), version.FullVersion()+"\n"; got != want {
-				t.Errorf("stdout = %q, want %q", got, want)
-			}
-			got := stderr.String()
-			require.Empty(t, got, "stderr = %q, want empty", got)
+			require.Equal(t, version.FullVersion()+"\n", stdout.String())
+			require.Empty(t, stderr.String())
 		})
 	}
 }
@@ -83,39 +79,6 @@ func TestRunUnknownCommandDoesNotShowHelp(t *testing.T) {
 	require.NotEqual(t, 0, run([]string{"iam-api", "unknown"}, &stdout, &stderr), "run should fail")
 	require.NotContains(t, stdout.String(), "Usage:", "stdout = %q, stderr = %q; want an unknown-command error without help", stdout.String(), stderr.String())
 	require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-}
-
-func TestRunConfigCurrent(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	require.NoError(t, profileOp.Create(&saclient.Profile{
-		Name:       "production",
-		Attributes: map[string]any{},
-	}))
-	err = profileOp.SetCurrentName("production")
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "current"}, &stdout, &stderr), "stderr: %s", stderr.String())
-	if got, want := stdout.String(), "production\n"; got != want {
-		t.Errorf("stdout = %q, want %q", got, want)
-	}
-	got := stderr.String()
-	require.Empty(t, got, "stderr = %q, want empty", got)
-}
-
-func TestRunConfigCurrentWithoutSelection(t *testing.T) {
-	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
-
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"config", "current"}, &stdout, &stderr), "run should fail")
-	got := stdout.String()
-	require.Empty(t, got, "stdout = %q, want empty", got)
-	got2 := stderr.String()
-	require.Contains(t, got2, "current", "stderr = %q, want an error mentioning the current profile", got2)
 }
 
 func TestDecodeRequest(t *testing.T) {

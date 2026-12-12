@@ -15,65 +15,71 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/common/saclient"
 	"github.com/sacloud/skr/internal/core"
-	"golang.org/x/term"
 )
 
-type listCommand struct{}
-
-func (listCommand) Run(ctx *kong.Context) error {
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	if err != nil {
-		return err
-	}
-
-	names, err := profileOp.List()
-	if err != nil {
-		return err
-	}
-
-	current, err := profileOp.GetCurrentName()
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-
-	out := ctx.Stdout
-	for _, name := range names {
-		var err error
-		if name == current && isConfigListTerminal(out) {
-			_, err = fmt.Fprintf(out, "* %s\n", name)
-		} else {
-			_, err = fmt.Fprintln(out, name)
-		}
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
+// listInput は config list の入力です。
+type listInput struct {
+	core.NoRequestJSON
 }
 
-func isConfigListTerminal(stdout io.Writer) bool {
-	stdoutFile, ok := stdout.(*os.File)
-	if !ok {
-		return false
+// Request は、検証する入力がないため何もしません。
+func (listInput) Request() (core.NoRequest, error) { return core.NoRequest{}, nil }
+
+// Call は、プロファイル名の一覧を 1 行ずつ返します。
+// 標準入力と標準出力がどちらも端末のときは、現在のプロファイルに印を付けます。
+func (listInput) Call(ctx context.Context, store profileStore, _ core.NoRequest) (any, error) {
+	names, err := store.List()
+	if err != nil {
+		return nil, err
 	}
-	return term.IsTerminal(int(stdoutFile.Fd())) && term.IsTerminal(int(os.Stdin.Fd()))
+	current, err := store.GetCurrentName()
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	console := core.ConsoleFrom(ctx)
+	mark := console.StdinIsTerminal && console.StdoutIsTerminal
+	var out bytes.Buffer
+	for _, name := range names {
+		if name == current && mark {
+			fmt.Fprintf(&out, "* %s\n", name)
+		} else {
+			fmt.Fprintln(&out, name)
+		}
+	}
+	return core.RawOutput(out.Bytes()), nil
+}
+
+// currentInput は config current の入力です。
+type currentInput struct {
+	core.NoRequestJSON
+}
+
+// Request は、検証する入力がないため何もしません。
+func (currentInput) Request() (core.NoRequest, error) { return core.NoRequest{}, nil }
+
+// Call は、現在のプロファイル名を返します。
+func (currentInput) Call(_ context.Context, store profileStore, _ core.NoRequest) (any, error) {
+	name, err := store.GetCurrentName()
+	if err != nil {
+		return nil, err
+	}
+	return core.RawOutput(name + "\n"), nil
 }
 
 // profileStore は、プロファイルの保存先です。
-// config の show、create、edit、use が外部に依存するのはこの保存先だけで、テストでは差し替えます。
+// config の各コマンドが外部に依存するのはこの保存先だけで、テストでは差し替えます。
 type profileStore interface {
+	List() ([]string, error)
 	GetCurrentName() (string, error)
 	SetCurrentName(name string) error
 	Read(name string) (*saclient.Profile, error)
@@ -91,6 +97,8 @@ func newProfileStore() (profileStore, error) {
 }
 
 func (c *cli) initConfig() {
+	core.Bind(&c.Config.Current, apiRuntime(), newProfileStore)
+	core.Bind(&c.Config.List, apiRuntime(), newProfileStore)
 	core.Bind(&c.Config.Show, apiRuntime(), newProfileStore)
 	core.Bind(&c.Config.Create, apiRuntime(), newProfileStore)
 	core.Bind(&c.Config.Edit, apiRuntime(), newProfileStore)

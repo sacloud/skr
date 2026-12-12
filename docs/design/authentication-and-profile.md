@@ -54,7 +54,7 @@ API キーの `access_token` と `access_token_secret` は profile v1 の形式�
 
 ## コマンドの構成とテストの配置
 
-`config` の `show`、`create`、`edit`、`use` は、入力の型 (`showInput`、`createInput`、`editInput`、`useInput`) と共通の実行処理 `core.Command` で構成します。入力の型が外部に依存するのはプロファイルの保存先 (`profileStore`) だけで、CLI では `SAKURA_PROFILE_DIR` などの環境変数で決まるプロファイルディレクトリを渡します。`Request` は指定された profile 名を検証します。残りの入力は対話入力で補う場合があるため、`Call` で検証します。対話入力は `core.Console` の `Stdin` から読み、標準入力と標準出力がどちらも端末の場合だけ行います。プロンプトは `core.Console` の `Stdout` へ書き出します。結果 (`show` の JSON、`create` と `edit` の完了表示) は `core.RawOutput` で返すため、`--query` と `--query-raw` は適用されません。
+`config` の各コマンドは、入力の型 (`listInput`、`currentInput`、`showInput`、`createInput`、`editInput`、`useInput`) と共通の実行処理 `core.Command` で構成します。`list` は、標準入力と標準出力がどちらも端末のときだけ、現在の profile に印を付けます。端末かどうかは `core.Console` で受け取ります。入力の型が外部に依存するのはプロファイルの保存先 (`profileStore`) だけで、CLI では `SAKURA_PROFILE_DIR` などの環境変数で決まるプロファイルディレクトリを渡します。`Request` は指定された profile 名を検証します。残りの入力は対話入力で補う場合があるため、`Call` で検証します。対話入力は `core.Console` の `Stdin` から読み、標準入力と標準出力がどちらも端末の場合だけ行います。プロンプトは `core.Console` の `Stdout` へ書き出します。結果 (`show` の JSON、`create` と `edit` の完了表示) は `core.RawOutput` で返すため、`--query` と `--query-raw` は適用されません。
 
 テストは `internal/cli/c0nfig_test.go` に置き、入力の型に値を設定して `Request` と `Call` を直接呼び出します。保存先には一時ディレクトリの `ProfileOp` を渡し、環境変数は書き換えません。対話入力は、端末として扱う `core.Console` を `core.WithConsole` で渡して確認します。対象は、名前の省略と検証、既存 profile の保護、必須項目、秘密鍵ファイルの検証、KID の両キーへの保存、対話入力の順序と現在値の表示、切り替えの確認、`show` の秘密情報のマスクです。CLI から起動するテストは、コマンドの配線 (環境変数で決まる保存先、標準出力と標準エラー、終了コード、`--query` を適用しないこと) だけを確認します。`current` と `list` は従来の構成のままです。
 

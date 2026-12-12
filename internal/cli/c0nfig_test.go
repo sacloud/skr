@@ -36,78 +36,68 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRunConfigList(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
+func TestListInput(t *testing.T) {
+	terminal := core.WithConsole(t.Context(), core.Console{StdinIsTerminal: true, StdoutIsTerminal: true})
 
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	for _, name := range []string{"default", "production", "staging"} {
-		require.NoError(t, profileOp.Create(&saclient.Profile{
-			Name:       name,
-			Attributes: map[string]any{},
-		}))
-	}
-	err = profileOp.SetCurrentName("production")
-	require.NoError(t, err)
+	t.Run("プロファイル名を 1 行ずつ返します", func(t *testing.T) {
+		store := newTestProfileStore(t)
+		for _, name := range []string{"default", "production", "staging"} {
+			createTestProfile(t, store, name, map[string]any{})
+		}
+		require.NoError(t, store.SetCurrentName("production"))
 
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "list"}, &stdout, &stderr), "stderr: %s", stderr.String())
+		// 端末ではない入出力では、現在のプロファイルに印を付けません
+		out, err := callProfile(t.Context(), store, listInput{})
+		require.NoError(t, err)
+		require.Equal(t, "default\nproduction\nstaging\n", out)
 
-	got := stdout.String()
-	for _, name := range []string{"default", "production", "staging"} {
-		require.Contains(t, got, name, "stdout = %q, want to contain %q", got, name)
-	}
-	// stdout は bytes.Buffer なので端末判定が false となり、マーカーは出力されない。
-	require.NotContains(t, got, "* ", "stdout = %q, want no current-profile marker", got)
-	got2 := stderr.String()
-	require.Empty(t, got2, "stderr = %q, want empty", got2)
+		// 標準入力と標準出力がどちらも端末のときは、現在のプロファイルに印を付けます
+		out, err = callProfile(terminal, store, listInput{})
+		require.NoError(t, err)
+		require.Equal(t, "default\n* production\nstaging\n", out)
+
+		// 標準出力だけが端末のときは、印を付けません
+		out, err = callProfile(core.WithConsole(t.Context(), core.Console{StdoutIsTerminal: true}), store, listInput{})
+		require.NoError(t, err)
+		require.Equal(t, "default\nproduction\nstaging\n", out)
+	})
+
+	t.Run("現在のプロファイルが未選択でも一覧を返します", func(t *testing.T) {
+		store := newTestProfileStore(t)
+		createTestProfile(t, store, "default", map[string]any{})
+		out, err := callProfile(terminal, store, listInput{})
+		require.NoError(t, err)
+		require.Equal(t, "default\n", out)
+	})
+
+	t.Run("プロファイルがなければ何も返しません", func(t *testing.T) {
+		out, err := callProfile(t.Context(), newTestProfileStore(t), listInput{})
+		require.NoError(t, err)
+		require.Empty(t, out)
+	})
+
+	t.Run("現在のプロファイルを読めなければエラーにします", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "current"), 0o700))
+		store, err := saclient.NewProfileOp([]string{"SAKURA_PROFILE_DIR=" + dir})
+		require.NoError(t, err)
+		_, err = callProfile(t.Context(), store, listInput{})
+		require.Error(t, err)
+	})
 }
 
-func TestRunConfigListWithoutSelection(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
+func TestCurrentInput(t *testing.T) {
+	store := newTestProfileStore(t)
 
-	profileOp, err := saclient.NewProfileOp(os.Environ())
+	// 未選択のときはエラーにします
+	_, err := callProfile(t.Context(), store, currentInput{})
+	require.ErrorContains(t, err, "current")
+
+	createTestProfile(t, store, "production", map[string]any{})
+	require.NoError(t, store.SetCurrentName("production"))
+	out, err := callProfile(t.Context(), store, currentInput{})
 	require.NoError(t, err)
-	require.NoError(t, profileOp.Create(&saclient.Profile{
-		Name:       "default",
-		Attributes: map[string]any{},
-	}))
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "list"}, &stdout, &stderr), "stderr: %s", stderr.String())
-	if got, want := stdout.String(), "default\n"; got != want {
-		t.Errorf("stdout = %q, want %q", got, want)
-	}
-	got := stderr.String()
-	require.Empty(t, got, "stderr = %q, want empty", got)
-}
-
-func TestRunConfigListWithUnreadableCurrentProfile(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	err := os.Mkdir(filepath.Join(profileDir, "current"), 0o700)
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"config", "list"}, &stdout, &stderr), "run should fail")
-	got := stdout.String()
-	require.Empty(t, got, "stdout = %q, want empty", got)
-	if got := stderr.String(); got == "" {
-		t.Error("stderr is empty, want an error reading the current profile")
-	}
-}
-
-func TestRunConfigListEmpty(t *testing.T) {
-	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "list"}, &stdout, &stderr), "stderr: %s", stderr.String())
-	got := stdout.String()
-	require.Empty(t, got, "stdout = %q, want empty", got)
-	got2 := stderr.String()
-	require.Empty(t, got2, "stderr = %q, want empty", got2)
+	require.Equal(t, "production\n", out)
 }
 
 func writeTestPrivateKey(t *testing.T, dir string) string {
