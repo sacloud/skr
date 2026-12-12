@@ -85,7 +85,7 @@
       "method": "Create",
       "request_type": "iaas.DatabaseCreateRequest",
       "response_type": "*iaas.Database",
-      "handwritten": true,
+      "handwritten_input": true,
       "arguments": [
         {
           "name": "zone",
@@ -101,7 +101,7 @@
       "method": "Update",
       "request_type": "iaas.DatabaseUpdateRequest",
       "response_type": "*iaas.Database",
-      "handwritten": true,
+      "handwritten_input": true,
       "arguments": [
         {
           "name": "zone",

@@ -21,7 +21,7 @@
 
 操作の大半は `api/commands/iaas-database.json` で明示します。コマンドコードは `make generate` で `internal/iaas/databaseapi/iaas_database_api_generated.go` に生成します。生成するのは `find`、`read`、`delete`、`boot`、`shutdown`、`reset`、`monitor-cpu`、`monitor-disk`、`monitor-interface`、`monitor-database`、`list-parameter` です。API interface、factory、Runtime も生成します。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
 
-`create` と `update` は手書きで `internal/iaas/databaseapi/commands.go` に実装し、api 層の操作 (`iaas.DatabaseOp` の `Create` / `Update`) を直接呼び出します。`create` は作成リクエストにパスワードという秘密情報を含むため、`--request` は保護したファイルまたは標準入力に限定する方針 ([ADR 0070](../adr/0070-service-endpoint-gateway-create-input.md)) に従い、個別フラグと `--request` JSON の両経路を設けるためです。`update` もパスワードを含む JSON を受け付けるため、同じ経路に限定します。
+`create` と `update` は設定で `handwritten_input` を指定し、入力の型 `CreateInput` / `UpdateInput` を `internal/iaas/databaseapi/create.go` と `update.go` に手書きします。生成される `core.Command` の構成は `internal/kmsapi` と同じです。api 層の操作 (`iaas.DatabaseOp` の `Create` / `Update`) は、生成される API interface 経由で直接呼び出します。`create` は作成リクエストにパスワードという秘密情報を含むため、`--request` は保護したファイルまたは標準入力に限定する方針 ([ADR 0070](../adr/0070-service-endpoint-gateway-create-input.md)) に従い、個別フラグと `--request` JSON の両経路を設けるためです。`update` もパスワードを含む JSON を受け付けるため、同じ経路に限定します。
 
 api 層の操作を直接呼び出す理由は次のとおりです。
 
@@ -29,7 +29,7 @@ api 層の操作を直接呼び出す理由は次のとおりです。
 - service 層の create / update には、入力をサイレントに置き換える挙動がありました。create はリクエストの `DatabaseType` を検証せずに既定値へ置き換え、update は読み取った現在値をそのまま更新リクエストに組み込みます。現在値のパスワードがマスク済み (`********`)、`DatabaseType` が表示用の値 (`MariaDB` など) で、どちらも API に受け付けられません ([sacloud-sdk-go #320](https://github.com/sacloud/sacloud-sdk-go/issues/320))。api 層の操作は入力をそのまま送るため、この種の置き換えは起こりません。
 - service 層の `UpdateRequest.Validate()` は `Backupv2Weekdays` 未指定時に panic する不具合がありました ([sacloud-sdk-go #319](https://github.com/sacloud/sacloud-sdk-go/issues/319))。api 層の操作はこの検証を経由しないため、CLI が入力を検証します。
 
-生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/iaas/databaseapi/commands_test.go` で、CLI 登録とヘルプは `internal/cli/database_test.go` で確認します。
+生成コードを直接編集せず、設定を変更して再生成します。入力の型の `Request` と `Call` は `internal/iaas/databaseapi/commands_test.go` で、値を設定して直接呼び出して確認します。kong を経由するテストは置きません。
 
 ## 入力
 
@@ -112,7 +112,7 @@ update は送信した内容で設定が置き換わるため、シナリオは 
 
 sakumock は v0.13.0 に database サーバーを含みません。そのため、sakumock パッケージ本体の database 対応を待たずに、ADR 0006 に従って `internal/sakumock/iaas` に公開 `APICaller` モックの Database 操作を実装しています。モックは必要な操作に限って find、read、delete、boot (PUT /power)、shutdown (DELETE /power)、reset、モニタリング系 (cpu / disk / interface / database)、list-parameter を再現します。
 
-`internal/cli/database_test.go` の `TestIaaSDatabaseCommandsThroughNewAPIWithSakumock` はモックを `databaseapi.NewAPI` に接続します。CLI から生成コマンド、NewAPI、SDK の DatabaseOp、caller までの経路を確認します。応答とエラーも同じテストで確認します。手書き処理の単体テストは `internal/iaas/databaseapi/commands_test.go` にあります。CLI 登録とヘルプも `internal/cli/database_test.go` で確認します。
+手書き処理 (入力の検証、リクエストの組み立て、秘密情報の読み込み、api 層の呼び出し) の単体テストは `internal/iaas/databaseapi/commands_test.go` にあります。CLI から生成コマンド、NewAPI、SDK の DatabaseOp、caller までの経路は、ライブ E2E のシナリオ (`test/e2e/database`) で確認します。
 
 ## 参考資料
 
