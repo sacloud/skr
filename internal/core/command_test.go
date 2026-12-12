@@ -26,6 +26,7 @@ import (
 
 // testOperation は、Command の呼び出し順を確認するための入力です。
 type testOperation struct {
+	NoRequestJSON
 	requestErr error
 	callErr    error
 	result     any
@@ -90,13 +91,13 @@ func TestRequestFlagDecodeRequest(t *testing.T) {
 
 	t.Run("未指定なら何もしない", func(t *testing.T) {
 		var got request
-		decoded, err := RequestFlag{}.DecodeRequest(&got, true)
+		decoded, err := PlainRequestFlag{}.DecodeRequest(&got, true)
 		require.NoError(t, err)
 		require.False(t, decoded)
 	})
 	t.Run("JSON をデコードする", func(t *testing.T) {
 		var got request
-		decoded, err := RequestFlag{Request: new(`{"Name":"x"}`)}.DecodeRequest(&got, false)
+		decoded, err := PlainRequestFlag{Request: new(`{"Name":"x"}`)}.DecodeRequest(&got, false)
 		require.NoError(t, err)
 		require.True(t, decoded)
 		require.Equal(t, "x", got.Name)
@@ -105,45 +106,45 @@ func TestRequestFlagDecodeRequest(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "request.json")
 		require.NoError(t, os.WriteFile(path, []byte(`{"Name":"file"}`), 0o600))
 		var got request
-		decoded, err := RequestFlag{Request: new("@" + path)}.DecodeRequest(&got, false)
+		decoded, err := PlainRequestFlag{Request: new("@" + path)}.DecodeRequest(&got, false)
 		require.NoError(t, err)
 		require.True(t, decoded)
 		require.Equal(t, "file", got.Name)
 	})
 	t.Run("個別フラグとの併用はエラー", func(t *testing.T) {
 		var got request
-		_, err := RequestFlag{Request: new(`{}`)}.DecodeRequest(&got, true)
+		_, err := PlainRequestFlag{Request: new(`{}`)}.DecodeRequest(&got, true)
 		require.ErrorContains(t, err, "併用できません")
 	})
 	t.Run("API リクエストにないフィールドはエラー", func(t *testing.T) {
 		var got request
-		_, err := RequestFlag{Request: new(`{"Name":"x","Unknown":"value"}`)}.DecodeRequest(&got, false)
+		_, err := PlainRequestFlag{Request: new(`{"Name":"x","Unknown":"value"}`)}.DecodeRequest(&got, false)
 		require.ErrorContains(t, err, `"Unknown"`)
 		// 回避方法をエラーメッセージで案内します
 		require.ErrorContains(t, err, "--allow-unknown-fields")
 	})
 	t.Run("--allow-unknown-fields を指定すると無視する", func(t *testing.T) {
 		var got request
-		decoded, err := RequestFlag{Request: new(`{"Name":"x","ID":1}`), AllowUnknownFields: true}.DecodeRequest(&got, false)
+		decoded, err := PlainRequestFlag{Request: new(`{"Name":"x","ID":1}`), AllowUnknownFields: true}.DecodeRequest(&got, false)
 		require.NoError(t, err)
 		require.True(t, decoded)
 		require.Equal(t, "x", got.Name)
 	})
 	t.Run("--allow-unknown-fields だけの指定はエラー", func(t *testing.T) {
 		var got request
-		_, err := RequestFlag{AllowUnknownFields: true}.DecodeRequest(&got, false)
+		_, err := PlainRequestFlag{AllowUnknownFields: true}.DecodeRequest(&got, false)
 		require.ErrorContains(t, err, "--request と併せて")
 	})
 	t.Run("JSON の後ろの余分なデータはエラー", func(t *testing.T) {
 		var got request
-		_, err := RequestFlag{Request: new(`{"Name":"x"} {"Name":"y"}`)}.DecodeRequest(&got, false)
+		_, err := PlainRequestFlag{Request: new(`{"Name":"x"} {"Name":"y"}`)}.DecodeRequest(&got, false)
 		require.ErrorContains(t, err, "余分なデータ")
 	})
 	t.Run("読み込めないファイルと不正な JSON はエラー", func(t *testing.T) {
 		var got request
-		_, err := RequestFlag{Request: new("@/nonexistent/request.json")}.DecodeRequest(&got, false)
+		_, err := PlainRequestFlag{Request: new("@/nonexistent/request.json")}.DecodeRequest(&got, false)
 		require.ErrorContains(t, err, "read request file")
-		_, err = RequestFlag{Request: new("{")}.DecodeRequest(&got, false)
+		_, err = PlainRequestFlag{Request: new("{")}.DecodeRequest(&got, false)
 		require.ErrorContains(t, err, "decode request JSON")
 	})
 }
@@ -206,7 +207,7 @@ func TestRequestFlagDecodeAdjustedRequest(t *testing.T) {
 	t.Run("加工後の JSON をデコードする", func(t *testing.T) {
 		var destination struct{ Name string }
 
-		decoded, err := RequestFlag{Request: &input}.DecodeAdjustedRequest(adjust, &destination, false)
+		decoded, err := PlainRequestFlag{Request: &input}.DecodeAdjustedRequest(adjust, &destination, false)
 
 		require.NoError(t, err)
 		require.True(t, decoded)
@@ -217,7 +218,7 @@ func TestRequestFlagDecodeAdjustedRequest(t *testing.T) {
 		failure := errors.New("adjust failed")
 		var destination struct{ Name string }
 
-		_, err := RequestFlag{Request: &input}.DecodeAdjustedRequest(func(string) (string, error) { return "", failure }, &destination, false)
+		_, err := PlainRequestFlag{Request: &input}.DecodeAdjustedRequest(func(string) (string, error) { return "", failure }, &destination, false)
 
 		require.ErrorIs(t, err, failure)
 	})
@@ -225,7 +226,7 @@ func TestRequestFlagDecodeAdjustedRequest(t *testing.T) {
 	t.Run("--request がなければ加工しない", func(t *testing.T) {
 		var destination struct{ Name string }
 
-		decoded, err := RequestFlag{}.DecodeAdjustedRequest(func(string) (string, error) {
+		decoded, err := PlainRequestFlag{}.DecodeAdjustedRequest(func(string) (string, error) {
 			t.Fatal("adjust が呼ばれました")
 			return "", nil
 		}, &destination, true)
@@ -258,7 +259,7 @@ func TestCustomRequestFlagDecodeRequest(t *testing.T) {
 	t.Run("指定した処理でデコードする", func(t *testing.T) {
 		var destination string
 
-		decoded, err := CustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, false)
+		decoded, err := PlainCustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, false)
 
 		require.NoError(t, err)
 		require.True(t, decoded)
@@ -269,7 +270,7 @@ func TestCustomRequestFlagDecodeRequest(t *testing.T) {
 		var destination string
 		adjust := func(value string) (string, error) { return "adjusted:" + value, nil }
 
-		decoded, err := CustomRequestFlag{Request: &input}.DecodeAdjustedRequest(adjust, decode, &destination, false)
+		decoded, err := PlainCustomRequestFlag{Request: &input}.DecodeAdjustedRequest(adjust, decode, &destination, false)
 
 		require.NoError(t, err)
 		require.True(t, decoded)
@@ -279,10 +280,10 @@ func TestCustomRequestFlagDecodeRequest(t *testing.T) {
 	t.Run("個別フラグとの併用を拒否する", func(t *testing.T) {
 		var destination string
 
-		_, err := CustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, true)
+		_, err := PlainCustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, true)
 		require.ErrorContains(t, err, "併用できません")
 
-		_, err = CustomRequestFlag{Request: &input}.DecodeAdjustedRequest(nil, decode, &destination, true)
+		_, err = PlainCustomRequestFlag{Request: &input}.DecodeAdjustedRequest(nil, decode, &destination, true)
 		require.ErrorContains(t, err, "併用できません")
 		require.Empty(t, destination)
 	})
@@ -290,7 +291,7 @@ func TestCustomRequestFlagDecodeRequest(t *testing.T) {
 	t.Run("--request がなければデコードしない", func(t *testing.T) {
 		var destination string
 
-		decoded, err := CustomRequestFlag{}.DecodeRequest(decode, &destination, true)
+		decoded, err := PlainCustomRequestFlag{}.DecodeRequest(decode, &destination, true)
 
 		require.NoError(t, err)
 		require.False(t, decoded)

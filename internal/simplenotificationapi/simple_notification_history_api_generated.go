@@ -31,6 +31,7 @@ func NewHistoryCommands(runtime core.Runtime, factory HistoryAPIFactory) History
 
 // HistoryListInput は List の入力です。
 type HistoryListInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -46,6 +47,7 @@ func (in HistoryListInput) Call(ctx context.Context, api HistoryAPI, _ core.NoRe
 // HistoryReadInput は Read の入力です。
 type HistoryReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"参照する通知履歴 ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

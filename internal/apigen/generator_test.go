@@ -41,11 +41,11 @@ func TestGenerate(t *testing.T) {
 				Handwritten:  true,
 			},
 			{
-				Name:         "Search",
-				CommandName:  "search",
-				Help:         "Search with generated flags.",
-				Method:       "SearchWithContext",
-				RequestType:  "swytch.FindRequest",
+				Name:        "Search",
+				CommandName: "search",
+				Help:        "Search with generated flags.",
+				Method:      "SearchWithContext",
+				RequestType: "swytch.FindRequest", RequestInput: "plain",
 				ResponseType: "[]string",
 				Flags: []Flag{
 					{Name: "zone", Field: "Zone", Type: "string", Help: "Target `zone`.", Required: true},
@@ -54,11 +54,11 @@ func TestGenerate(t *testing.T) {
 				},
 			},
 			{
-				Name:             "Delete",
-				CommandName:      "delete",
-				Help:             "Delete a switch.",
-				Method:           "DeleteWithContext",
-				RequestType:      "swytch.DeleteRequest",
+				Name:        "Delete",
+				CommandName: "delete",
+				Help:        "Delete a switch.",
+				Method:      "DeleteWithContext",
+				RequestType: "swytch.DeleteRequest", RequestInput: "plain",
 				RequestValidator: "ValidateDeleteRequest",
 			},
 			{
@@ -118,10 +118,10 @@ func TestGenerateIaaSDerivesFixedTypeNames(t *testing.T) {
 		Package:  "exampleapi",
 		Resource: "Example",
 		Operations: []Operation{{
-			Name:         "List",
-			Help:         "一覧を表示します。",
-			Method:       "List",
-			RequestType:  "ListParams",
+			Name:        "List",
+			Help:        "一覧を表示します。",
+			Method:      "List",
+			RequestType: "ListParams", RequestInput: "plain",
 			ResponseType: "[]string",
 		}},
 	}
@@ -149,10 +149,10 @@ func TestGenerateOgenDerivesTypeNamesFromPrefix(t *testing.T) {
 			"example": "github.com/example/sdk/api/schedule",
 		},
 		Operations: []Operation{{
-			Name:         "List",
-			Help:         "一覧を表示します。",
-			Method:       "List",
-			RequestType:  "example.ListParams",
+			Name:        "List",
+			Help:        "一覧を表示します。",
+			Method:      "List",
+			RequestType: "example.ListParams", RequestInput: "plain",
 			ResponseType: "[]example.Item",
 		}},
 	}
@@ -223,7 +223,7 @@ func TestGenerateFileOnlyRequestInput(t *testing.T) {
 		Package: "exampleapi", Resource: "Example",
 		Operations: []Operation{{
 			Name: "Create", Help: "作成します。",
-			Method: "Create", RequestType: "CreateRequest", RequestFileOnly: true,
+			Method: "Create", RequestType: "CreateRequest", RequestInput: "protected",
 		}},
 	}
 	source, err := Generate(config, ModeIaaS)
@@ -244,7 +244,7 @@ func TestGenerateFileOnlyRequestInput(t *testing.T) {
 	config.Operations[0].RequestType = ""
 	err = config.Validate(ModeIaaS)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "request_file_only requires request_type")
+	require.Contains(t, err.Error(), "request_input requires a generated --request flag")
 
 	config.Operations[0].RequestType = "CreateRequest"
 	for _, test := range []struct {
@@ -252,7 +252,6 @@ func TestGenerateFileOnlyRequestInput(t *testing.T) {
 		change func(*Operation)
 	}{
 		{"optional", func(op *Operation) { op.RequestOptional = true }},
-		{"handwritten", func(op *Operation) { op.Handwritten = true }},
 		{"flags", func(op *Operation) { op.Flags = []Flag{{Name: "name", Field: "Name", Type: "string"}} }},
 		{"repeated flags", func(op *Operation) { op.RepeatedFlags = []RepeatedFlag{{Name: "item", Field: "Item"}} }},
 	} {
@@ -262,7 +261,7 @@ func TestGenerateFileOnlyRequestInput(t *testing.T) {
 			test.change(&copyConfig.Operations[0])
 			err := copyConfig.Validate(ModeIaaS)
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "request_file_only cannot be combined")
+			require.Contains(t, err.Error(), "request_input protected cannot be combined")
 		})
 	}
 }
@@ -272,7 +271,7 @@ func TestGenerateZoneValidation(t *testing.T) {
 		Package: "exampleapi", Resource: "Example",
 		Operations: []Operation{{
 			Name: "Create", Help: "作成します。",
-			Method: "Create", RequestType: "CreateRequest", ValidateZone: true,
+			Method: "Create", RequestType: "CreateRequest", RequestInput: "plain", ValidateZone: true,
 			RequestValidator: "ValidateCreateRequest", RequestTransform: "TransformCreateRequest",
 			Flags: []Flag{{Name: "zone", Field: "Zone", Type: "string", Help: "対象ゾーンです。"}},
 		}},
@@ -305,7 +304,7 @@ func TestGenerateZoneValidation(t *testing.T) {
 }
 
 func TestValidateZoneSetting(t *testing.T) {
-	base := `{"package":"exampleapi","resource":"Example","operations":[{"name":"Find","help":"検索します。","method":"Find","request_type":"FindRequest","validate_zone":true}]}`
+	base := `{"package":"exampleapi","resource":"Example","operations":[{"name":"Find","help":"検索します。","method":"Find","request_type":"FindRequest","request_input":"plain","validate_zone":true}]}`
 	for _, test := range []struct {
 		name   string
 		change func(*Config)
@@ -382,7 +381,7 @@ func TestGenerateNoRequestFlagSuppressesRequestButKeepsFlags(t *testing.T) {
 	}
 	for _, notWant := range []string{
 		"Request *string",
-		"RequestFlag",
+		"PlainRequestFlag",
 		"DecodeRequest(",
 		// repeated flags は transform に委ね、直接代入しない (通常経路と同じ契約)
 		"request.Items =",
@@ -412,10 +411,10 @@ func TestValidateNoRequestFlagConstraints(t *testing.T) {
 		},
 		Operations: []Operation{
 			{
-				Name:          "List",
-				Help:          "一覧を表示します。",
-				Method:        "List",
-				RequestType:   "example.ListParams",
+				Name:        "List",
+				Help:        "一覧を表示します。",
+				Method:      "List",
+				RequestType: "example.ListParams", RequestInput: "plain",
 				NoRequestFlag: true,
 				Flags: []Flag{
 					{Name: "page", Field: "Page", Type: "int", Help: "ページ番号。"},
@@ -440,9 +439,9 @@ func TestValidateNoRequestFlagConstraints(t *testing.T) {
 			wantErr: "no_request_flag cannot be combined with handwritten",
 		},
 		{
-			name:    "request_file_only と併用",
-			mutate:  func(c *Config) { c.Operations[0].RequestFileOnly = true },
-			wantErr: "no_request_flag cannot be combined with request_file_only",
+			name:    "request_input と併用",
+			mutate:  func(c *Config) { c.Operations[0].RequestInput = "plain" },
+			wantErr: "request_input requires a generated --request flag",
 		},
 		{
 			name: "request_input_transform と併用",
@@ -480,10 +479,10 @@ func TestGenerateOptionalRequest(t *testing.T) {
 		},
 		Operations: []Operation{
 			{
-				Name:            "List",
-				Help:            "List resources.",
-				Method:          "List",
-				RequestType:     "example.ListParams",
+				Name:        "List",
+				Help:        "List resources.",
+				Method:      "List",
+				RequestType: "example.ListParams", RequestInput: "plain",
 				RequestByValue:  true,
 				RequestOptional: true,
 				ResponseType:    "[]example.Resource",
@@ -508,10 +507,10 @@ func TestGenerateValueRequestAndPositionalArguments(t *testing.T) {
 		},
 		Operations: []Operation{
 			{
-				Name:           "Update",
-				Help:           "更新します。",
-				Method:         "Update",
-				RequestType:    "example.UpdateRequest",
+				Name:        "Update",
+				Help:        "更新します。",
+				Method:      "Update",
+				RequestType: "example.UpdateRequest", RequestInput: "plain",
 				RequestByValue: true,
 				ResponseType:   "*example.Item",
 				Arguments: []Argument{
@@ -567,7 +566,7 @@ func TestGenerateTimeFlag(t *testing.T) {
 			Name:        "MonitorRouter",
 			Help:        "取得します。",
 			Method:      "MonitorRouterWithContext",
-			RequestType: "MonitorRouterRequest",
+			RequestType: "MonitorRouterRequest", RequestInput: "plain",
 			Flags: []Flag{
 				{Name: "zone", Field: "Zone", Type: "string", Help: "Zone.", Required: true},
 				{Name: "id", Field: "ID", Type: "int64", Help: "ID.", Required: true, Conversion: "types.ID"},
@@ -594,7 +593,7 @@ func TestGenerateTimeFlag(t *testing.T) {
 			Name:        "MonitorRouter",
 			Help:        "取得します。",
 			Method:      "MonitorRouterWithContext",
-			RequestType: "MonitorRouterRequest",
+			RequestType: "MonitorRouterRequest", RequestInput: "plain",
 			Flags: []Flag{
 				{Name: "zone", Field: "Zone", Type: "string", Help: "Zone.", Required: true},
 			},
@@ -612,7 +611,7 @@ func TestGenerateTimeFlag(t *testing.T) {
 			Name:        "ListHistories",
 			Help:        "履歴を一覧表示します。",
 			Method:      "ListHistories",
-			RequestType: "ListHistoriesRequest",
+			RequestType: "ListHistoriesRequest", RequestInput: "plain",
 			Arguments: []Argument{
 				{Name: "starts-at", Field: "StartsAt", Type: "*time.Time", Help: "開始日時。"},
 			},
@@ -707,8 +706,8 @@ func TestValidateRejectsUnsupportedFlagsAndDuplicateNames(t *testing.T) {
 				Name:        "Find",
 				Help:        "Find.",
 				Method:      "FindWithContext",
-				RequestType: "FindRequest",
-				Flags:       []Flag{{Name: "zone", Field: "Zone", Type: "[]int", Help: "Zone."}},
+				RequestType: "FindRequest", RequestInput: "plain",
+				Flags: []Flag{{Name: "zone", Field: "Zone", Type: "[]int", Help: "Zone."}},
 			},
 		},
 	}
@@ -787,7 +786,7 @@ func TestResolveProducesDistinctGeneratedTypeNames(t *testing.T) {
 			Name:        "List",
 			Help:        "一覧を表示します。",
 			Method:      "List",
-			RequestType: "ListParams",
+			RequestType: "ListParams", RequestInput: "plain",
 		},
 		{
 			Name:        "UpdateSecret",
@@ -834,7 +833,7 @@ func TestResolveProducesDistinctGeneratedTypeNames(t *testing.T) {
 
 func TestValidateModeSpecificPrefixRules(t *testing.T) {
 	operations := []Operation{{
-		Name: "List", Help: "一覧を表示します。", Method: "List", RequestType: "ListParams",
+		Name: "List", Help: "一覧を表示します。", Method: "List", RequestType: "ListParams", RequestInput: "plain",
 	}}
 
 	t.Run("IaaS rejects command_prefix", func(t *testing.T) {
@@ -910,7 +909,7 @@ func transformTestConfig() Config {
 		Package: "exampleapi", Resource: "Example",
 		Operations: []Operation{{
 			Name: "Create", Help: "作成します。",
-			Method: "Create", RequestType: "CreateRequest", RequestTransform: "TransformCreateRequest",
+			Method: "Create", RequestType: "CreateRequest", RequestInput: "plain", RequestTransform: "TransformCreateRequest",
 			RequestValidator: "ValidateCreateRequest",
 			Flags:            []Flag{{Name: "name", Field: "Name", Type: "string", Required: true, Help: "名前です。"}},
 			RepeatedFlags:    []RepeatedFlag{{Name: "item", Field: "Items", Help: "繰り返し指定します。"}},
@@ -1021,6 +1020,35 @@ func TestValidateRequestTransform(t *testing.T) {
 			err := config.Validate(ModeIaaS)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), test.want)
+		})
+	}
+}
+
+func TestValidateRequiresRequestInputDeclaration(t *testing.T) {
+	base := Config{
+		Package: "exampleapi", Resource: "Example",
+		Operations: []Operation{{
+			Name: "Create", Help: "作成します。",
+			Method: "Create", RequestType: "CreateRequest", RequestInput: "plain",
+		}},
+	}
+	require.NoError(t, base.Validate(ModeIaaS))
+
+	for _, test := range []struct {
+		name  string
+		value string
+	}{
+		{"省略", ""},
+		{"未知の値", "public"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			config := base
+			config.Operations = []Operation{base.Operations[0]}
+			config.Operations[0].RequestInput = test.value
+
+			err := config.Validate(ModeIaaS)
+
+			require.ErrorContains(t, err, `request_input must be "plain" or "protected"`)
 		})
 	}
 }

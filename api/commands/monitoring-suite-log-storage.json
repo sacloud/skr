@@ -76,6 +76,7 @@
       "help": "ログストレージを作成します。KMS キーやサービスプリンシパルの指定など、フラグにない項目は --request JSON で指定できます。",
       "method": "Create",
       "request_type": "monitoringsuite.LogStorageCreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.LogStorage",
       "flags": [
@@ -138,6 +139,7 @@
       "help": "ログストレージを部分更新します。指定した項目だけをリクエストに含めます。",
       "method": "Update",
       "request_type": "monitoringsuite.LogStorageUpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.LogStorage",
       "arguments": [

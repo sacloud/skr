@@ -53,6 +53,7 @@ func NewAlertProjectCommands(runtime core.Runtime, factory AlertProjectAPIFactor
 type AlertProjectListInput struct {
 	Count *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -67,7 +68,7 @@ func (in AlertProjectListInput) Call(ctx context.Context, api AlertProjectAPI, _
 
 // AlertProjectCreateInput は Create の入力です。
 type AlertProjectCreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"必須: アラートプロジェクト名。\""
 	Description *string "name:\"description\" help:\"任意: 説明。\""
 }
@@ -107,6 +108,7 @@ func (in AlertProjectCreateInput) Call(ctx context.Context, api AlertProjectAPI,
 // AlertProjectReadInput は Read の入力です。
 type AlertProjectReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"読み取るアラートプロジェクトのリソース ID。list-alert-projects の出力にある ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -122,7 +124,7 @@ func (in AlertProjectReadInput) Call(ctx context.Context, api AlertProjectAPI, _
 // AlertProjectUpdateInput は Update の入力です。
 type AlertProjectUpdateInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"更新するアラートプロジェクトのリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"任意: 更新後のアラートプロジェクト名。省略するとリクエストに含まれません。\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 }
@@ -159,6 +161,7 @@ func (in AlertProjectUpdateInput) Call(ctx context.Context, api AlertProjectAPI,
 // AlertProjectDeleteInput は Delete の入力です。
 type AlertProjectDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除するアラートプロジェクトのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -175,6 +178,7 @@ func (in AlertProjectDeleteInput) Call(ctx context.Context, api AlertProjectAPI,
 type AlertProjectReadHistoryInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	HistoryID uuid.UUID "arg:\"\" name:\"history-id\" help:\"読み取る履歴の UID。list-alert-project-histories の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

@@ -33,6 +33,7 @@ func NewIAMRoleCommands(runtime core.Runtime, factory IAMRoleAPIFactory) IAMRole
 type IAMRoleListInput struct {
 	Page    *int "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -48,6 +49,7 @@ func (in IAMRoleListInput) Call(ctx context.Context, api IAMRoleAPI, _ core.NoRe
 // IAMRoleReadInput は Read の入力です。
 type IAMRoleReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"読み取る IAM ロール ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

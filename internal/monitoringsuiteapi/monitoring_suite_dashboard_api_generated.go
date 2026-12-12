@@ -44,6 +44,7 @@ func NewDashboardProjectCommands(runtime core.Runtime, factory DashboardProjectA
 type DashboardProjectListInput struct {
 	Count *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -58,7 +59,7 @@ func (in DashboardProjectListInput) Call(ctx context.Context, api DashboardProje
 
 // DashboardProjectCreateInput は Create の入力です。
 type DashboardProjectCreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"必須: ダッシュボードプロジェクト名。\""
 	Description *string "name:\"description\" help:\"必須: 説明。\""
 }
@@ -101,6 +102,7 @@ func (in DashboardProjectCreateInput) Call(ctx context.Context, api DashboardPro
 // DashboardProjectReadInput は Read の入力です。
 type DashboardProjectReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"読み取るダッシュボードプロジェクトのリソース ID。list-dashboard-projects の出力にある ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -116,7 +118,7 @@ func (in DashboardProjectReadInput) Call(ctx context.Context, api DashboardProje
 // DashboardProjectUpdateInput は Update の入力です。
 type DashboardProjectUpdateInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"更新するダッシュボードプロジェクトのリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"任意: 更新後のダッシュボードプロジェクト名。省略するとリクエストに含まれません。\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 }
@@ -153,6 +155,7 @@ func (in DashboardProjectUpdateInput) Call(ctx context.Context, api DashboardPro
 // DashboardProjectDeleteInput は Delete の入力です。
 type DashboardProjectDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除するダッシュボードプロジェクトのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

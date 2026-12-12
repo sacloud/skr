@@ -86,6 +86,7 @@ type ProcessConfigurationCommands struct {
 
 // ProcessListInput は実行設定の一覧を表示します。
 type ProcessListInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証します。この操作は API リクエストを持ちません。
@@ -112,6 +113,7 @@ func (in ProcessListInput) Call(ctx context.Context, svc *eventbusapi.Service, _
 
 // ProcessReadInput は ID を指定して実行設定を表示します。
 type ProcessReadInput struct {
+	core.NoRequestJSON
 	ID string `arg:"" name:"id" help:"表示する実行設定 ID。skr eventbus process-configuration list の出力で確認できます。"`
 }
 
@@ -135,6 +137,7 @@ func (in ProcessReadInput) Call(ctx context.Context, svc *eventbusapi.Service, r
 
 // ProcessCreateInput は宛先別の個別入力で実行設定を作成します。
 type ProcessCreateInput struct {
+	core.NoRequestJSON
 	Name        string  `required:"" help:"実行設定の名前。"`
 	Description *string `help:"説明。空文字列は null として送信します。"`
 	Destination string  `required:"" help:"ジョブの宛先。simplenotification、simplemq、autoscale のいずれか。"`
@@ -178,6 +181,7 @@ func (in ProcessCreateInput) Call(ctx context.Context, svc *eventbusapi.Service,
 
 // ProcessUpdateInput は指定した項目だけを変更して実行設定を更新します。
 type ProcessUpdateInput struct {
+	core.NoRequestJSON
 	ID          string  `arg:"" name:"id" help:"更新する実行設定 ID。skr eventbus process-configuration list の出力で確認できます。"`
 	Name        *string `help:"新しい名前。未指定のときは現状維持します。"`
 	Description *string `help:"新しい説明。未指定のときは現状維持します。空文字列はそのまま送信します (作成時と異なり null にはなりません)。"`
@@ -221,6 +225,7 @@ func (in ProcessUpdateInput) Call(ctx context.Context, svc *eventbusapi.Service,
 
 // ProcessDeleteInput は ID を指定して実行設定を削除します。
 type ProcessDeleteInput struct {
+	core.NoRequestJSON
 	ID string `arg:"" name:"id" help:"削除する実行設定 ID。skr eventbus process-configuration list の出力で確認できます。"`
 }
 
@@ -237,6 +242,7 @@ func (in ProcessDeleteInput) Call(ctx context.Context, svc *eventbusapi.Service,
 // ProcessSetSecretInput は実行設定へ secret を登録します。
 // 入力はファイルまたは標準入力のみで、インライン指定は行いません。
 type ProcessSetSecretInput struct {
+	core.NoRequestJSON
 	ID         string `arg:"" name:"id" help:"secret を登録する実行設定 ID。skr eventbus process-configuration list の出力で確認できます。"`
 	SecretFile string `name:"secret-file" required:"" help:"secret の JSON。@path で保護したファイル、- で標準入力から読み込みます。SimpleMQ 宛先は {\"APIKey\":\"...\"}、それ以外は {\"AccessToken\":\"...\",\"AccessTokenSecret\":\"...\"} の形式です。"`
 }
@@ -281,6 +287,7 @@ type ScheduleCommands struct {
 
 // ScheduleListInput はスケジュールの一覧を表示します。
 type ScheduleListInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証します。この操作は API リクエストを持ちません。
@@ -307,6 +314,7 @@ func (in ScheduleListInput) Call(ctx context.Context, svc *eventbusapi.Service, 
 
 // ScheduleReadInput は ID を指定してスケジュールを表示します。
 type ScheduleReadInput struct {
+	core.NoRequestJSON
 	ID string `arg:"" name:"id" help:"表示するスケジュール ID。skr eventbus schedule list の出力で確認できます。"`
 }
 
@@ -330,6 +338,7 @@ func (in ScheduleReadInput) Call(ctx context.Context, svc *eventbusapi.Service, 
 
 // ScheduleCreateInput は実行モード (間隔または Crontab) を指定してスケジュールを作成します。
 type ScheduleCreateInput struct {
+	core.NoRequestJSON
 	Name                   string  `required:"" help:"スケジュールの名前。"`
 	Description            *string `help:"説明。空文字列は null として送信します。"`
 	ProcessConfigurationID string  `required:"" help:"実行する実行設定の ID。skr eventbus process-configuration list の出力で確認できます。"`
@@ -373,6 +382,7 @@ func (in ScheduleCreateInput) Call(ctx context.Context, svc *eventbusapi.Service
 
 // ScheduleUpdateInput は指定した項目だけを変更してスケジュールを更新します。
 type ScheduleUpdateInput struct {
+	core.NoRequestJSON
 	ID                     string  `arg:"" name:"id" help:"更新するスケジュール ID。skr eventbus schedule list の出力で確認できます。"`
 	Name                   *string `help:"新しい名前。未指定のときは現状維持します。"`
 	Description            *string `help:"新しい説明。未指定のときは現状維持します。空文字列はそのまま送信します (作成時と異なり null にはなりません)。"`
@@ -416,6 +426,7 @@ func (in ScheduleUpdateInput) Call(ctx context.Context, svc *eventbusapi.Service
 
 // ScheduleDeleteInput は ID を指定してスケジュールを削除します。
 type ScheduleDeleteInput struct {
+	core.NoRequestJSON
 	ID string `arg:"" name:"id" help:"削除するスケジュール ID。skr eventbus schedule list の出力で確認できます。"`
 }
 
@@ -440,6 +451,7 @@ type TriggerCommands struct {
 
 // TriggerListInput はトリガーの一覧を表示します。
 type TriggerListInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証します。この操作は API リクエストを持ちません。
@@ -466,6 +478,7 @@ func (in TriggerListInput) Call(ctx context.Context, svc *eventbusapi.Service, _
 
 // TriggerReadInput は ID を指定してトリガーを表示します。
 type TriggerReadInput struct {
+	core.NoRequestJSON
 	ID string `arg:"" name:"id" help:"表示するトリガー ID。skr eventbus trigger list の出力で確認できます。"`
 }
 
@@ -489,6 +502,7 @@ func (in TriggerReadInput) Call(ctx context.Context, svc *eventbusapi.Service, r
 
 // TriggerCreateInput は反復可能な --type と --condition でトリガーを作成します。
 type TriggerCreateInput struct {
+	core.NoRequestJSON
 	Name                   string   `required:"" help:"トリガーの名前。"`
 	Description            *string  `help:"説明。空文字列は null として送信します。"`
 	Source                 string   `required:"" help:"送信元イベントの URI。//eventbus.sakura.ad.jp/eventlog または //eventbus.sakura.ad.jp/monitoringsuite/alert のいずれか。"`
@@ -530,6 +544,7 @@ func (in TriggerCreateInput) Call(ctx context.Context, svc *eventbusapi.Service,
 
 // TriggerUpdateInput は指定した項目だけを変更してトリガーを更新します。
 type TriggerUpdateInput struct {
+	core.NoRequestJSON
 	ID                     string   `arg:"" name:"id" help:"更新するトリガー ID。skr eventbus trigger list の出力で確認できます。"`
 	Name                   *string  `help:"新しい名前。未指定のときは現状維持します。"`
 	Description            *string  `help:"新しい説明。未指定のときは現状維持します。空文字列はそのまま送信します (作成時と異なり null にはなりません)。"`
@@ -571,6 +586,7 @@ func (in TriggerUpdateInput) Call(ctx context.Context, svc *eventbusapi.Service,
 
 // TriggerDeleteInput は ID を指定してトリガーを削除します。
 type TriggerDeleteInput struct {
+	core.NoRequestJSON
 	ID string `arg:"" name:"id" help:"削除するトリガー ID。skr eventbus trigger list の出力で確認できます。"`
 }
 

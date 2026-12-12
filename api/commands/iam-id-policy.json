@@ -18,6 +18,7 @@
       "help": "組織の ID ポリシー全体を置き換えます。変更前に read-organization で現在の設定を保存してください。",
       "method": "UpdateOrganizationIdPolicy",
       "request_type": "[]v1.IdPolicy",
+      "request_input": "plain",
       "request_by_value": true,
       "request_help": "組織の ID ポリシー全体を表す JSON 配列。直接指定するか @path.json で読み込みます。既存設定全体を置き換えるため、更新前に read-organization で確認してください。",
       "response_type": "[]v1.IdPolicy",

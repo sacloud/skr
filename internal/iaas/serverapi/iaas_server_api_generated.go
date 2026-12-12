@@ -47,12 +47,12 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: skr iaas-api server find --zone is1b --name example\""
-	Names            *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Count            *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From             *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: skr iaas-api server find --zone is1b --name example\""
+	Names                 *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Count                 *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From                  *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -105,9 +105,9 @@ func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (an
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (作成結果の数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: サーバ ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (作成結果の数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: サーバ ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -151,25 +151,25 @@ func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (an
 
 // CreateInput は Create の入力です。
 type CreateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)、Name、CPU、MemoryGB。CPU と MemoryGB は対象ゾーンで利用可能なプランを指定します。Tags は文字列配列です。Disks、NetworkInterfaces などの複雑な構成や、その他の API フィールドも指定できます。Disks の SourceDiskID、SourceArchiveID、EncryptionAlgorithm、KMSKeyID と、NetworkInterfaces の PacketFilterID も JSON で指定できます。PacketFilterID は作成した NIC に適用します。BootAfterCreate=true の場合は作成後に起動します。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"Name\\\":\\\"example\\\",\\\"CPU\\\":1,\\\"MemoryGB\\\":1,\\\"Tags\\\":[\\\"tutorial\\\"]}'\""
-	Zone             *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
-	Name             *string   "name:\"name\" help:\"必須: サーバ名。\""
-	CPU              *int      "name:\"cpu\" help:\"必須: 仮想コア数。MemoryGB と対象ゾーンで利用可能なプランの組み合わせを指定してください。\""
-	MemoryGB         *int      "name:\"memory-gb\" help:\"必須: メモリ容量 (GB)。CPU と対象ゾーンで利用可能なプランの組み合わせを指定してください。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Description      *string   "name:\"description\" help:\"任意: サーバの説明 (最大512文字)。\""
-	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
-	GPU              *int      "name:\"gpu\" help:\"任意: GPU 数。\""
-	GPUModel         *string   "name:\"gpu-model\" help:\"任意: GPU モデル。\""
-	CPUModel         *string   "name:\"cpu-model\" help:\"任意: CPU モデル。\""
-	Commitment       *string   "name:\"commitment\" help:\"任意: CPU プランのコミットメント。standard または dedicatedcpu を指定します。\""
-	Generation       *int      "name:\"generation\" help:\"任意: サーバプラン世代 (0: 既定、100、200)。\""
-	ConfidentialVM   *bool     "name:\"confidential-vm\" help:\"任意: Confidential VM プランを有効にします。利用条件と提供ゾーンを確認してください。\""
-	InterfaceDriver  *string   "name:\"interface-driver\" help:\"任意: 仮想 NIC ドライバ。virtio または e1000 を指定します。\""
-	BootAfterCreate  *bool     "name:\"boot-after-create\" help:\"任意: true の場合、作成後にサーバを起動します。cloud-init user-data を使う場合は省略してください。\""
-	PrivateHostID    *int64    "name:\"private-host-id\" help:\"任意: 接続先の専有ホスト ID (数値)。\""
-	Disks            []string  "name:\"disk\" help:\"任意: ディスク1個を key=value のカンマ区切りで指定します。必須キー: plan-id、size-gb (GB)。任意キー: archive-id。すべて正の整数です。例: --disk 'archive-id=123,plan-id=4,size-gb=20'。繰り返し指定でき、指定順に API の Disks 配列を組み立てます。接続は virtio です。archive-id 省略時は空のディスクを作成します。\" sep:\"none\""
-	NICs             []string  "name:\"nic\" help:\"任意: NIC 1個を upstream=shared、upstream=disconnected、または upstream=SWITCH_ID で指定します。共有セグメント、未接続、指定スイッチへの接続です。SWITCH_ID は正の整数です。繰り返し指定でき、指定順に API の NetworkInterfaces 配列を組み立てます。shared は先頭の NIC にだけ指定できます。ルータ＋スイッチに接続する場合も先頭の NIC を指定してください。OS の IP アドレスは設定しません。\" sep:\"none\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)、Name、CPU、MemoryGB。CPU と MemoryGB は対象ゾーンで利用可能なプランを指定します。Tags は文字列配列です。Disks、NetworkInterfaces などの複雑な構成や、その他の API フィールドも指定できます。Disks の SourceDiskID、SourceArchiveID、EncryptionAlgorithm、KMSKeyID と、NetworkInterfaces の PacketFilterID も JSON で指定できます。PacketFilterID は作成した NIC に適用します。BootAfterCreate=true の場合は作成後に起動します。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"Name\\\":\\\"example\\\",\\\"CPU\\\":1,\\\"MemoryGB\\\":1,\\\"Tags\\\":[\\\"tutorial\\\"]}'\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
+	Name                  *string   "name:\"name\" help:\"必須: サーバ名。\""
+	CPU                   *int      "name:\"cpu\" help:\"必須: 仮想コア数。MemoryGB と対象ゾーンで利用可能なプランの組み合わせを指定してください。\""
+	MemoryGB              *int      "name:\"memory-gb\" help:\"必須: メモリ容量 (GB)。CPU と対象ゾーンで利用可能なプランの組み合わせを指定してください。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Description           *string   "name:\"description\" help:\"任意: サーバの説明 (最大512文字)。\""
+	IconID                *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
+	GPU                   *int      "name:\"gpu\" help:\"任意: GPU 数。\""
+	GPUModel              *string   "name:\"gpu-model\" help:\"任意: GPU モデル。\""
+	CPUModel              *string   "name:\"cpu-model\" help:\"任意: CPU モデル。\""
+	Commitment            *string   "name:\"commitment\" help:\"任意: CPU プランのコミットメント。standard または dedicatedcpu を指定します。\""
+	Generation            *int      "name:\"generation\" help:\"任意: サーバプラン世代 (0: 既定、100、200)。\""
+	ConfidentialVM        *bool     "name:\"confidential-vm\" help:\"任意: Confidential VM プランを有効にします。利用条件と提供ゾーンを確認してください。\""
+	InterfaceDriver       *string   "name:\"interface-driver\" help:\"任意: 仮想 NIC ドライバ。virtio または e1000 を指定します。\""
+	BootAfterCreate       *bool     "name:\"boot-after-create\" help:\"任意: true の場合、作成後にサーバを起動します。cloud-init user-data を使う場合は省略してください。\""
+	PrivateHostID         *int64    "name:\"private-host-id\" help:\"任意: 接続先の専有ホスト ID (数値)。\""
+	Disks                 []string  "name:\"disk\" help:\"任意: ディスク1個を key=value のカンマ区切りで指定します。必須キー: plan-id、size-gb (GB)。任意キー: archive-id。すべて正の整数です。例: --disk 'archive-id=123,plan-id=4,size-gb=20'。繰り返し指定でき、指定順に API の Disks 配列を組み立てます。接続は virtio です。archive-id 省略時は空のディスクを作成します。\" sep:\"none\""
+	NICs                  []string  "name:\"nic\" help:\"任意: NIC 1個を upstream=shared、upstream=disconnected、または upstream=SWITCH_ID で指定します。共有セグメント、未接続、指定スイッチへの接続です。SWITCH_ID は正の整数です。繰り返し指定でき、指定順に API の NetworkInterfaces 配列を組み立てます。shared は先頭の NIC にだけ指定できます。ルータ＋スイッチに接続する場合も先頭の NIC を指定してください。OS の IP アドレスは設定しません。\" sep:\"none\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -285,17 +285,17 @@ func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest)
 
 // UpdateInput は Update の入力です。
 type UpdateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意フラグは Name、Description、Tags (--tags でカンマ区切り)、CPU、MemoryGB、GPU、GPUModel、CPUModel です。更新リクエストで省略した項目は現在値を維持します。JSON 経路では Tags を文字列配列で指定できます。IconID、PrivateHostID、InterfaceDriver など、フラグのない API フィールドは JSON で指定します。CPU、MemoryGB、GPU、GPUModel、CPUModel の指定はプラン変更です。例: skr iaas-api server update --zone ZONE --id 123456789012 --tags production,web。ID は実際の値に置き換えます。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64    "name:\"id\" help:\"必須: 更新対象のサーバ ID (数値)。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: 更新リクエストのタグ配列。カンマ区切りで指定します。\" sep:\",\""
-	Name             *string   "name:\"name\" help:\"任意: 更新リクエストのサーバ名。\""
-	Description      *string   "name:\"description\" help:\"任意: 更新リクエストの説明。\""
-	CPU              *int      "name:\"cpu\" help:\"任意: 仮想コア数。MemoryGB と対象ゾーンで利用可能なプランの組み合わせを指定してください。指定するとプラン変更になります。\""
-	MemoryGB         *int      "name:\"memory-gb\" help:\"任意: メモリ容量 (GB)。CPU と対象ゾーンで利用可能なプランの組み合わせを指定してください。指定するとプラン変更になります。\""
-	GPU              *int      "name:\"gpu\" help:\"任意: プラン変更後の GPU 数。\""
-	GPUModel         *string   "name:\"gpu-model\" help:\"任意: プラン変更後の GPU モデル。\""
-	CPUModel         *string   "name:\"cpu-model\" help:\"任意: プラン変更後の CPU モデル。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意フラグは Name、Description、Tags (--tags でカンマ区切り)、CPU、MemoryGB、GPU、GPUModel、CPUModel です。更新リクエストで省略した項目は現在値を維持します。JSON 経路では Tags を文字列配列で指定できます。IconID、PrivateHostID、InterfaceDriver など、フラグのない API フィールドは JSON で指定します。CPU、MemoryGB、GPU、GPUModel、CPUModel の指定はプラン変更です。例: skr iaas-api server update --zone ZONE --id 123456789012 --tags production,web。ID は実際の値に置き換えます。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64    "name:\"id\" help:\"必須: 更新対象のサーバ ID (数値)。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: 更新リクエストのタグ配列。カンマ区切りで指定します。\" sep:\",\""
+	Name                  *string   "name:\"name\" help:\"任意: 更新リクエストのサーバ名。\""
+	Description           *string   "name:\"description\" help:\"任意: 更新リクエストの説明。\""
+	CPU                   *int      "name:\"cpu\" help:\"任意: 仮想コア数。MemoryGB と対象ゾーンで利用可能なプランの組み合わせを指定してください。指定するとプラン変更になります。\""
+	MemoryGB              *int      "name:\"memory-gb\" help:\"任意: メモリ容量 (GB)。CPU と対象ゾーンで利用可能なプランの組み合わせを指定してください。指定するとプラン変更になります。\""
+	GPU                   *int      "name:\"gpu\" help:\"任意: プラン変更後の GPU 数。\""
+	GPUModel              *string   "name:\"gpu-model\" help:\"任意: プラン変更後の GPU モデル。\""
+	CPUModel              *string   "name:\"cpu-model\" help:\"任意: プラン変更後の CPU モデル。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -372,12 +372,12 @@ func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest)
 
 // DeleteInput は Delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: WithDisks (true の場合は接続中のディスクも削除)、FailIfNotFound (true の場合は対象がないとエラー。省略時はエラーにしない)、Force (起動中サーバを強制停止してから削除)。ディスクを残す場合は WithDisks を省略または false にします。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: 削除対象のサーバ ID (数値)。\""
-	WithDisks        *bool   "name:\"with-disks\" help:\"任意: true の場合、接続中のディスクも削除します。対象を確認してから指定してください。\""
-	FailIfNotFound   *bool   "name:\"fail-if-not-found\" help:\"任意: 対象サーバが見つからない場合にエラーにします。\""
-	Force            *bool   "name:\"force\" help:\"任意: 起動中の場合に強制停止してから削除します。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: WithDisks (true の場合は接続中のディスクも削除)、FailIfNotFound (true の場合は対象がないとエラー。省略時はエラーにしない)、Force (起動中サーバを強制停止してから削除)。ディスクを残す場合は WithDisks を省略または false にします。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: 削除対象のサーバ ID (数値)。\""
+	WithDisks             *bool   "name:\"with-disks\" help:\"任意: true の場合、接続中のディスクも削除します。対象を確認してから指定してください。\""
+	FailIfNotFound        *bool   "name:\"fail-if-not-found\" help:\"任意: 対象サーバが見つからない場合にエラーにします。\""
+	Force                 *bool   "name:\"force\" help:\"任意: 起動中の場合に強制停止してから削除します。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

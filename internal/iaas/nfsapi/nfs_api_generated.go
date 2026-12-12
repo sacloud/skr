@@ -62,12 +62,12 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一のゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort (ソートキーの配列) は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"Names\\\":[\\\"example\\\"]}'。値は実際の値に置き換えます。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
-	Names            *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Count            *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From             *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一のゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort (ソートキーの配列) は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"Names\\\":[\\\"example\\\"]}'。値は実際の値に置き換えます。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
+	Names                 *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Count                 *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From                  *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -120,9 +120,9 @@ func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (an
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: 作成結果の ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: 作成結果の ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -166,17 +166,17 @@ func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (an
 
 // CreateInput は Create の入力です。
 type CreateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone、Name、PlanID (プラン ID)、SwitchID、IPAddresses (IPv4 アドレスの配列)、NetworkMaskLen。任意: DefaultRoute、Description、Tags、IconID。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"Name\\\":\\\"example\\\",\\\"PlanID\\\":100001,\\\"SwitchID\\\":112900500001,\\\"IPAddresses\\\":[\\\"192.168.0.11\\\"],\\\"NetworkMaskLen\\\":24}'。値は実際の値に置き換えます。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
-	Name             *string   "name:\"name\" help:\"必須: 名前。\""
-	PlanID           *int64    "name:\"plan-id\" help:\"必須: 作成する NFS のプラン ID (数値)。プラン ID は Note (sys-nfs) のプラン一覧にある、プラン種別 (標準/HDD、SSD) とサイズに対応する ID です。例: --plan-id 100001\""
-	SwitchID         *int64    "name:\"switch-id\" help:\"必須: 接続先スイッチの ID (数値)。作成後の変更はできません。\""
-	NetworkMaskLen   *int      "name:\"network-mask-len\" help:\"必須: ネットマスク長 (整数。24 など)。\""
-	DefaultRoute     *string   "name:\"default-route\" help:\"任意: デフォルトゲートウェイの IP アドレス。\""
-	Description      *string   "name:\"description\" help:\"任意: 説明。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
-	IPAddresses      []string  "name:\"ip-address\" help:\"必須: NFS のネットワークインタフェースに付与する IPv4 アドレス。1 回の指定で 1 個のアドレスを指定し、最大 2 個まで繰り返し指定できます。作成後の変更はできません。例: --ip-address 192.168.0.11 --ip-address 192.168.0.12\" sep:\"none\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone、Name、PlanID (プラン ID)、SwitchID、IPAddresses (IPv4 アドレスの配列)、NetworkMaskLen。任意: DefaultRoute、Description、Tags、IconID。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"Name\\\":\\\"example\\\",\\\"PlanID\\\":100001,\\\"SwitchID\\\":112900500001,\\\"IPAddresses\\\":[\\\"192.168.0.11\\\"],\\\"NetworkMaskLen\\\":24}'。値は実際の値に置き換えます。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
+	Name                  *string   "name:\"name\" help:\"必須: 名前。\""
+	PlanID                *int64    "name:\"plan-id\" help:\"必須: 作成する NFS のプラン ID (数値)。プラン ID は Note (sys-nfs) のプラン一覧にある、プラン種別 (標準/HDD、SSD) とサイズに対応する ID です。例: --plan-id 100001\""
+	SwitchID              *int64    "name:\"switch-id\" help:\"必須: 接続先スイッチの ID (数値)。作成後の変更はできません。\""
+	NetworkMaskLen        *int      "name:\"network-mask-len\" help:\"必須: ネットマスク長 (整数。24 など)。\""
+	DefaultRoute          *string   "name:\"default-route\" help:\"任意: デフォルトゲートウェイの IP アドレス。\""
+	Description           *string   "name:\"description\" help:\"任意: 説明。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	IconID                *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
+	IPAddresses           []string  "name:\"ip-address\" help:\"必須: NFS のネットワークインタフェースに付与する IPv4 アドレス。1 回の指定で 1 個のアドレスを指定し、最大 2 個まで繰り返し指定できます。作成後の変更はできません。例: --ip-address 192.168.0.11 --ip-address 192.168.0.12\" sep:\"none\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -264,13 +264,13 @@ func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest)
 
 // UpdateInput は Update の入力です。
 type UpdateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone、ID。Name、Description、Tags、IconID は個別フラグまたは JSON で指定します。未指定の項目は API リクエストどおりに扱われます。PlanID と SwitchID は更新リクエストに含まれないため指定できません。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"UPDATED-NFS\\\"}'。値は実際の値に置き換えます。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64    "name:\"id\" help:\"必須: 更新対象の ID (数値)。\""
-	Name             *string   "name:\"name\" help:\"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。\""
-	Description      *string   "name:\"description\" help:\"任意: 新しい説明。未指定時は空の値を API リクエストへ送信します。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。\" sep:\",\""
-	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。未指定時は 0 を API リクエストへ送信します。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone、ID。Name、Description、Tags、IconID は個別フラグまたは JSON で指定します。未指定の項目は API リクエストどおりに扱われます。PlanID と SwitchID は更新リクエストに含まれないため指定できません。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"UPDATED-NFS\\\"}'。値は実際の値に置き換えます。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64    "name:\"id\" help:\"必須: 更新対象の ID (数値)。\""
+	Name                  *string   "name:\"name\" help:\"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。\""
+	Description           *string   "name:\"description\" help:\"任意: 新しい説明。未指定時は空の値を API リクエストへ送信します。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。\" sep:\",\""
+	IconID                *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。未指定時は 0 を API リクエストへ送信します。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -332,11 +332,11 @@ func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest)
 
 // DeleteInput は Delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、Force (真偽値。電源 OFF (強制終了) してから削除します)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: 削除対象の ID (数値)。\""
-	FailIfNotFound   *bool   "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします (真偽値)。\""
-	Force            *bool   "name:\"force\" help:\"任意: 電源 OFF (強制終了) してから削除します (真偽値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、Force (真偽値。電源 OFF (強制終了) してから削除します)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: 削除対象の ID (数値)。\""
+	FailIfNotFound        *bool   "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします (真偽値)。\""
+	Force                 *bool   "name:\"force\" help:\"任意: 電源 OFF (強制終了) してから削除します (真偽値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -388,10 +388,10 @@ func (in DeleteInput) Call(ctx context.Context, api API, request *DeleteRequest)
 
 // BootInput は Boot の入力です。
 type BootInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true で起動の完了を待ちません)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: 起動対象の ID (数値)。\""
-	NoWait           *bool   "name:\"no-wait\" help:\"任意: 起動の完了を待たずに返ります (真偽値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true で起動の完了を待ちません)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: 起動対象の ID (数値)。\""
+	NoWait                *bool   "name:\"no-wait\" help:\"任意: 起動の完了を待たずに返ります (真偽値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -439,11 +439,11 @@ func (in BootInput) Call(ctx context.Context, api API, request *BootRequest) (an
 
 // ShutdownInput は Shutdown の入力です。
 type ShutdownInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true でシャットダウンの完了を待ちません)、ForceShutdown (真偽値。true で強制終了します)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: シャットダウン対象の ID (数値)。\""
-	NoWait           *bool   "name:\"no-wait\" help:\"任意: シャットダウンの完了を待たずに返ります (真偽値)。\""
-	ForceShutdown    *bool   "name:\"force\" help:\"任意: 強制終了します (真偽値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true でシャットダウンの完了を待ちません)、ForceShutdown (真偽値。true で強制終了します)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: シャットダウン対象の ID (数値)。\""
+	NoWait                *bool   "name:\"no-wait\" help:\"任意: シャットダウンの完了を待たずに返ります (真偽値)。\""
+	ForceShutdown         *bool   "name:\"force\" help:\"任意: 強制終了します (真偽値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -495,9 +495,9 @@ func (in ShutdownInput) Call(ctx context.Context, api API, request *ShutdownRequ
 
 // ResetInput は Reset の入力です。
 type ResetInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: 再起動対象の ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: 再起動対象の ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -541,11 +541,11 @@ func (in ResetInput) Call(ctx context.Context, api API, request *ResetRequest) (
 
 // MonitorCPUInput は MonitorCPU の入力です。
 type MonitorCPUInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string    "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64     "name:\"id\" help:\"必須: 対象の ID (数値)。\""
-	Start            *time.Time "name:\"start\" help:\"任意: 取得期間の開始 (RFC3339 形式)。例: --start 2025-01-01T00:00:00+09:00\""
-	End              *time.Time "name:\"end\" help:\"任意: 取得期間の終了 (RFC3339 形式)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string    "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64     "name:\"id\" help:\"必須: 対象の ID (数値)。\""
+	Start                 *time.Time "name:\"start\" help:\"任意: 取得期間の開始 (RFC3339 形式)。例: --start 2025-01-01T00:00:00+09:00\""
+	End                   *time.Time "name:\"end\" help:\"任意: 取得期間の終了 (RFC3339 形式)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -597,11 +597,11 @@ func (in MonitorCPUInput) Call(ctx context.Context, api API, request *MonitorCPU
 
 // MonitorFreeDiskSizeInput は MonitorFreeDiskSize の入力です。
 type MonitorFreeDiskSizeInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string    "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64     "name:\"id\" help:\"必須: 対象の ID (数値)。\""
-	Start            *time.Time "name:\"start\" help:\"任意: 取得期間の開始 (RFC3339 形式)。データは日単位のため 00:00:00 の正時で指定します。例: --start 2025-01-01T00:00:00+09:00\""
-	End              *time.Time "name:\"end\" help:\"任意: 取得期間の終了 (RFC3339 形式)。データは日単位のため 00:00:00 の正時で指定します。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string    "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64     "name:\"id\" help:\"必須: 対象の ID (数値)。\""
+	Start                 *time.Time "name:\"start\" help:\"任意: 取得期間の開始 (RFC3339 形式)。データは日単位のため 00:00:00 の正時で指定します。例: --start 2025-01-01T00:00:00+09:00\""
+	End                   *time.Time "name:\"end\" help:\"任意: 取得期間の終了 (RFC3339 形式)。データは日単位のため 00:00:00 の正時で指定します。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -653,11 +653,11 @@ func (in MonitorFreeDiskSizeInput) Call(ctx context.Context, api API, request *M
 
 // MonitorInterfaceInput は MonitorInterface の入力です。
 type MonitorInterfaceInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string    "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64     "name:\"id\" help:\"必須: 対象の ID (数値)。\""
-	Start            *time.Time "name:\"start\" help:\"任意: 取得期間の開始 (RFC3339 形式)。例: --start 2025-01-01T00:00:00+09:00\""
-	End              *time.Time "name:\"end\" help:\"任意: 取得期間の終了 (RFC3339 形式)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string    "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64     "name:\"id\" help:\"必須: 対象の ID (数値)。\""
+	Start                 *time.Time "name:\"start\" help:\"任意: 取得期間の開始 (RFC3339 形式)。例: --start 2025-01-01T00:00:00+09:00\""
+	End                   *time.Time "name:\"end\" help:\"任意: 取得期間の終了 (RFC3339 形式)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

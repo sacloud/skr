@@ -53,6 +53,7 @@ type AlertRuleListInput struct {
 	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	Count     *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From      *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -68,7 +69,7 @@ func (in AlertRuleListInput) Call(ctx context.Context, api AlertRuleAPI, _ core.
 // AlertRuleCreateInput は Create の入力です。
 type AlertRuleCreateInput struct {
 	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	MetricsStorageID          *string "name:\"metrics-storage-id\" help:\"必須: 対象のメトリクスストレージのリソース ID。--query と組み合わせます。\""
 	Query                     *string "name:\"alert-query\" help:\"必須: 監視条件の PromQL クエリ (API のフィールド query)。--query は jq 式の共通オプションなので、このフラグ名は --alert-query です。\""
 	Name                      *string "name:\"name\" help:\"任意: アラートルール名。省略するとリクエストに含まれません。\""
@@ -157,6 +158,7 @@ func (in AlertRuleCreateInput) Call(ctx context.Context, api AlertRuleAPI, reque
 type AlertRuleReadInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"読み取るアラートルールの UID。list-alert-project-rules の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -173,7 +175,7 @@ func (in AlertRuleReadInput) Call(ctx context.Context, api AlertRuleAPI, _ core.
 type AlertRuleUpdateInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"更新するアラートルールの UID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	MetricsStorageID          *string "name:\"metrics-storage-id\" help:\"任意: 対象のメトリクスストレージのリソース ID。省略するとリクエストに含まれません。\""
 	Query                     *string "name:\"alert-query\" help:\"任意: 監視条件の PromQL クエリ (API のフィールド query)。省略するとリクエストに含まれません。--query は jq 式の共通オプションなので、このフラグ名は --alert-query です。\""
 	Name                      *string "name:\"name\" help:\"任意: アラートルール名。省略するとリクエストに含まれません。\""
@@ -256,6 +258,7 @@ func (in AlertRuleUpdateInput) Call(ctx context.Context, api AlertRuleAPI, reque
 type AlertRuleDeleteInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"削除するアラートルールの UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -270,13 +273,14 @@ func (in AlertRuleDeleteInput) Call(ctx context.Context, api AlertRuleAPI, _ cor
 
 // AlertRuleListHistoriesInput は ListHistories の入力です。
 type AlertRuleListHistoriesInput struct {
-	ProjectID string     "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	RuleID    uuid.UUID  "arg:\"\" name:\"rule-id\" help:\"アラートルールの UID。\""
-	Count     *int       "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From      *int       "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	Open      *bool      "name:\"open\" help:\"任意: 未解決アラートのみを取得します。\""
-	Severity  *string    "name:\"severity\" help:\"任意: 重要度で絞り込みます。critical、warning のいずれか。\""
-	StartsAt  *time.Time "name:\"starts-at\" help:\"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。\""
+	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"アラートルールの UID。\""
+	core.NoRequestJSON
+	Count    *int       "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From     *int       "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	Open     *bool      "name:\"open\" help:\"任意: 未解決アラートのみを取得します。\""
+	Severity *string    "name:\"severity\" help:\"任意: 重要度で絞り込みます。critical、warning のいずれか。\""
+	StartsAt *time.Time "name:\"starts-at\" help:\"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -311,6 +315,7 @@ type AlertRuleReadHistoryInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"アラートルールの UID。\""
 	HistoryID uuid.UUID "arg:\"\" name:\"history-id\" help:\"読み取る履歴の UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

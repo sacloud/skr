@@ -51,6 +51,7 @@ func NewUserCommands(runtime core.Runtime, factory UserAPIFactory) UserCommands 
 // UserReadInput は Read の入力です。
 type UserReadInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"list の出力にあるユーザー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -66,6 +67,7 @@ func (in UserReadInput) Call(ctx context.Context, api UserAPI, _ core.NoRequest)
 // UserDeleteInput は Delete の入力です。
 type UserDeleteInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"削除するユーザー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -82,6 +84,7 @@ func (in UserDeleteInput) Call(ctx context.Context, api UserAPI, _ core.NoReques
 type UserRegisterEmailInput struct {
 	UserID int    "arg:\"\" name:\"user-id\" help:\"メールアドレスを登録するユーザー ID。\""
 	Email  string "name:\"email\" help:\"必須: 登録するメールアドレス。例: user@example.com\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -97,6 +100,7 @@ func (in UserRegisterEmailInput) Call(ctx context.Context, api UserAPI, _ core.N
 // UserUnregisterEmailInput は UnregisterEmail の入力です。
 type UserUnregisterEmailInput struct {
 	UserID int "arg:\"\" name:\"user-id\" help:\"メールアドレスの登録を解除するユーザー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

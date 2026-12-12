@@ -60,6 +60,7 @@ func NewKeyCommands(runtime core.Runtime, factory KeyAPIFactory) KeyCommands {
 type KeyListInput struct {
 	Count *int "name:\"count\" help:\"任意: 1 ページの取得件数。\""
 	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -75,6 +76,7 @@ func (in KeyListInput) Call(ctx context.Context, api KeyAPI, _ core.NoRequest) (
 // KeyReadInput は Read の入力です。
 type KeyReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"list-keys の出力にある KMS キー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -90,7 +92,7 @@ func (in KeyReadInput) Call(ctx context.Context, api KeyAPI, _ core.NoRequest) (
 // KeyUpdateInput は Update の入力です。
 type KeyUpdateInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"更新する KMS キー ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"必須: 更新後のキー名 (1〜255 文字)。例: my-key\""
 	Description *string "name:\"description\" help:\"任意: 更新後のキーの説明。省略するとリクエスト本文に含まれません。\""
 }
@@ -130,6 +132,7 @@ func (in KeyUpdateInput) Call(ctx context.Context, api KeyAPI, request *kms.Upda
 // KeyRotateInput は Rotate の入力です。
 type KeyRotateInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"ローテーションする KMS キー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -146,6 +149,7 @@ func (in KeyRotateInput) Call(ctx context.Context, api KeyAPI, _ core.NoRequest)
 type KeyScheduleDestructionInput struct {
 	ID          string "arg:\"\" name:\"id\" help:\"削除を予約する KMS キー ID。\""
 	PendingDays int    "name:\"pending-days\" help:\"必須: 削除までの猶予日数 (7〜90)。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

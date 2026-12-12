@@ -58,7 +58,7 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は find の入力です。
 type FindInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name  *string   `name:"name" help:"任意: ゾーン名の部分一致検索。値を分割せず1要素の Names に変換します。複数名は --request JSON の Names 配列で指定します。"`
 	Tags  *[]string `name:"tags" sep:"," help:"任意: タグによる絞り込み。カンマ区切りで指定します。"`
 	Count *int      `name:"count" help:"任意: 取得件数。"`
@@ -94,7 +94,7 @@ func (FindInput) Call(ctx context.Context, api API, request *dns.FindRequest) (a
 
 // ReadInput は read の入力です。
 type ReadInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	ID *int64 `name:"id" help:"必須: DNS ゾーン ID。"`
 }
 
@@ -118,7 +118,7 @@ func (ReadInput) Call(ctx context.Context, api API, request *dns.ReadRequest) (a
 
 // CreateInput は create の入力です。
 type CreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name                      *string   `name:"name" help:"必須: DNS ゾーン名 (例: example.com)。作成後に変更できません。"`
 	Description               *string   `name:"description" help:"任意: DNS ゾーンの説明。"`
 	Tags                      *[]string `name:"tags" sep:"," help:"任意: API の Tags 配列。カンマ区切りで指定します。"`
@@ -170,7 +170,7 @@ func (CreateInput) Call(ctx context.Context, api API, request *dns.CreateRequest
 
 // UpdateInput は update の入力です。
 type UpdateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	ID                        *int64    `name:"id" help:"必須: 更新する DNS ゾーン ID。"`
 	Description               *string   `name:"description" help:"任意: DNS ゾーンの説明。空文字列を指定すると説明を空にします。"`
 	Tags                      *[]string `name:"tags" sep:"," help:"任意: API の Tags 配列。カンマ区切りで指定します。"`
@@ -224,7 +224,7 @@ func (UpdateInput) Call(ctx context.Context, api API, request *dns.UpdateRequest
 
 // DeleteInput は delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	ID             *int64 `name:"id" help:"必須: 削除する DNS ゾーン ID。"`
 	FailIfNotFound *bool  `name:"fail-if-not-found" help:"対象が存在しない場合にエラーにします。"`
 }

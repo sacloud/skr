@@ -20,6 +20,7 @@
       "help": "ID を指定してアイコンを読み取って出力します。例: skr iaas-api icon read --id 123456789012",
       "method": "ReadWithContext",
       "request_type": "ReadRequest",
+      "request_input": "plain",
       "response_type": "*iaas.Icon",
       "request_help": "必須: ID (数値)。例: --request='{\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
@@ -56,6 +57,7 @@
       "help": "アイコンを削除します。成功時は出力しません。例: skr iaas-api icon delete --id 123456789012",
       "method": "DeleteWithContext",
       "request_type": "DeleteRequest",
+      "request_input": "plain",
       "request_help": "必須: ID (数値)。FailIfNotFound は任意です。例: --request='{\"ID\":123456789012,\"FailIfNotFound\":true}'。ID は実際の値に置き換えます。",
       "flags": [
         {

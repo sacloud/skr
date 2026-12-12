@@ -38,6 +38,7 @@ func NewServicePolicyCommands(runtime core.Runtime, factory ServicePolicyAPIFact
 
 // ServicePolicyEnableInput は Enable の入力です。
 type ServicePolicyEnableInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -52,6 +53,7 @@ func (in ServicePolicyEnableInput) Call(ctx context.Context, api ServicePolicyAP
 
 // ServicePolicyDisableInput は Disable の入力です。
 type ServicePolicyDisableInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -66,6 +68,7 @@ func (in ServicePolicyDisableInput) Call(ctx context.Context, api ServicePolicyA
 
 // ServicePolicyIsEnabledInput は IsEnabled の入力です。
 type ServicePolicyIsEnabledInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -80,6 +83,7 @@ func (in ServicePolicyIsEnabledInput) Call(ctx context.Context, api ServicePolic
 
 // ServicePolicyListRuleTemplatesInput は ListRuleTemplates の入力です。
 type ServicePolicyListRuleTemplatesInput struct {
+	core.NoRequestJSON
 	Page    *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Name    *string "name:\"name\" help:\"任意: 名前で絞り込みます。\""

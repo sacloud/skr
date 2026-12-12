@@ -206,7 +206,7 @@ func TestCommonServiceItemInputsSetProviderFromFlag(t *testing.T) {
 	t.Run("作成", func(t *testing.T) {
 		request := `{"CommonServiceItem":{"Name":"json-trigger","Settings":{"Source":"sakuracloud://switch/123","Types":["SwitchUpdated"],"ProcessConfigurationID":"456"}}}`
 		input := CommonServiceItemCreateInput{ProviderClass: "eventbustrigger"}
-		input.RequestFlag.Request = &request
+		input.PlainRequestFlag.Request = &request
 
 		got, err := input.Request()
 
@@ -222,7 +222,7 @@ func TestCommonServiceItemInputsSetProviderFromFlag(t *testing.T) {
 	t.Run("CommonServiceItem の外にある未知のフィールドを拒否する", func(t *testing.T) {
 		request := `{"CommonServiceItem":{"Name":"json-trigger-renamed"},"Unknown":1}`
 		input := CommonServiceItemUpdateInput{ProviderClass: "eventbustrigger", ID: "123456789012"}
-		input.RequestFlag.Request = &request
+		input.PlainRequestFlag.Request = &request
 
 		_, err := input.Request()
 
@@ -232,7 +232,7 @@ func TestCommonServiceItemInputsSetProviderFromFlag(t *testing.T) {
 	t.Run("更新", func(t *testing.T) {
 		request := `{"CommonServiceItem":{"Name":"json-trigger-renamed"}}`
 		input := CommonServiceItemUpdateInput{ProviderClass: "eventbustrigger", ID: "123456789012"}
-		input.RequestFlag.Request = &request
+		input.PlainRequestFlag.Request = &request
 
 		got, err := input.Request()
 

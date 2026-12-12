@@ -36,8 +36,8 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // ListInput は List の入力です。
 type ListInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)。--zone または ListRequest JSON を直接／@path.json で指定します。--request と個別フラグは併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 一覧を取得するゾーン名です。例: --zone is1b\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)。--zone または ListRequest JSON を直接／@path.json で指定します。--request と個別フラグは併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 一覧を取得するゾーン名です。例: --zone is1b\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -73,9 +73,9 @@ func (in ListInput) Call(ctx context.Context, api API, request *ListRequest) (an
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名) と IPAddress (対象の IP アドレス)。--zone と --ip-address、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPAddress        *string "name:\"ip-address\" help:\"必須: 参照するグローバル IP アドレスです。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名) と IPAddress (対象の IP アドレス)。--zone と --ip-address、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPAddress             *string "name:\"ip-address\" help:\"必須: 参照するグローバル IP アドレスです。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -118,10 +118,10 @@ func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (an
 
 // UpdateHostNameInput は UpdateHostName の入力です。
 type UpdateHostNameInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPAddress (対象の IP アドレス)。任意: HostName (--host-name、省略時は逆引きホスト名を空にします)、RetryMax と RetryInterval (JSON のみ、一時的な失敗時のリトライ回数と間隔)。--request と個別フラグは併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPAddress        *string "name:\"ip-address\" help:\"必須: 逆引きホスト名を変更するグローバル IP アドレスです。\""
-	HostName         *string "name:\"host-name\" help:\"任意: 変更後の逆引きホスト名です。省略時は空にします。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPAddress (対象の IP アドレス)。任意: HostName (--host-name、省略時は逆引きホスト名を空にします)、RetryMax と RetryInterval (JSON のみ、一時的な失敗時のリトライ回数と間隔)。--request と個別フラグは併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPAddress             *string "name:\"ip-address\" help:\"必須: 逆引きホスト名を変更するグローバル IP アドレスです。\""
+	HostName              *string "name:\"host-name\" help:\"任意: 変更後の逆引きホスト名です。省略時は空にします。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

@@ -79,6 +79,7 @@ func NewCommonServiceItemCommands(runtime core.Runtime, factory CommonServiceIte
 // CommonServiceItemListInput は List の入力です。
 type CommonServiceItemListInput struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -95,6 +96,7 @@ func (in CommonServiceItemListInput) Call(ctx context.Context, api CommonService
 type CommonServiceItemReadInput struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	ID            string "arg:\"\" name:\"id\" help:\"list-common-service-items の出力で確認したリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -109,8 +111,8 @@ func (in CommonServiceItemReadInput) Call(ctx context.Context, api CommonService
 
 // CommonServiceItemCreateInput は Create の入力です。
 type CommonServiceItemCreateInput struct {
-	ProviderClass          string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
-	core.CustomRequestFlag "set:\"request_help=CommonServiceItem の作成に使う JSON を直接または @path.json で指定します。Settings は種別ごとに異なります。通知先 (saknoticedestination) はメールアドレスや Webhook URL を保護するため @path.json で指定してください。Provider.Class と ServiceClass は自動設定します。\""
+	ProviderClass               string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
+	core.PlainCustomRequestFlag "set:\"request_help=CommonServiceItem の作成に使う JSON を直接または @path.json で指定します。Settings は種別ごとに異なります。通知先 (saknoticedestination) はメールアドレスや Webhook URL を保護するため @path.json で指定してください。Provider.Class と ServiceClass は自動設定します。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -135,9 +137,9 @@ func (in CommonServiceItemCreateInput) Call(ctx context.Context, api CommonServi
 
 // CommonServiceItemUpdateInput は Update の入力です。
 type CommonServiceItemUpdateInput struct {
-	ProviderClass          string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
-	ID                     string "arg:\"\" name:\"id\" help:\"更新するリソース ID。\""
-	core.CustomRequestFlag "set:\"request_help=CommonServiceItem の更新に使う JSON を直接または @path.json で指定します。Name、Description、Tags、Icon は必須です。値を維持する項目は参照結果から再指定してください。Settings を指定する場合は種別の設定全体を指定し、通知先 (saknoticedestination) は Webhook URL 等を保護するため @path.json を使ってください。\""
+	ProviderClass               string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
+	ID                          string "arg:\"\" name:\"id\" help:\"更新するリソース ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=CommonServiceItem の更新に使う JSON を直接または @path.json で指定します。Name、Description、Tags、Icon は必須です。値を維持する項目は参照結果から再指定してください。Settings を指定する場合は種別の設定全体を指定し、通知先 (saknoticedestination) は Webhook URL 等を保護するため @path.json を使ってください。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -163,6 +165,7 @@ func (in CommonServiceItemUpdateInput) Call(ctx context.Context, api CommonServi
 type CommonServiceItemDeleteInput struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。saknoticedestination (通知先)、saknoticegroup (通知先グループ)、saknoticerouting (ルーティング設定) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	ID            string "arg:\"\" name:\"id\" help:\"削除するリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

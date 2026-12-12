@@ -44,7 +44,8 @@ func NewNotificationTargetCommands(runtime core.Runtime, factory NotificationTar
 
 // NotificationTargetListInput は List の入力です。
 type NotificationTargetListInput struct {
-	ProjectID   string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	core.NoRequestJSON
 	Count       *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From        *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	ServiceType *string "name:\"service-type\" help:\"任意: サービス種別で絞り込みます。SAKURA_EVENT_BUS、SAKURA_SIMPLE_NOTICE のいずれか。\""
@@ -75,6 +76,7 @@ func (in NotificationTargetListInput) Call(ctx context.Context, api Notification
 type NotificationTargetReadInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取る通知先の UID。list-alert-project-notification-targets の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -91,7 +93,7 @@ func (in NotificationTargetReadInput) Call(ctx context.Context, api Notification
 type NotificationTargetUpdateInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"更新する通知先の UID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	ServiceType *string "name:\"service-type\" help:\"任意: サービス種別。SAKURA_SIMPLE_NOTICE。省略するとリクエストに含まれません。\""
 	URL         *string "name:\"url\" help:\"任意: 通知先 URL。省略するとリクエストに含まれません。\""
 	Description *string "name:\"description\" help:\"任意: 説明。省略するとリクエストに含まれません。\""
@@ -135,6 +137,7 @@ func (in NotificationTargetUpdateInput) Call(ctx context.Context, api Notificati
 type NotificationTargetDeleteInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"削除する通知先の UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

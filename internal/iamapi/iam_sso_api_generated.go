@@ -50,6 +50,7 @@ func NewSSOCommands(runtime core.Runtime, factory SSOAPIFactory) SSOCommands {
 type SSOListInput struct {
 	Page    *int "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -64,7 +65,7 @@ func (in SSOListInput) Call(ctx context.Context, api SSOAPI, _ core.NoRequest) (
 
 // SSOCreateInput は Create の入力です。
 type SSOCreateInput struct {
-	core.CustomRequestFlag "set:\"request_help=SSO プロファイル作成 JSON（name、description、IdP の entity ID、login/logout URL、X.509 certificate）。直接指定するか @path.json で読み込みます。\""
+	core.PlainCustomRequestFlag "set:\"request_help=SSO プロファイル作成 JSON（name、description、IdP の entity ID、login/logout URL、X.509 certificate）。直接指定するか @path.json で読み込みます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -89,6 +90,7 @@ func (in SSOCreateInput) Call(ctx context.Context, api SSOAPI, request *sso.Crea
 // SSOReadInput は Read の入力です。
 type SSOReadInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"読み取る SSO プロファイル ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -103,8 +105,8 @@ func (in SSOReadInput) Call(ctx context.Context, api SSOAPI, _ core.NoRequest) (
 
 // SSOUpdateInput は Update の入力です。
 type SSOUpdateInput struct {
-	ID                     int "arg:\"\" name:\"id\" help:\"更新する SSO プロファイル ID。\""
-	core.CustomRequestFlag "set:\"request_help=SSO プロファイルの更新 JSON。直接指定するか @path.json で読み込みます。\""
+	ID                          int "arg:\"\" name:\"id\" help:\"更新する SSO プロファイル ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=SSO プロファイルの更新 JSON。直接指定するか @path.json で読み込みます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -129,6 +131,7 @@ func (in SSOUpdateInput) Call(ctx context.Context, api SSOAPI, request *sso.Upda
 // SSODeleteInput は Delete の入力です。
 type SSODeleteInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"削除する SSO プロファイル ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -144,6 +147,7 @@ func (in SSODeleteInput) Call(ctx context.Context, api SSOAPI, _ core.NoRequest)
 // SSOLinkInput は Link の入力です。
 type SSOLinkInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"リンクする SSO プロファイル ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -159,6 +163,7 @@ func (in SSOLinkInput) Call(ctx context.Context, api SSOAPI, _ core.NoRequest) (
 // SSOUnlinkInput は Unlink の入力です。
 type SSOUnlinkInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"リンクを解除する SSO プロファイル ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

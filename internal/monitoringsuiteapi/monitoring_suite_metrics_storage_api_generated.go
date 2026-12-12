@@ -65,6 +65,7 @@ func NewMetricsStorageCommands(runtime core.Runtime, factory MetricsStorageAPIFa
 
 // MetricsStorageListInput は List の入力です。
 type MetricsStorageListInput struct {
+	core.NoRequestJSON
 	AccountID  *string "name:\"account-id\" help:\"任意: アカウント ID で絞り込みます。\""
 	Count      *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From       *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
@@ -100,7 +101,7 @@ func (in MetricsStorageListInput) Call(ctx context.Context, api MetricsStorageAP
 
 // MetricsStorageCreateInput は Create の入力です。
 type MetricsStorageCreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"必須: メトリクスストレージ名。\""
 	Description *string "name:\"description\" help:\"任意: 説明。\""
 }
@@ -140,6 +141,7 @@ func (in MetricsStorageCreateInput) Call(ctx context.Context, api MetricsStorage
 // MetricsStorageReadInput は Read の入力です。
 type MetricsStorageReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"読み取るメトリクスストレージのリソース ID。list-metric-storages の出力にある ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -155,7 +157,7 @@ func (in MetricsStorageReadInput) Call(ctx context.Context, api MetricsStorageAP
 // MetricsStorageUpdateInput は Update の入力です。
 type MetricsStorageUpdateInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"更新するメトリクスストレージのリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"任意: 更新後のメトリクスストレージ名。省略するとリクエストに含まれません。\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 }
@@ -192,6 +194,7 @@ func (in MetricsStorageUpdateInput) Call(ctx context.Context, api MetricsStorage
 // MetricsStorageDeleteInput は Delete の入力です。
 type MetricsStorageDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除するメトリクスストレージのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -209,6 +212,7 @@ type MetricsStorageReadDailyStatsInput struct {
 	ID        string     "arg:\"\" name:\"id\" help:\"利用量を取得するメトリクスストレージのリソース ID。\""
 	StartDate *time.Time "name:\"start-date\" help:\"任意: 取得範囲の開始日。RFC3339 形式で指定します。\""
 	EndDate   *time.Time "name:\"end-date\" help:\"任意: 取得範囲の終了日。RFC3339 形式で指定します。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -225,6 +229,7 @@ func (in MetricsStorageReadDailyStatsInput) Call(ctx context.Context, api Metric
 type MetricsStorageReadMonthlyStatsInput struct {
 	ID   string "arg:\"\" name:\"id\" help:\"利用量を取得するメトリクスストレージのリソース ID。\""
 	Year int    "name:\"year\" help:\"必須: 取得する年。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -242,6 +247,7 @@ type MetricsStorageListKeysInput struct {
 	ID    string "arg:\"\" name:\"id\" help:\"アクセスキーを一覧表示するメトリクスストレージのリソース ID。\""
 	Count *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From  *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -258,6 +264,7 @@ func (in MetricsStorageListKeysInput) Call(ctx context.Context, api MetricsStora
 type MetricsStorageCreateKeyInput struct {
 	ID          string  "arg:\"\" name:\"id\" help:\"アクセスキーを発行するメトリクスストレージのリソース ID。\""
 	Description *string "name:\"description\" help:\"任意: アクセスキーの説明。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -274,6 +281,7 @@ func (in MetricsStorageCreateKeyInput) Call(ctx context.Context, api MetricsStor
 type MetricsStorageReadKeyInput struct {
 	ID    string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
 	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-metric-storage-keys の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -291,6 +299,7 @@ type MetricsStorageUpdateKeyInput struct {
 	ID          string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
 	KeyID       uuid.UUID "arg:\"\" name:\"key-id\" help:\"更新するアクセスキーの UID。\""
 	Description *string   "name:\"description\" help:\"任意: アクセスキーの説明。省略するとリクエストに含まれません。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -307,6 +316,7 @@ func (in MetricsStorageUpdateKeyInput) Call(ctx context.Context, api MetricsStor
 type MetricsStorageDeleteKeyInput struct {
 	ID    string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
 	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

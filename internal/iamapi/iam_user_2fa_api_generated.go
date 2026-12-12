@@ -82,6 +82,7 @@ func NewUser2FACommands(runtime core.Runtime, factory User2FAAPIFactory) User2FA
 // User2FADeactivateOTPInput は DeactivateOTP の入力です。
 type User2FADeactivateOTPInput struct {
 	UserID int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -97,6 +98,7 @@ func (in User2FADeactivateOTPInput) Call(ctx context.Context, api User2FAAPI, _ 
 // User2FAListTrustedDevicesInput は ListTrustedDevices の入力です。
 type User2FAListTrustedDevicesInput struct {
 	UserID int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -113,6 +115,7 @@ func (in User2FAListTrustedDevicesInput) Call(ctx context.Context, api User2FAAP
 type User2FADeleteTrustedDeviceInput struct {
 	UserID          int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	TrustedDeviceID int "arg:\"\" name:\"trusted-device-id\" help:\"削除する信頼済みデバイス ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -128,6 +131,7 @@ func (in User2FADeleteTrustedDeviceInput) Call(ctx context.Context, api User2FAA
 // User2FAClearTrustedDevicesInput は ClearTrustedDevices の入力です。
 type User2FAClearTrustedDevicesInput struct {
 	UserID int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -143,6 +147,7 @@ func (in User2FAClearTrustedDevicesInput) Call(ctx context.Context, api User2FAA
 // User2FAListSecurityKeysInput は ListSecurityKeys の入力です。
 type User2FAListSecurityKeysInput struct {
 	UserID int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -159,6 +164,7 @@ func (in User2FAListSecurityKeysInput) Call(ctx context.Context, api User2FAAPI,
 type User2FAReadSecurityKeyInput struct {
 	UserID        int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	SecurityKeyID int "arg:\"\" name:\"security-key-id\" help:\"読み取るセキュリティキー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -175,6 +181,7 @@ func (in User2FAReadSecurityKeyInput) Call(ctx context.Context, api User2FAAPI, 
 type User2FADeleteSecurityKeyInput struct {
 	UserID        int "name:\"user-id\" help:\"対象ユーザー ID。操作対象を確認して指定してください。\" required:\"\""
 	SecurityKeyID int "arg:\"\" name:\"security-key-id\" help:\"削除するセキュリティキー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

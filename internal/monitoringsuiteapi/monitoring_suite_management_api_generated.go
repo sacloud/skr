@@ -36,6 +36,7 @@ func NewManagementCommands(runtime core.Runtime, factory ManagementAPIFactory) M
 
 // ManagementReadResourceLimitsInput は ReadResourceLimits の入力です。
 type ManagementReadResourceLimitsInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -50,6 +51,7 @@ func (in ManagementReadResourceLimitsInput) Call(ctx context.Context, api Manage
 
 // ManagementReadProvisioningInput は ReadProvisioning の入力です。
 type ManagementReadProvisioningInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -64,7 +66,7 @@ func (in ManagementReadProvisioningInput) Call(ctx context.Context, api Manageme
 
 // ManagementCreateProvisioningInput は CreateProvisioning の入力です。
 type ManagementCreateProvisioningInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

@@ -27,8 +27,8 @@ import (
 // 入力の型はフラグの値を持つだけの構造体なので、kong を使わずに値を設定して確認します。
 // フラグからのリクエストの組み立ては input_test.go で確認します。
 
-func requestFlag(json string) core.RequestFlag {
-	return core.RequestFlag{Request: &json}
+func requestFlag(json string) core.PlainRequestFlag {
+	return core.PlainRequestFlag{Request: &json}
 }
 
 // requestFile は、JSON をファイルに書き出し、--request @path の形で返します。
@@ -50,7 +50,7 @@ func TestFindInputRequest(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, &localrouter.FindRequest{}, request)
 
-	_, err = FindInput{RequestFlag: requestFlag(`{"Names":["x"]}`), Name: new("x")}.Request()
+	_, err = FindInput{PlainRequestFlag: requestFlag(`{"Names":["x"]}`), Name: new("x")}.Request()
 	require.ErrorContains(t, err, "併用できません")
 }
 
@@ -61,7 +61,7 @@ func TestIDOnlyInputsRequest(t *testing.T) {
 		require.Equal(t, types.ID(123), request.ID)
 		_, err = ReadInput{}.Request()
 		require.ErrorContains(t, err, "--id または --request が必要です")
-		_, err = ReadInput{RequestFlag: requestFlag(`{"ID":123}`), ID: new(int64(123))}.Request()
+		_, err = ReadInput{PlainRequestFlag: requestFlag(`{"ID":123}`), ID: new(int64(123))}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 	t.Run("health-status", func(t *testing.T) {
@@ -70,7 +70,7 @@ func TestIDOnlyInputsRequest(t *testing.T) {
 		require.Equal(t, types.ID(123), request.ID)
 		_, err = HealthStatusInput{}.Request()
 		require.ErrorContains(t, err, "--id または --request が必要です")
-		_, err = HealthStatusInput{RequestFlag: requestFlag(`{"ID":123}`), ID: new(int64(123))}.Request()
+		_, err = HealthStatusInput{PlainRequestFlag: requestFlag(`{"ID":123}`), ID: new(int64(123))}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 	t.Run("delete", func(t *testing.T) {
@@ -79,7 +79,7 @@ func TestIDOnlyInputsRequest(t *testing.T) {
 		require.Equal(t, &localrouter.DeleteRequest{ID: types.ID(123), FailIfNotFound: true}, request)
 		_, err = DeleteInput{}.Request()
 		require.ErrorContains(t, err, "--id または --request が必要です")
-		_, err = DeleteInput{RequestFlag: requestFlag(`{"ID":123}`), ID: new(int64(123))}.Request()
+		_, err = DeleteInput{PlainRequestFlag: requestFlag(`{"ID":123}`), ID: new(int64(123))}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 	t.Run("monitor-local-router", func(t *testing.T) {
@@ -90,7 +90,7 @@ func TestIDOnlyInputsRequest(t *testing.T) {
 		require.ErrorContains(t, err, "--id または --request が必要です")
 		_, err = MonitorLocalRouterInput{ID: new(int64(123)), Start: new("invalid")}.Request()
 		require.ErrorContains(t, err, "RFC3339")
-		_, err = MonitorLocalRouterInput{RequestFlag: requestFlag(`{"ID":123}`), Start: new("2026-11-13T09:00:00Z")}.Request()
+		_, err = MonitorLocalRouterInput{PlainRequestFlag: requestFlag(`{"ID":123}`), Start: new("2026-11-13T09:00:00Z")}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 }

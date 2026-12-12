@@ -45,6 +45,7 @@ func NewFolderCommands(runtime core.Runtime, factory FolderAPIFactory) FolderCom
 
 // FolderListInput は List の入力です。
 type FolderListInput struct {
+	core.NoRequestJSON
 	Page     *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage  *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Name     *string "name:\"name\" help:\"任意: 名前で絞り込みます。\""
@@ -76,10 +77,10 @@ func (in FolderListInput) Call(ctx context.Context, api FolderAPI, request *fold
 
 // FolderCreateInput は Create の入力です。
 type FolderCreateInput struct {
-	core.CustomRequestFlag "set:\"request_help=フォルダ名、説明、任意の親フォルダ ID を含む JSON。直接指定するか @path.json で読み込みます。\""
-	Name                   *string "name:\"name\" help:\"必須: フォルダ名。\""
-	Description            *string "name:\"description\" help:\"任意: フォルダの説明。\""
-	ParentID               *int    "name:\"parent-id\" help:\"任意: 親フォルダ ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=フォルダ名、説明、任意の親フォルダ ID を含む JSON。直接指定するか @path.json で読み込みます。\""
+	Name                        *string "name:\"name\" help:\"必須: フォルダ名。\""
+	Description                 *string "name:\"description\" help:\"任意: フォルダの説明。\""
+	ParentID                    *int    "name:\"parent-id\" help:\"任意: 親フォルダ ID。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -121,6 +122,7 @@ func (in FolderCreateInput) Call(ctx context.Context, api FolderAPI, request *fo
 // FolderReadInput は Read の入力です。
 type FolderReadInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"読み取るフォルダ ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -138,6 +140,7 @@ type FolderUpdateInput struct {
 	ID          int     "arg:\"\" name:\"id\" help:\"更新するフォルダ ID。\""
 	Name        string  "name:\"name\" help:\"必須: 更新後のフォルダ名。\" required:\"\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -154,6 +157,7 @@ func (in FolderUpdateInput) Call(ctx context.Context, api FolderAPI, _ core.NoRe
 type FolderMoveInput struct {
 	IDs      []int "name:\"ids\" help:\"移動するフォルダ ID をカンマ区切りで指定します。\" required:\"\""
 	ParentID *int  "name:\"parent-id\" help:\"必須: 移動先の親フォルダ ID。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -169,6 +173,7 @@ func (in FolderMoveInput) Call(ctx context.Context, api FolderAPI, _ core.NoRequ
 // FolderDeleteInput は Delete の入力です。
 type FolderDeleteInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"削除するフォルダ ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

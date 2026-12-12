@@ -60,6 +60,7 @@
       "help": "KMS キーの名前、説明、タグを更新します。--name が必須です。Description は指定した場合だけリクエストに含まれます。Tags は常にリクエストに含まれ、個別フラグのみでの更新では null (タグのクリア) として送信されます。タグを設定・維持する場合は --request JSON で Tags を指定してください。",
       "method": "Update",
       "request_type": "kms.UpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.Key",
       "arguments": [

@@ -36,6 +36,7 @@
       "help": "アラートプロジェクトを作成します。",
       "method": "Create",
       "request_type": "monitoringsuite.AlertProjectCreateParams",
+      "request_input": "plain",
       "response_type": "*v1.AlertProject",
       "flags": [
         {
@@ -76,6 +77,7 @@
       "help": "アラートプロジェクトを部分更新します。指定した項目だけをリクエストに含めます。",
       "method": "Update",
       "request_type": "monitoringsuite.AlertProjectUpdateParams",
+      "request_input": "plain",
       "response_type": "*v1.AlertProject",
       "arguments": [
         {

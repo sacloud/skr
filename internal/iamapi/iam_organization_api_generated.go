@@ -39,6 +39,7 @@ func NewOrganizationCommands(runtime core.Runtime, factory OrganizationAPIFactor
 
 // OrganizationReadInput は Read の入力です。
 type OrganizationReadInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -54,6 +55,7 @@ func (in OrganizationReadInput) Call(ctx context.Context, api OrganizationAPI, _
 // OrganizationUpdateInput は Update の入力です。
 type OrganizationUpdateInput struct {
 	Name string "name:\"name\" help:\"更新後の組織名。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -68,12 +70,12 @@ func (in OrganizationUpdateInput) Call(ctx context.Context, api OrganizationAPI,
 
 // OrganizationReadServicePolicyInput は ReadServicePolicy の入力です。
 type OrganizationReadServicePolicyInput struct {
-	core.CustomRequestFlag "set:\"request_help=サービス利用ポリシーの絞り込み条件 JSON。省略すると既定の条件で取得します。直接指定するか @path.json で読み込みます。--request と個別フラグは併用できません。\""
-	IsActive               *bool   "name:\"is-active\" help:\"任意: 有効状態で絞り込みます。\""
-	IsDryRun               *bool   "name:\"is-dry-run\" help:\"任意: ドライラン状態で絞り込みます。\""
-	Name                   *string "name:\"name\" help:\"任意: サービス名で絞り込みます。\""
-	Code                   *string "name:\"code\" help:\"任意: サービスコードで絞り込みます。\""
-	Type                   *string "name:\"type\" help:\"任意: サービスポリシーの型で絞り込みます。\""
+	core.PlainCustomRequestFlag "set:\"request_help=サービス利用ポリシーの絞り込み条件 JSON。省略すると既定の条件で取得します。直接指定するか @path.json で読み込みます。--request と個別フラグは併用できません。\""
+	IsActive                    *bool   "name:\"is-active\" help:\"任意: 有効状態で絞り込みます。\""
+	IsDryRun                    *bool   "name:\"is-dry-run\" help:\"任意: ドライラン状態で絞り込みます。\""
+	Name                        *string "name:\"name\" help:\"任意: サービス名で絞り込みます。\""
+	Code                        *string "name:\"code\" help:\"任意: サービスコードで絞り込みます。\""
+	Type                        *string "name:\"type\" help:\"任意: サービスポリシーの型で絞り込みます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -117,7 +119,7 @@ func (in OrganizationReadServicePolicyInput) Call(ctx context.Context, api Organ
 
 // OrganizationUpdateServicePolicyInput は UpdateServicePolicy の入力です。
 type OrganizationUpdateServicePolicyInput struct {
-	core.CustomRequestFlag "set:\"request_help=サービス利用ポリシーのルール全体を表す JSON 配列。直接指定するか @path.json で読み込みます。\""
+	core.PlainCustomRequestFlag "set:\"request_help=サービス利用ポリシーのルール全体を表す JSON 配列。直接指定するか @path.json で読み込みます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

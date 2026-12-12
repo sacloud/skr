@@ -68,6 +68,7 @@ func NewLogStorageCommands(runtime core.Runtime, factory LogStorageAPIFactory) L
 
 // LogStorageListInput は List の入力です。
 type LogStorageListInput struct {
+	core.NoRequestJSON
 	AccountID            *string "name:\"account-id\" help:\"任意: アカウント ID で絞り込みます。\""
 	BucketClassification *string "name:\"bucket-classification\" help:\"任意: ストレージプランで絞り込みます。shared (共用)、dedicated (専有) のいずれか。\""
 	Count                *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
@@ -113,7 +114,7 @@ func (in LogStorageListInput) Call(ctx context.Context, api LogStorageAPI, reque
 
 // LogStorageCreateInput は Create の入力です。
 type LogStorageCreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name               *string "name:\"name\" help:\"必須: ログストレージ名。\""
 	Description        *string "name:\"description\" help:\"任意: 説明。\""
 	Classification     *string "name:\"classification\" help:\"任意: ストレージプラン。shared (共用)、dedicated (専有) のいずれか。既定値は shared です。\""
@@ -171,6 +172,7 @@ func (in LogStorageCreateInput) Call(ctx context.Context, api LogStorageAPI, req
 // LogStorageReadInput は Read の入力です。
 type LogStorageReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"読み取るログストレージのリソース ID。list-log-storages の出力にある ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -186,7 +188,7 @@ func (in LogStorageReadInput) Call(ctx context.Context, api LogStorageAPI, _ cor
 // LogStorageUpdateInput は Update の入力です。
 type LogStorageUpdateInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"更新するログストレージのリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name               *string "name:\"name\" help:\"任意: 更新後のログストレージ名。省略するとリクエストに含まれません。\""
 	Description        *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 	ServicePrincipalID *int64  "name:\"service-principal-id\" help:\"任意: サービスプリンシパルの ID。省略するとリクエストに含まれません。null での解除は --request JSON で {\\\"ServicePrincipalID\\\":null} を指定します。\""
@@ -229,6 +231,7 @@ func (in LogStorageUpdateInput) Call(ctx context.Context, api LogStorageAPI, req
 // LogStorageDeleteInput は Delete の入力です。
 type LogStorageDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除するログストレージのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -245,6 +248,7 @@ func (in LogStorageDeleteInput) Call(ctx context.Context, api LogStorageAPI, _ c
 type LogStorageSetExpireInput struct {
 	ID   string "arg:\"\" name:\"id\" help:\"保存期間を設定するログストレージのリソース ID。\""
 	Days int    "name:\"days\" help:\"必須: 保存期間 (日数)。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -262,6 +266,7 @@ type LogStorageReadDailyStatsInput struct {
 	ID        string     "arg:\"\" name:\"id\" help:\"利用量を取得するログストレージのリソース ID。\""
 	StartDate *time.Time "name:\"start-date\" help:\"任意: 取得範囲の開始日。RFC3339 形式で指定します。\""
 	EndDate   *time.Time "name:\"end-date\" help:\"任意: 取得範囲の終了日。RFC3339 形式で指定します。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -278,6 +283,7 @@ func (in LogStorageReadDailyStatsInput) Call(ctx context.Context, api LogStorage
 type LogStorageReadMonthlyStatsInput struct {
 	ID   string "arg:\"\" name:\"id\" help:\"利用量を取得するログストレージのリソース ID。\""
 	Year int    "name:\"year\" help:\"必須: 取得する年。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -295,6 +301,7 @@ type LogStorageListKeysInput struct {
 	ID    string "arg:\"\" name:\"id\" help:\"アクセスキーを一覧表示するログストレージのリソース ID。\""
 	Count *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From  *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -311,6 +318,7 @@ func (in LogStorageListKeysInput) Call(ctx context.Context, api LogStorageAPI, _
 type LogStorageCreateKeyInput struct {
 	ID          string  "arg:\"\" name:\"id\" help:\"アクセスキーを発行するログストレージのリソース ID。\""
 	Description *string "name:\"description\" help:\"任意: アクセスキーの説明。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -327,6 +335,7 @@ func (in LogStorageCreateKeyInput) Call(ctx context.Context, api LogStorageAPI, 
 type LogStorageReadKeyInput struct {
 	ID    string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
 	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-log-storage-keys の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -344,6 +353,7 @@ type LogStorageUpdateKeyInput struct {
 	ID          string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
 	KeyID       uuid.UUID "arg:\"\" name:\"key-id\" help:\"更新するアクセスキーの UID。\""
 	Description *string   "name:\"description\" help:\"任意: アクセスキーの説明。省略するとリクエストに含まれません。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -360,6 +370,7 @@ func (in LogStorageUpdateKeyInput) Call(ctx context.Context, api LogStorageAPI, 
 type LogStorageDeleteKeyInput struct {
 	ID    string    "arg:\"\" name:\"id\" help:\"ログストレージのリソース ID。\""
 	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

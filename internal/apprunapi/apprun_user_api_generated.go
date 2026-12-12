@@ -31,6 +31,7 @@ func NewUserCommands(runtime core.Runtime, factory UserAPIFactory) UserCommands 
 
 // UserReadInput は Read の入力です。
 type UserReadInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -45,6 +46,7 @@ func (in UserReadInput) Call(ctx context.Context, api UserAPI, _ core.NoRequest)
 
 // UserCreateInput は Create の入力です。
 type UserCreateInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

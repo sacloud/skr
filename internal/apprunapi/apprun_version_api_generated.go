@@ -37,11 +37,12 @@ func NewVersionCommands(runtime core.Runtime, factory VersionAPIFactory) Version
 
 // VersionListInput は List の入力です。
 type VersionListInput struct {
-	ApplicationID string  "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
-	PageNum       *int    "name:\"page-num\" help:\"取得するページ番号。\""
-	PageSize      *int    "name:\"page-size\" help:\"1ページあたりの項目数。\""
-	SortField     *string "name:\"sort-field\" help:\"並び替えに使うフィールド名。\""
-	SortOrder     *string "name:\"sort-order\" help:\"並び順。asc または desc。\""
+	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
+	core.NoRequestJSON
+	PageNum   *int    "name:\"page-num\" help:\"取得するページ番号。\""
+	PageSize  *int    "name:\"page-size\" help:\"1ページあたりの項目数。\""
+	SortField *string "name:\"sort-field\" help:\"並び替えに使うフィールド名。\""
+	SortOrder *string "name:\"sort-order\" help:\"並び順。asc または desc。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -78,6 +79,7 @@ func (in VersionListInput) Call(ctx context.Context, api VersionAPI, request *v1
 type VersionReadInput struct {
 	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
 	VersionID     string "name:\"version-id\" help:\"取得するバージョン ID。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -94,6 +96,7 @@ func (in VersionReadInput) Call(ctx context.Context, api VersionAPI, _ core.NoRe
 type VersionDeleteInput struct {
 	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
 	VersionID     string "name:\"version-id\" help:\"削除するバージョン ID。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -110,6 +113,7 @@ func (in VersionDeleteInput) Call(ctx context.Context, api VersionAPI, _ core.No
 type VersionStatusInput struct {
 	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
 	VersionID     string "name:\"version-id\" help:\"対象バージョン ID。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

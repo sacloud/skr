@@ -42,10 +42,10 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=任意: FindRequest JSON を直接または @path.json で指定します。Sort、および接続先スイッチやホスト名での絞り込み (SwitchIDs、HostNames、IPv6Addresses) は JSON、Count と From は個別フラグで指定できます。省略時はゾーン内の IPv6 アドレスを一覧します。--request と個別フラグは併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
-	Count            *int    "name:\"count\" help:\"任意: 取得件数です。\""
-	From             *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
+	core.PlainRequestFlag "set:\"request_help=任意: FindRequest JSON を直接または @path.json で指定します。Sort、および接続先スイッチやホスト名での絞り込み (SwitchIDs、HostNames、IPv6Addresses) は JSON、Count と From は個別フラグで指定できます。省略時はゾーン内の IPv6 アドレスを一覧します。--request と個別フラグは併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
+	Count                 *int    "name:\"count\" help:\"任意: 取得件数です。\""
+	From                  *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -89,10 +89,10 @@ func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (an
 
 // CreateInput は Create の入力です。
 type CreateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPv6Addr (登録する IPv6 アドレス)、HostName (逆引きホスト名)。--request と個別フラグは併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 作成先のゾーン名です。\""
-	IPv6Addr         *string "name:\"ipv6-addr\" help:\"必須: 登録する IPv6 アドレスです。有効化済みの IPv6 ネットワークのプレフィクス内を指定します。\""
-	HostName         *string "name:\"host-name\" help:\"必須: 逆引きホスト名です。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPv6Addr (登録する IPv6 アドレス)、HostName (逆引きホスト名)。--request と個別フラグは併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 作成先のゾーン名です。\""
+	IPv6Addr              *string "name:\"ipv6-addr\" help:\"必須: 登録する IPv6 アドレスです。有効化済みの IPv6 ネットワークのプレフィクス内を指定します。\""
+	HostName              *string "name:\"host-name\" help:\"必須: 逆引きホスト名です。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -142,9 +142,9 @@ func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest)
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名) と IPv6Addr (対象の IPv6 アドレス)。--zone と --ipv6-addr、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPv6Addr         *string "name:\"ipv6-addr\" help:\"必須: 参照する IPv6 アドレスです。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名) と IPv6Addr (対象の IPv6 アドレス)。--zone と --ipv6-addr、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPv6Addr              *string "name:\"ipv6-addr\" help:\"必須: 参照する IPv6 アドレスです。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -187,10 +187,10 @@ func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (an
 
 // UpdateInput は Update の入力です。
 type UpdateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPv6Addr (対象の IPv6 アドレス)、HostName (変更後の逆引きホスト名)。--request と個別フラグは併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPv6Addr         *string "name:\"ipv6-addr\" help:\"必須: 変更する IPv6 アドレスです。\""
-	HostName         *string "name:\"host-name\" help:\"必須: 変更後の逆引きホスト名です。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPv6Addr (対象の IPv6 アドレス)、HostName (変更後の逆引きホスト名)。--request と個別フラグは併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPv6Addr              *string "name:\"ipv6-addr\" help:\"必須: 変更する IPv6 アドレスです。\""
+	HostName              *string "name:\"host-name\" help:\"必須: 変更後の逆引きホスト名です。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -240,9 +240,9 @@ func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest)
 
 // DeleteInput は Delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPv6Addr (解除する IPv6 アドレス)。任意: FailIfNotFound (真偽値、対象が見つからない場合にエラーにします)。--request と個別フラグは併用できません。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPv6Addr         *string "name:\"ipv6-addr\" help:\"必須: 解除する IPv6 アドレスです。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPv6Addr (解除する IPv6 アドレス)。任意: FailIfNotFound (真偽値、対象が見つからない場合にエラーにします)。--request と個別フラグは併用できません。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPv6Addr              *string "name:\"ipv6-addr\" help:\"必須: 解除する IPv6 アドレスです。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

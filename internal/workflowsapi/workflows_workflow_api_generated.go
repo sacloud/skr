@@ -45,6 +45,7 @@ func NewWorkflowCommands(runtime core.Runtime, factory WorkflowAPIFactory) Workf
 
 // WorkflowListInput は List の入力です。
 type WorkflowListInput struct {
+	core.NoRequestJSON
 	Page          *int    "name:\"page\" help:\"任意: ページ番号。\""
 	PageLimit     *int    "name:\"page-limit\" help:\"任意: 1 ページあたりの取得件数。\""
 	SortBy        *string "name:\"sort-by\" help:\"任意: ソートに使うプロパティ。createdAt、updatedAt、id のいずれか。\""
@@ -98,6 +99,7 @@ func (in WorkflowListInput) Call(ctx context.Context, api WorkflowAPI, request *
 
 // WorkflowListSuggestInput は ListSuggest の入力です。
 type WorkflowListSuggestInput struct {
+	core.NoRequestJSON
 	Name      *string "name:\"name\" help:\"必須: 検索するワークフロー名。\""
 	Page      *int    "name:\"page\" help:\"任意: ページ番号。\""
 	PageLimit *int    "name:\"page-limit\" help:\"任意: 1 ページあたりの取得件数。\""
@@ -144,6 +146,7 @@ func (in WorkflowListSuggestInput) Call(ctx context.Context, api WorkflowAPI, re
 // WorkflowReadInput は Read の入力です。
 type WorkflowReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"読み取るワークフロー ID。list-workflows の出力にある ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -159,7 +162,7 @@ func (in WorkflowReadInput) Call(ctx context.Context, api WorkflowAPI, _ core.No
 // WorkflowUpdateInput は Update の入力です。
 type WorkflowUpdateInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"更新するワークフロー ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name            *string  "name:\"name\" help:\"任意: 更新後のワークフロー名。省略するとリクエストに含まれません。\""
 	Description     *string  "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
 	Publish         *bool    "name:\"publish\" help:\"任意: 公開状態。--publish=false も指定できます。省略するとリクエストに含まれません。\""
@@ -224,6 +227,7 @@ func (in WorkflowUpdateInput) Call(ctx context.Context, api WorkflowAPI, request
 // WorkflowDeleteInput は Delete の入力です。
 type WorkflowDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除するワークフロー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

@@ -165,11 +165,11 @@ func TestCreateInputRequestRejectsInvalidInput(t *testing.T) {
 		{"shared の繰り返し", func(in *CreateInput) { in.NICs = []string{"upstream=shared", "upstream=shared"} }, "--nic の 2 個目"},
 		{"--request とディスク", func(in *CreateInput) {
 			*in = CreateInput{Disks: []string{""}}
-			in.RequestFlag.Request = &empty
+			in.PlainRequestFlag.Request = &empty
 		}, "併用できません"},
 		{"--request と NIC", func(in *CreateInput) {
 			*in = CreateInput{NICs: []string{""}}
-			in.RequestFlag.Request = &empty
+			in.PlainRequestFlag.Request = &empty
 		}, "併用できません"},
 		{"名前の不足", func(in *CreateInput) {
 			in.Name = nil
@@ -198,7 +198,7 @@ func TestCreateInputRequestValidatesZone(t *testing.T) {
 	t.Run("JSON", func(t *testing.T) {
 		request := `{"Zone":"all","Name":"json","CPU":2,"MemoryGB":4}`
 		input := CreateInput{}
-		input.RequestFlag.Request = &request
+		input.PlainRequestFlag.Request = &request
 
 		_, err := input.Request()
 

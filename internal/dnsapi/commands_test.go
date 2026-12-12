@@ -26,8 +26,8 @@ import (
 
 // 入力の型はフラグの値を持つだけの構造体なので、kong を使わずに値を設定して確認します。
 
-func requestFlag(json string) core.RequestFlag {
-	return core.RequestFlag{Request: &json}
+func requestFlag(json string) core.PlainRequestFlag {
+	return core.PlainRequestFlag{Request: &json}
 }
 
 func TestFindInputRequest(t *testing.T) {
@@ -48,7 +48,7 @@ func TestFindInputRequest(t *testing.T) {
 		require.Equal(t, &dns.FindRequest{}, request)
 	})
 	t.Run("--request とフラグは併用できない", func(t *testing.T) {
-		_, err := FindInput{RequestFlag: requestFlag(`{}`), Name: new("example")}.Request()
+		_, err := FindInput{PlainRequestFlag: requestFlag(`{}`), Name: new("example")}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 }
@@ -61,7 +61,7 @@ func TestReadInputRequest(t *testing.T) {
 	_, err = ReadInput{}.Request()
 	require.ErrorContains(t, err, "--id または --request が必要です")
 
-	_, err = ReadInput{RequestFlag: requestFlag(`{"ID":1}`), ID: new(int64(2))}.Request()
+	_, err = ReadInput{PlainRequestFlag: requestFlag(`{"ID":1}`), ID: new(int64(2))}.Request()
 	require.ErrorContains(t, err, "併用できません")
 }
 
@@ -102,7 +102,7 @@ func TestCreateInputRequest(t *testing.T) {
 		require.ErrorContains(t, err, "--record 1")
 	})
 	t.Run("--request とフラグは併用できない", func(t *testing.T) {
-		_, err := CreateInput{RequestFlag: requestFlag(`{"Name":"example.com"}`), Name: new("example.com")}.Request()
+		_, err := CreateInput{PlainRequestFlag: requestFlag(`{"Name":"example.com"}`), Name: new("example.com")}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 }
@@ -150,7 +150,7 @@ func TestUpdateInputRequest(t *testing.T) {
 		require.ErrorContains(t, err, "更新するフラグが必要です")
 	})
 	t.Run("--request とフラグは併用できない", func(t *testing.T) {
-		_, err := UpdateInput{RequestFlag: requestFlag(`{"ID":1}`), ID: new(int64(1))}.Request()
+		_, err := UpdateInput{PlainRequestFlag: requestFlag(`{"ID":1}`), ID: new(int64(1))}.Request()
 		require.ErrorContains(t, err, "併用できません")
 	})
 }
@@ -163,7 +163,7 @@ func TestDeleteInputRequest(t *testing.T) {
 	_, err = DeleteInput{}.Request()
 	require.ErrorContains(t, err, "--id または --request が必要です")
 
-	_, err = DeleteInput{RequestFlag: requestFlag(`{"ID":1}`), FailIfNotFound: new(true)}.Request()
+	_, err = DeleteInput{PlainRequestFlag: requestFlag(`{"ID":1}`), FailIfNotFound: new(true)}.Request()
 	require.ErrorContains(t, err, "併用できません")
 }
 

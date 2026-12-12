@@ -43,6 +43,7 @@ func NewMetricsRoutingCommands(runtime core.Runtime, factory MetricsRoutingAPIFa
 
 // MetricsRoutingListInput は List の入力です。
 type MetricsRoutingListInput struct {
+	core.NoRequestJSON
 	Count         *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From          *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	PublisherCode *string "name:\"publisher-code\" help:\"任意: Publisher コードで絞り込みます。list-publishers で確認できます。\""
@@ -78,7 +79,7 @@ func (in MetricsRoutingListInput) Call(ctx context.Context, api MetricsRoutingAP
 
 // MetricsRoutingCreateInput は Create の入力です。
 type MetricsRoutingCreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	PublisherCode    *string "name:\"publisher-code\" help:\"必須: Publisher コード。list-publishers で確認できます。\""
 	ResourceID       *string "name:\"resource-id\" help:\"任意: 対象リソースの ID。指定しない場合はアカウント全体が対象です。\""
 	Variant          *string "name:\"variant\" help:\"必須: ルーティングの種別。Publisher の対応する種別を指定します。\""
@@ -134,6 +135,7 @@ func (in MetricsRoutingCreateInput) Call(ctx context.Context, api MetricsRouting
 // MetricsRoutingReadInput は Read の入力です。
 type MetricsRoutingReadInput struct {
 	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取るメトリクスルーティングの UID。list-metric-routings の出力にある UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -149,7 +151,7 @@ func (in MetricsRoutingReadInput) Call(ctx context.Context, api MetricsRoutingAP
 // MetricsRoutingUpdateInput は Update の入力です。
 type MetricsRoutingUpdateInput struct {
 	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"更新するメトリクスルーティングの UID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	PublisherCode    *string "name:\"publisher-code\" help:\"任意: Publisher コード。省略するとリクエストに含まれません。\""
 	ResourceID       *string "name:\"resource-id\" help:\"任意: 対象リソースの ID。省略するとリクエストに含まれません。\""
 	Variant          *string "name:\"variant\" help:\"任意: ルーティングの種別。省略するとリクエストに含まれません。\""
@@ -196,6 +198,7 @@ func (in MetricsRoutingUpdateInput) Call(ctx context.Context, api MetricsRouting
 // MetricsRoutingDeleteInput は Delete の入力です。
 type MetricsRoutingDeleteInput struct {
 	UID uuid.UUID "arg:\"\" name:\"uid\" help:\"削除するメトリクスルーティングの UID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

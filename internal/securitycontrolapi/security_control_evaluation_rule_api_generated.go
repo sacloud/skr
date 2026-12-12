@@ -35,6 +35,7 @@ func NewEvaluationRuleCommands(runtime core.Runtime, factory EvaluationRuleAPIFa
 
 // EvaluationRuleListInput は List の入力です。
 type EvaluationRuleListInput struct {
+	core.NoRequestJSON
 	PageSize *int    "name:\"page-size\" help:\"任意: 1 ページの取得件数。\""
 	Next     *string "name:\"next\" help:\"任意: 前回の list 出力の nextPageToken。次ページを取得します。\""
 	Prev     *string "name:\"prev\" help:\"任意: 前回の list 出力の prevPageToken。前ページを取得します。\""
@@ -66,6 +67,7 @@ func (in EvaluationRuleListInput) Call(ctx context.Context, api EvaluationRuleAP
 // EvaluationRuleReadInput は Read の入力です。
 type EvaluationRuleReadInput struct {
 	ID string "arg:\"\" name:\"rule-id\" help:\"参照する評価ルール ID。list-evaluation-rules の出力にある evaluationRuleId。例: server-no-public-ip\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

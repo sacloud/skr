@@ -53,6 +53,7 @@ func NewQueueCommands(runtime core.Runtime, factory QueueAPIFactory) QueueComman
 
 // QueueListInput は List の入力です。
 type QueueListInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -68,6 +69,7 @@ func (in QueueListInput) Call(ctx context.Context, api QueueAPI, _ core.NoReques
 // QueueReadInput は Read の入力です。
 type QueueReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"list-queues の出力にあるキュー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -83,6 +85,7 @@ func (in QueueReadInput) Call(ctx context.Context, api QueueAPI, _ core.NoReques
 // QueueDeleteInput は Delete の入力です。
 type QueueDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除するキュー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -98,6 +101,7 @@ func (in QueueDeleteInput) Call(ctx context.Context, api QueueAPI, _ core.NoRequ
 // QueueClearMessagesInput は ClearMessages の入力です。
 type QueueClearMessagesInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"メッセージをすべて削除するキュー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

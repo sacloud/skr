@@ -68,12 +68,12 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 
 // FindInput は Find の入力です。
 type FindInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names、SwitchIDs、SwitchNames、Sort は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: skr iaas-api internet find --zone is1b --name ROUTER-SWITCH-NAME。名前は実際の値に置き換えます。\""
-	Names            *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Count            *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From             *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names、SwitchIDs、SwitchNames、Sort は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: skr iaas-api internet find --zone is1b --name ROUTER-SWITCH-NAME。名前は実際の値に置き換えます。\""
+	Names                 *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Count                 *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From                  *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -126,9 +126,9 @@ func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (an
 
 // ReadInput は Read の入力です。
 type ReadInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ゾーンと ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ゾーンと ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -172,14 +172,14 @@ func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (an
 
 // CreateInput は Create の入力です。
 type CreateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (作成先ゾーン)、Name (名前)、NetworkMaskLen (プレフィクス長)、BandWidthMbps (帯域幅)。任意: Description (最大512文字)、Tags (文字列配列)、IconID (数値)、EnableIPv6 (作成後に IPv6 を有効化)。IPv6 を有効にすると IPv6 アドレス割り当てを行います。料金と利用条件を確認してから実行してください。フラグ例: skr iaas-api internet create --zone is1b --name ROUTER-SWITCH-NAME --network-mask-len 28 --band-width-mbps 100。ゾーンと名前は実際の値に置き換えます。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
-	Name             *string   "name:\"name\" help:\"必須: ルータ＋スイッチの名前。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Description      *string   "name:\"description\" help:\"任意: 説明 (最大512文字)。\""
-	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
-	NetworkMaskLen   *int      "name:\"network-mask-len\" help:\"必須: 割り当てる IPv4 アドレスブロックのプレフィクス長。\""
-	BandWidthMbps    *int      "name:\"band-width-mbps\" help:\"必須: 接続帯域 (Mbps)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (作成先ゾーン)、Name (名前)、NetworkMaskLen (プレフィクス長)、BandWidthMbps (帯域幅)。任意: Description (最大512文字)、Tags (文字列配列)、IconID (数値)、EnableIPv6 (作成後に IPv6 を有効化)。IPv6 を有効にすると IPv6 アドレス割り当てを行います。料金と利用条件を確認してから実行してください。フラグ例: skr iaas-api internet create --zone is1b --name ROUTER-SWITCH-NAME --network-mask-len 28 --band-width-mbps 100。ゾーンと名前は実際の値に置き換えます。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
+	Name                  *string   "name:\"name\" help:\"必須: ルータ＋スイッチの名前。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Description           *string   "name:\"description\" help:\"任意: 説明 (最大512文字)。\""
+	IconID                *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
+	NetworkMaskLen        *int      "name:\"network-mask-len\" help:\"必須: 割り当てる IPv4 アドレスブロックのプレフィクス長。\""
+	BandWidthMbps         *int      "name:\"band-width-mbps\" help:\"必須: 接続帯域 (Mbps)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -250,13 +250,13 @@ func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest)
 
 // UpdateInput は Update の入力です。
 type UpdateInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。Name、Description、Tags、IconID は API フィールドです。更新リクエストで省略した項目は現在値を維持します。BandWidthMbps と EnableIPv6 は JSON のみで指定でき、帯域または IPv6 の設定も変更します。更新する項目と値を確認してから実行してください。帯域変更の制約と IPv6 利用料も確認してください。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"UPDATED-NAME\\\"}'。ゾーン、ID、名前は実際の値に置き換えます。\""
-	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64    "name:\"id\" help:\"必須: 更新対象の ID (数値)。\""
-	Tags             *[]string "name:\"tags\" help:\"任意: 更新リクエストのタグ配列。カンマ区切りで指定します。\" sep:\",\""
-	Name             *string   "name:\"name\" help:\"任意: 更新リクエストの名前。\""
-	Description      *string   "name:\"description\" help:\"任意: 更新リクエストの説明。\""
-	IconID           *int64    "name:\"icon-id\" help:\"任意: 更新リクエストのアイコン ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。Name、Description、Tags、IconID は API フィールドです。更新リクエストで省略した項目は現在値を維持します。BandWidthMbps と EnableIPv6 は JSON のみで指定でき、帯域または IPv6 の設定も変更します。更新する項目と値を確認してから実行してください。帯域変更の制約と IPv6 利用料も確認してください。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"UPDATED-NAME\\\"}'。ゾーン、ID、名前は実際の値に置き換えます。\""
+	Zone                  *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64    "name:\"id\" help:\"必須: 更新対象の ID (数値)。\""
+	Tags                  *[]string "name:\"tags\" help:\"任意: 更新リクエストのタグ配列。カンマ区切りで指定します。\" sep:\",\""
+	Name                  *string   "name:\"name\" help:\"任意: 更新リクエストの名前。\""
+	Description           *string   "name:\"description\" help:\"任意: 更新リクエストの説明。\""
+	IconID                *int64    "name:\"icon-id\" help:\"任意: 更新リクエストのアイコン ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -318,11 +318,11 @@ func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest)
 
 // DeleteInput は Delete の入力です。
 type DeleteInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。Force と FailIfNotFound は --force と --fail-if-not-found でも指定できます。これらは API 本文のフィールドではなく削除の動作オプションです。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Force            *bool   "name:\"force\" help:\"任意: IPv6 を無効化し、NextHop が設定された追加サブネットも削除します。既定は false です。削除範囲を確認して指定してください。\""
-	FailIfNotFound   *bool   "name:\"fail-if-not-found\" help:\"任意: 対象が存在しない場合にエラーにします。既定は false で、不在でも成功として扱います。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: 削除対象の ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。Force と FailIfNotFound は --force と --fail-if-not-found でも指定できます。これらは API 本文のフィールドではなく削除の動作オプションです。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Force                 *bool   "name:\"force\" help:\"任意: IPv6 を無効化し、NextHop が設定された追加サブネットも削除します。既定は false です。削除範囲を確認して指定してください。\""
+	FailIfNotFound        *bool   "name:\"fail-if-not-found\" help:\"任意: 対象が存在しない場合にエラーにします。既定は false で、不在でも成功として扱います。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: 削除対象の ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -374,9 +374,9 @@ func (in DeleteInput) Call(ctx context.Context, api API, request *DeleteRequest)
 
 // ListSubnetInput は ListSubnet の入力です。
 type ListSubnetInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (ルータ＋スイッチの数値 ID)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (ルータ＋スイッチの数値 ID)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -420,11 +420,11 @@ func (in ListSubnetInput) Call(ctx context.Context, api API, request *ListSubnet
 
 // AddSubnetInput は AddSubnet の入力です。
 type AddSubnetInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone、ID、NetworkMaskLen、NextHop。NetworkMaskLen はプレフィクス長、NextHop はネクストホップの IPv4 アドレスです。例: skr iaas-api internet add-subnet --zone is1b --id 123456789012 --network-mask-len 28 --next-hop 192.0.2.1。ゾーン、ID、IP アドレスは実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
-	NetworkMaskLen   *int    "name:\"network-mask-len\" help:\"必須: 追加する IP アドレスブロックのプレフィクス長。\""
-	NextHop          *string "name:\"next-hop\" help:\"必須: ネクストホップの IPv4 アドレス。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone、ID、NetworkMaskLen、NextHop。NetworkMaskLen はプレフィクス長、NextHop はネクストホップの IPv4 アドレスです。例: skr iaas-api internet add-subnet --zone is1b --id 123456789012 --network-mask-len 28 --next-hop 192.0.2.1。ゾーン、ID、IP アドレスは実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
+	NetworkMaskLen        *int    "name:\"network-mask-len\" help:\"必須: 追加する IP アドレスブロックのプレフィクス長。\""
+	NextHop               *string "name:\"next-hop\" help:\"必須: ネクストホップの IPv4 アドレス。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -482,11 +482,11 @@ func (in AddSubnetInput) Call(ctx context.Context, api API, request *AddSubnetRe
 
 // UpdateSubnetInput は UpdateSubnet の入力です。
 type UpdateSubnetInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone、ID (ルータ＋スイッチ ID)、SubnetID、NextHop (IPv4 アドレス)。例: skr iaas-api internet update-subnet --zone is1b --id 123456789012 --subnet-id 234567890123 --next-hop 192.0.2.2。ID とアドレスは実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
-	SubnetID         *int64  "name:\"subnet-id\" help:\"必須: 更新する IP アドレスブロックの ID (数値)。\""
-	NextHop          *string "name:\"next-hop\" help:\"必須: ネクストホップの IPv4 アドレス。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone、ID (ルータ＋スイッチ ID)、SubnetID、NextHop (IPv4 アドレス)。例: skr iaas-api internet update-subnet --zone is1b --id 123456789012 --subnet-id 234567890123 --next-hop 192.0.2.2。ID とアドレスは実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
+	SubnetID              *int64  "name:\"subnet-id\" help:\"必須: 更新する IP アドレスブロックの ID (数値)。\""
+	NextHop               *string "name:\"next-hop\" help:\"必須: ネクストホップの IPv4 アドレス。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -545,10 +545,10 @@ func (in UpdateSubnetInput) Call(ctx context.Context, api API, request *UpdateSu
 
 // DeleteSubnetInput は DeleteSubnet の入力です。
 type DeleteSubnetInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone、ID (ルータ＋スイッチ ID)、SubnetID (削除するブロックの ID)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012,\\\"SubnetID\\\":234567890123}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
-	SubnetID         *int64  "name:\"subnet-id\" help:\"必須: 削除する IP アドレスブロックの ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone、ID (ルータ＋スイッチ ID)、SubnetID (削除するブロックの ID)。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012,\\\"SubnetID\\\":234567890123}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
+	SubnetID              *int64  "name:\"subnet-id\" help:\"必須: 削除する IP アドレスブロックの ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -600,9 +600,9 @@ func (in DeleteSubnetInput) Call(ctx context.Context, api API, request *DeleteSu
 
 // ReadIpv6Input は ReadIpv6 の入力です。
 type ReadIpv6Input struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (ルータ＋スイッチ ID)。IPv6 が有効でない場合はエラーになります。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (ルータ＋スイッチ ID)。IPv6 が有効でない場合はエラーになります。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -646,9 +646,9 @@ func (in ReadIpv6Input) Call(ctx context.Context, api API, request *ReadIPv6Requ
 
 // EnableIpv6Input は EnableIpv6 の入力です。
 type EnableIpv6Input struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (ルータ＋スイッチ ID)。IPv6 の有効化は無償ですが、ルータ＋スイッチの利用料は別途必要です。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (ルータ＋スイッチ ID)。IPv6 の有効化は無償ですが、ルータ＋スイッチの利用料は別途必要です。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -692,9 +692,9 @@ func (in EnableIpv6Input) Call(ctx context.Context, api API, request *EnableIPv6
 
 // DisableIpv6Input は DisableIpv6 の入力です。
 type DisableIpv6Input struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (ルータ＋スイッチ ID)。割り当て済み IPv6 アドレスブロックを削除します。同じブロックを再度割り当てられるとは限らないため、無効化前に内容を確認してください。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (ルータ＋スイッチ ID)。割り当て済み IPv6 アドレスブロックを削除します。同じブロックを再度割り当てられるとは限らないため、無効化前に内容を確認してください。例: --request='{\\\"Zone\\\":\\\"is1b\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64  "name:\"id\" help:\"必須: ルータ＋スイッチの ID (数値)。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -738,11 +738,11 @@ func (in DisableIpv6Input) Call(ctx context.Context, api API, request *DisableIP
 
 // MonitorRouterInput は MonitorRouter の入力です。
 type MonitorRouterInput struct {
-	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)、ID (ルータ＋スイッチ ID)。任意: Start、End (RFC3339 形式の日時)。省略時は終了が現在時刻、開始がその1時間前。フラグ例: skr iaas-api internet monitor-router --zone is1b --id 123456789012 --start 2026-10-14T00:00:00Z --end 2026-10-15T00:00:00Z。ゾーン、ID、日時は実際の値に置き換えます。\""
-	Zone             *string    "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID               *int64     "name:\"id\" help:\"必須: 対象のルータ＋スイッチ ID (数値)。\""
-	Start            *time.Time "name:\"start\" help:\"任意: 取得期間の開始日時 (RFC3339 形式)。省略時は終了日時の1時間前。\""
-	End              *time.Time "name:\"end\" help:\"任意: 取得期間の終了日時 (RFC3339 形式)。省略時は現在時刻。\""
+	core.PlainRequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)、ID (ルータ＋スイッチ ID)。任意: Start、End (RFC3339 形式の日時)。省略時は終了が現在時刻、開始がその1時間前。フラグ例: skr iaas-api internet monitor-router --zone is1b --id 123456789012 --start 2026-10-14T00:00:00Z --end 2026-10-15T00:00:00Z。ゾーン、ID、日時は実際の値に置き換えます。\""
+	Zone                  *string    "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID                    *int64     "name:\"id\" help:\"必須: 対象のルータ＋スイッチ ID (数値)。\""
+	Start                 *time.Time "name:\"start\" help:\"任意: 取得期間の開始日時 (RFC3339 形式)。省略時は終了日時の1時間前。\""
+	End                   *time.Time "name:\"end\" help:\"任意: 取得期間の終了日時 (RFC3339 形式)。省略時は現在時刻。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

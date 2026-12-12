@@ -42,6 +42,7 @@ func NewProjectAPIKeyCommands(runtime core.Runtime, factory ProjectAPIKeyAPIFact
 
 // ProjectAPIKeyListInput は List の入力です。
 type ProjectAPIKeyListInput struct {
+	core.NoRequestJSON
 	Page     *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage  *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Ordering *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
@@ -70,7 +71,7 @@ func (in ProjectAPIKeyListInput) Call(ctx context.Context, api ProjectAPIKeyAPI,
 
 // ProjectAPIKeyCreateInput は Create の入力です。
 type ProjectAPIKeyCreateInput struct {
-	core.CustomRequestFlag "set:\"request_help=API キー作成リクエスト全体を JSON で指定します。必須の project_id、name、description、IAM ロール配列 iam_roles を含めてください。シングルサーバコントロールパネルで使うキーは server_resource_id と zone_id も指定します（https://manual.sakura.ad.jp/cloud/api/apikey.html）。直接指定するか @path.json で読み込みます。レスポンスには秘密情報（アクセストークンとシークレット）が含まれるため、出力を安全に保管してください。\""
+	core.PlainCustomRequestFlag "set:\"request_help=API キー作成リクエスト全体を JSON で指定します。必須の project_id、name、description、IAM ロール配列 iam_roles を含めてください。シングルサーバコントロールパネルで使うキーは server_resource_id と zone_id も指定します（https://manual.sakura.ad.jp/cloud/api/apikey.html）。直接指定するか @path.json で読み込みます。レスポンスには秘密情報（アクセストークンとシークレット）が含まれるため、出力を安全に保管してください。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -95,6 +96,7 @@ func (in ProjectAPIKeyCreateInput) Call(ctx context.Context, api ProjectAPIKeyAP
 // ProjectAPIKeyReadInput は Read の入力です。
 type ProjectAPIKeyReadInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"読み取る API キー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -109,8 +111,8 @@ func (in ProjectAPIKeyReadInput) Call(ctx context.Context, api ProjectAPIKeyAPI,
 
 // ProjectAPIKeyUpdateInput は Update の入力です。
 type ProjectAPIKeyUpdateInput struct {
-	ID                     int "arg:\"\" name:\"id\" help:\"更新する API キー ID。\""
-	core.CustomRequestFlag "set:\"request_help=変更後の API キー設定全体を含む JSON。直接指定するか @path.json で読み込みます。\""
+	ID                          int "arg:\"\" name:\"id\" help:\"更新する API キー ID。\""
+	core.PlainCustomRequestFlag "set:\"request_help=変更後の API キー設定全体を含む JSON。直接指定するか @path.json で読み込みます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -135,6 +137,7 @@ func (in ProjectAPIKeyUpdateInput) Call(ctx context.Context, api ProjectAPIKeyAP
 // ProjectAPIKeyDeleteInput は Delete の入力です。
 type ProjectAPIKeyDeleteInput struct {
 	ID int "arg:\"\" name:\"id\" help:\"削除する API キー ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

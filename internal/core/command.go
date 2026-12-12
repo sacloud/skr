@@ -34,6 +34,8 @@ type Operation[A, Req any] interface {
 	Request() (Req, error)
 	// Call は API を呼び出し、出力する値を返します。出力しない操作は nil を返します。
 	Call(ctx context.Context, api A, request Req) (any, error)
+	// 入力の型は、--request の扱いの宣言を 1 つ埋め込みます。
+	requestInputDeclaration
 }
 
 // Command は、Operation を kong のコマンドとして実行する共通の実装です。

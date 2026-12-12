@@ -33,6 +33,7 @@ func NewIDRoleCommands(runtime core.Runtime, factory IDRoleAPIFactory) IDRoleCom
 type IDRoleListInput struct {
 	Page    *int "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -48,6 +49,7 @@ func (in IDRoleListInput) Call(ctx context.Context, api IDRoleAPI, _ core.NoRequ
 // IDRoleReadInput は Read の入力です。
 type IDRoleReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"読み取る ID ロール ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

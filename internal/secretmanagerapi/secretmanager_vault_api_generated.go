@@ -44,6 +44,7 @@ func NewVaultCommands(runtime core.Runtime, factory VaultAPIFactory) VaultComman
 type VaultListInput struct {
 	Count *int "name:\"count\" help:\"任意: 1 ページの取得件数。\""
 	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -59,6 +60,7 @@ func (in VaultListInput) Call(ctx context.Context, api VaultAPI, _ core.NoReques
 // VaultReadInput は Read の入力です。
 type VaultReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"list-vaults の出力にある Vault のリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -73,7 +75,7 @@ func (in VaultReadInput) Call(ctx context.Context, api VaultAPI, _ core.NoReques
 
 // VaultCreateInput は Create の入力です。
 type VaultCreateInput struct {
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"必須: Vault 名 (1〜255 文字)。例: app1-vault\""
 	Description *string "name:\"description\" help:\"任意: Vault の説明。省略するとリクエスト本文に含まれません。\""
 	KmsKeyID    *string "name:\"kms-key-id\" help:\"必須: シークレットの暗号化に使う KMS キー ID (1〜255 文字)。kms-api list-keys で確認できます。\""
@@ -121,7 +123,7 @@ func (in VaultCreateInput) Call(ctx context.Context, api VaultAPI, request *secr
 // VaultUpdateInput は Update の入力です。
 type VaultUpdateInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"更新する Vault のリソース ID。\""
-	core.RequestFlag
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"必須: 更新後の Vault 名 (1〜255 文字)。例: app1-vault\""
 	Description *string "name:\"description\" help:\"任意: 更新後の Vault の説明。省略するとリクエスト本文に含まれません。\""
 }
@@ -161,6 +163,7 @@ func (in VaultUpdateInput) Call(ctx context.Context, api VaultAPI, request *secr
 // VaultDeleteInput は Delete の入力です。
 type VaultDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除する Vault のリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

@@ -44,6 +44,7 @@ func NewApplicationCommands(runtime core.Runtime, factory ApplicationAPIFactory)
 
 // ApplicationListInput は List の入力です。
 type ApplicationListInput struct {
+	core.NoRequestJSON
 	PageNum   *int    "name:\"page-num\" help:\"取得するページ番号。\""
 	PageSize  *int    "name:\"page-size\" help:\"1ページあたりの項目数。\""
 	SortField *string "name:\"sort-field\" help:\"並び替えに使うフィールド名。\""
@@ -83,6 +84,7 @@ func (in ApplicationListInput) Call(ctx context.Context, api ApplicationAPI, req
 // ApplicationReadInput は Read の入力です。
 type ApplicationReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"取得するアプリケーション ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -147,6 +149,7 @@ func (in ApplicationUpdateInput) Call(ctx context.Context, api ApplicationAPI, r
 // ApplicationDeleteInput は Delete の入力です。
 type ApplicationDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除するアプリケーション ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -162,6 +165,7 @@ func (in ApplicationDeleteInput) Call(ctx context.Context, api ApplicationAPI, _
 // ApplicationStatusInput は Status の入力です。
 type ApplicationStatusInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"ステータスを取得するアプリケーション ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

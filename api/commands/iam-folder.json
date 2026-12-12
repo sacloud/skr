@@ -53,6 +53,7 @@
       "help": "IAM フォルダを作成します。親フォルダを指定する場合は --parent-id を指定してください。",
       "method": "Create",
       "request_type": "folder.CreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "request_help": "フォルダ名、説明、任意の親フォルダ ID を含む JSON。直接指定するか @path.json で読み込みます。",
       "response_type": "*v1.Folder",

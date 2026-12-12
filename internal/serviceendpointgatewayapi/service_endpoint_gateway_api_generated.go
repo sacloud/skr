@@ -60,6 +60,7 @@ func NewApplianceCommands(runtime core.Runtime, factory ApplianceAPIFactory) App
 
 // ApplianceListInput は List の入力です。
 type ApplianceListInput struct {
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -75,6 +76,7 @@ func (in ApplianceListInput) Call(ctx context.Context, api ApplianceAPI, _ core.
 // ApplianceReadInput は Read の入力です。
 type ApplianceReadInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"list-service-endpoint-gateways の出力にあるサービスエンドポイントゲートウェイのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -89,8 +91,8 @@ func (in ApplianceReadInput) Call(ctx context.Context, api ApplianceAPI, _ core.
 
 // ApplianceUpdateInput は Update の入力です。
 type ApplianceUpdateInput struct {
-	ID               string "arg:\"\" name:\"id\" help:\"更新するサービスエンドポイントゲートウェイのリソース ID。\""
-	core.RequestFlag "set:\"request_help=Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api update-service-endpoint-gateway ID --request '{\\\"Appliance\\\":{\\\"Settings\\\":{\\\"ServiceEndpointGateway\\\":{\\\"EnabledServices\\\":[{\\\"Type\\\":\\\"ObjectStorage\\\",\\\"Config\\\":{\\\"Endpoints\\\":[\\\"s3.isk01.sakurastorage.jp\\\"]}]}}}}}'\""
+	ID                    string "arg:\"\" name:\"id\" help:\"更新するサービスエンドポイントゲートウェイのリソース ID。\""
+	core.PlainRequestFlag "set:\"request_help=Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api update-service-endpoint-gateway ID --request '{\\\"Appliance\\\":{\\\"Settings\\\":{\\\"ServiceEndpointGateway\\\":{\\\"EnabledServices\\\":[{\\\"Type\\\":\\\"ObjectStorage\\\",\\\"Config\\\":{\\\"Endpoints\\\":[\\\"s3.isk01.sakurastorage.jp\\\"]}]}}}}}'\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -115,6 +117,7 @@ func (in ApplianceUpdateInput) Call(ctx context.Context, api ApplianceAPI, reque
 // ApplianceApplyInput は Apply の入力です。
 type ApplianceApplyInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"設定を反映するサービスエンドポイントゲートウェイのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -130,6 +133,7 @@ func (in ApplianceApplyInput) Call(ctx context.Context, api ApplianceAPI, _ core
 // ApplianceDeleteInput は Delete の入力です。
 type ApplianceDeleteInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"削除するサービスエンドポイントゲートウェイのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -146,6 +150,7 @@ func (in ApplianceDeleteInput) Call(ctx context.Context, api ApplianceAPI, _ cor
 type ApplianceReadInterfaceInput struct {
 	ApplianceID string "arg:\"\" name:\"appliance-id\" help:\"サービスエンドポイントゲートウェイのリソース ID。\""
 	InterfaceID string "arg:\"\" name:\"interface-id\" help:\"参照するインターフェースのスイッチ ID。read-service-endpoint-gateway の Interfaces にある Switch で確認できます。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -161,6 +166,7 @@ func (in ApplianceReadInterfaceInput) Call(ctx context.Context, api ApplianceAPI
 // ApplianceReadPowerStatusInput は ReadPowerStatus の入力です。
 type ApplianceReadPowerStatusInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"サービスエンドポイントゲートウェイのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -176,6 +182,7 @@ func (in ApplianceReadPowerStatusInput) Call(ctx context.Context, api ApplianceA
 // AppliancePowerOnInput は PowerOn の入力です。
 type AppliancePowerOnInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"電源を投入するサービスエンドポイントゲートウェイのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -191,6 +198,7 @@ func (in AppliancePowerOnInput) Call(ctx context.Context, api ApplianceAPI, _ co
 // ApplianceShutdownInput は Shutdown の入力です。
 type ApplianceShutdownInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"電源を停止するサービスエンドポイントゲートウェイのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -206,6 +214,7 @@ func (in ApplianceShutdownInput) Call(ctx context.Context, api ApplianceAPI, _ c
 // ApplianceResetInput は Reset の入力です。
 type ApplianceResetInput struct {
 	ID string "arg:\"\" name:\"id\" help:\"再起動するサービスエンドポイントゲートウェイのリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。

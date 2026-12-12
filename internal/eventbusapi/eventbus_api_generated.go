@@ -70,6 +70,7 @@ func NewCommonServiceItemCommands(runtime core.Runtime, factory CommonServiceIte
 // CommonServiceItemListInput は List の入力です。
 type CommonServiceItemListInput struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -86,6 +87,7 @@ func (in CommonServiceItemListInput) Call(ctx context.Context, api CommonService
 type CommonServiceItemReadInput struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	ID            string "arg:\"\" name:\"id\" help:\"list-common-service-items の出力で確認したリソース ID。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -100,8 +102,8 @@ func (in CommonServiceItemReadInput) Call(ctx context.Context, api CommonService
 
 // CommonServiceItemCreateInput は Create の入力です。
 type CommonServiceItemCreateInput struct {
-	ProviderClass    string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
-	core.RequestFlag "set:\"request_help={\\\"CommonServiceItem\\\":{\\\"Name\\\":\\\"...\\\",\\\"Settings\\\":{...}}} 形式の JSON。Settings は --provider-class で指定した種別に応じて異なります。実行設定: {\\\"Destination\\\":\\\"simplemq\\\",\\\"Parameters\\\":\\\"{\\\\\\\"queue_name\\\\\\\":\\\\\\\"QUEUE-NAME\\\\\\\",\\\\\\\"content\\\\\\\":\\\\\\\"MESSAGE\\\\\\\"}\\\"}。スケジュール: {\\\"ProcessConfigurationID\\\":\\\"PROCESS-CONFIGURATION-ID\\\",\\\"StartsAt\\\":1893456000000,\\\"RecurringStep\\\":1,\\\"RecurringUnit\\\":\\\"day\\\"}。トリガー: {\\\"Source\\\":\\\"EVENT-SOURCE\\\",\\\"Types\\\":[\\\"EVENT-TYPE\\\"],\\\"ProcessConfigurationID\\\":\\\"PROCESS-CONFIGURATION-ID\\\"}。Provider.Class は --provider-class に基づき自動設定されます。直接 JSON または @path.json。\""
+	ProviderClass         string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
+	core.PlainRequestFlag "set:\"request_help={\\\"CommonServiceItem\\\":{\\\"Name\\\":\\\"...\\\",\\\"Settings\\\":{...}}} 形式の JSON。Settings は --provider-class で指定した種別に応じて異なります。実行設定: {\\\"Destination\\\":\\\"simplemq\\\",\\\"Parameters\\\":\\\"{\\\\\\\"queue_name\\\\\\\":\\\\\\\"QUEUE-NAME\\\\\\\",\\\\\\\"content\\\\\\\":\\\\\\\"MESSAGE\\\\\\\"}\\\"}。スケジュール: {\\\"ProcessConfigurationID\\\":\\\"PROCESS-CONFIGURATION-ID\\\",\\\"StartsAt\\\":1893456000000,\\\"RecurringStep\\\":1,\\\"RecurringUnit\\\":\\\"day\\\"}。トリガー: {\\\"Source\\\":\\\"EVENT-SOURCE\\\",\\\"Types\\\":[\\\"EVENT-TYPE\\\"],\\\"ProcessConfigurationID\\\":\\\"PROCESS-CONFIGURATION-ID\\\"}。Provider.Class は --provider-class に基づき自動設定されます。直接 JSON または @path.json。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -126,9 +128,9 @@ func (in CommonServiceItemCreateInput) Call(ctx context.Context, api CommonServi
 
 // CommonServiceItemUpdateInput は Update の入力です。
 type CommonServiceItemUpdateInput struct {
-	ProviderClass    string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
-	ID               string "arg:\"\" name:\"id\" help:\"更新する CommonServiceItem ID。\""
-	core.RequestFlag "set:\"request_help=変更する項目を含む UpdateCommonServiceItemRequest JSON。Settings を更新する場合は --provider-class で指定した種別の設定全体を指定します。Description を null にすると説明を消去します。直接 JSON または @path.json。\""
+	ProviderClass         string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
+	ID                    string "arg:\"\" name:\"id\" help:\"更新する CommonServiceItem ID。\""
+	core.PlainRequestFlag "set:\"request_help=変更する項目を含む UpdateCommonServiceItemRequest JSON。Settings を更新する場合は --provider-class で指定した種別の設定全体を指定します。Description を null にすると説明を消去します。直接 JSON または @path.json。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -155,6 +157,7 @@ func (in CommonServiceItemUpdateInput) Call(ctx context.Context, api CommonServi
 type CommonServiceItemDeleteInput struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	ID            string "arg:\"\" name:\"id\" help:\"削除する CommonServiceItem ID。list-common-service-items の出力で確認できます。\""
+	core.NoRequestJSON
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
