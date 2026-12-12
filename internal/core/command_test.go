@@ -147,3 +147,23 @@ func TestRequestFlagDecodeRequest(t *testing.T) {
 		require.ErrorContains(t, err, "decode request JSON")
 	})
 }
+
+func TestProtectedRequestFlagRejectsInlineJSON(t *testing.T) {
+	type request struct{ Name string }
+
+	var got request
+	_, err := ProtectedRequestFlag{Request: new(`{"Name":"x"}`)}.DecodeRequest(&got, false)
+	require.ErrorContains(t, err, "@path (ファイル) または - (標準入力)")
+	// 秘密情報を含みうる入力の値は、エラーメッセージに出しません
+	require.NotContains(t, err.Error(), `"x"`)
+
+	path := filepath.Join(t.TempDir(), "request.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"Name":"file"}`), 0o600))
+	decoded, err := ProtectedRequestFlag{Request: new("@" + path)}.DecodeRequest(&got, false)
+	require.NoError(t, err)
+	require.True(t, decoded)
+	require.Equal(t, "file", got.Name)
+
+	_, err = ProtectedRequestFlag{Request: new("@" + path)}.DecodeRequest(&got, true)
+	require.ErrorContains(t, err, "併用できません")
+}
