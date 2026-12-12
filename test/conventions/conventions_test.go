@@ -143,9 +143,8 @@ func TestCommandsDoNotDefineRun(t *testing.T) {
 				if !ok || fn.Recv == nil || fn.Name.Name != "Run" {
 					continue
 				}
-				if takesKongContext(fn) {
-					violations = append(violations, rel)
-				}
+				// kong は引数のない Run も呼び出すため、引数に関係なく検出する
+				violations = append(violations, rel)
 			}
 			return nil
 		})
@@ -153,24 +152,6 @@ func TestCommandsDoNotDefineRun(t *testing.T) {
 	}
 	slices.Sort(violations)
 	require.Empty(t, violations, "コマンドごとの Run は書かず、入力の型と core.Command で構成します")
-}
-
-// takesKongContext は、関数が *kong.Context を引数に取るかを返す。
-func takesKongContext(fn *ast.FuncDecl) bool {
-	for _, param := range fn.Type.Params.List {
-		star, ok := param.Type.(*ast.StarExpr)
-		if !ok {
-			continue
-		}
-		selector, ok := star.X.(*ast.SelectorExpr)
-		if !ok {
-			continue
-		}
-		if pkg, ok := selector.X.(*ast.Ident); ok && pkg.Name == "kong" && selector.Sel.Name == "Context" {
-			return true
-		}
-	}
-	return false
 }
 
 // TestE2ELayout は、E2E の配置と命名を確認する。ディレクトリ名は kebab-case、
