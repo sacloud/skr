@@ -14,6 +14,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -75,6 +76,17 @@ func TestCommandRunStopsBeforeFactoryOnInvalidInput(t *testing.T) {
 func TestCommandRunSkipsOutputWhenResultIsNil(t *testing.T) {
 	var calls []string
 	require.NoError(t, newTestCommand(testOperation{}, &calls).Run(&kong.Context{}))
+	require.Equal(t, []string{"request", "validate", "factory", "call:api:req"}, calls)
+}
+
+func TestCommandRunWritesRawOutputWithoutFormatting(t *testing.T) {
+	var calls []string
+	var stdout bytes.Buffer
+	raw := RawOutput("plain\x00bytes\n")
+	require.NoError(t, newTestCommand(testOperation{result: raw}, &calls).Run(&kong.Context{Kong: &kong.Kong{Stdout: &stdout}}))
+	// 整形の処理を通さず、受け取ったバイト列をそのまま標準出力へ書き出します
+	require.Equal(t, []byte(raw), stdout.Bytes())
+	require.NotContains(t, calls, "write:plain\x00bytes\n")
 	require.Equal(t, []string{"request", "validate", "factory", "call:api:req"}, calls)
 }
 

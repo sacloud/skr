@@ -129,7 +129,11 @@ $ make generate
 
 `--request` を生成する操作では、`request_input` が必須です。`plain` はリクエストが秘密情報を含まないことの宣言、`protected` は含められることの宣言です。省略時の既定値はなく、書かない設定と、`--request` を生成しない操作に書いた設定は、どちらも検証でエラーになります ([ADR 0113](../adr/0113-declare-request-input.md))。
 
-`request_transform`、`request_input_transform` の関数は、第 1 引数に入力の型へのポインタを受け取ります。`handwritten` の操作は、載せ替えるまで従来の `<操作名>Command` と `Run` を手書きで持ちます。
+`request_transform`、`request_input_transform` の関数は、第 1 引数に入力の型へのポインタを受け取ります。
+
+入力の処理を生成できない操作 (ファイルから読み込む値、列挙値への変換など) には `handwritten_input: true` を指定します。生成器は親コマンドの `core.Command` のフィールド、API interface のメソッド、依存の注入を出力し、入力の型 `<操作名>Input` は出力しません。入力の型は、生成コードと同じ package に手書きで置き、`Request` と `Call`、`--request` の扱いの宣言を実装します。`Request` が返す型は、既定では `request_type` へのポインター、`request_type` がなければ `core.NoRequest` です。それ以外の型を返す場合は `handwritten_request_type` に Go の型の式を書きます。`--request` を生成しないため、`request_input` は書けません。構成は `internal/kmsapi` に合わせます ([ADR 0114](../adr/0114-handwritten-input-in-generated-commands.md))。
+
+`handwritten` の操作は、`handwritten_input` へ載せ替えるまで従来の `<操作名>Command` と `Run` を手書きで持ちます。
 
 生成した操作の確認は、入力の型に値を設定して `Request` を直接呼び出します。生成器が出力する共通処理は `internal/apigen` と `internal/core` のテストで確認し、設定ごとのテストは、手書きの変換・検証・decoder に限ります。
 

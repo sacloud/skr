@@ -21,7 +21,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/kms"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/kms/apis/v1"
 	"github.com/sacloud/skr/internal/core"
@@ -34,146 +33,125 @@ type Commands struct {
 	Key KeyCommands `embed:""`
 }
 
-// KeyCreateCommand は KMS キーの作成コマンドです。PlainKey (BYOK) を引数や
-// インライン JSON で受け取らないため、手書きで実装しています。
-type KeyCreateCommand struct {
-	Request      *string `help:"個別フラグと併用不可。作成リクエスト JSON を @path.json または -（標準入力）で指定します。PlainKey (BYOK の秘密鍵) を含む可能性があるため、インライン JSON は受け付けません。Name、Description、Tags、PlainKey を指定できます。"`
-	Name         *string `help:"必須: キー名 (1〜255 文字)。例: my-key"`
-	Description  *string `help:"任意: キーの説明。"`
-	PlainKeyFile *string `name:"plain-key-file" help:"任意: BYOK モードでインポートする秘密鍵。256 bit の対称鍵を base64 エンコードした内容のファイルを指定し、- の場合は標準入力から読み込みます。"`
-	factory      KeyAPIFactory
-	runtime      core.Runtime
+// KeyCreateInput は Create の入力です。
+// リクエストは BYOK の秘密鍵 (PlainKey) を含められるため、--request の JSON の直接指定を受け付けません。
+type KeyCreateInput struct {
+	core.ProtectedRequestFlag `set:"request_help=PlainKey (BYOK の秘密鍵) を含められます。Name、Description、Tags、PlainKey を指定できます。"`
+	Name                      *string `help:"必須: キー名 (1〜255 文字)。例: my-key"`
+	Description               *string `help:"任意: キーの説明。"`
+	PlainKeyFile              *string `name:"plain-key-file" help:"任意: BYOK モードでインポートする秘密鍵。256 bit の対称鍵を base64 エンコードした内容のファイルを指定し、- の場合は標準入力から読み込みます。"`
 }
 
-func (c *KeyCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	request, err := createRequestParams(c.Request, c.Name, c.Description, c.PlainKeyFile, c.runtime.DecodeRequest)
+// Request は、--request の JSON または個別フラグから作成リクエストを組み立てます。
+func (in KeyCreateInput) Request() (*kms.CreateParams, error) {
+	var request kms.CreateParams
+	flagsSet := in.Name != nil || in.Description != nil || in.PlainKeyFile != nil
+	decoded, err := in.DecodeRequest(&request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
+	if decoded {
+		return &request, nil
 	}
-	op, err := c.factory()
-	if err != nil {
-		return err
+	if in.Name == nil || *in.Name == "" {
+		return nil, fmt.Errorf("--name が必要です (--request JSON も指定できます)")
 	}
-	key, err := op.Create(context.Background(), request)
-	if err != nil {
-		return err
+	request.Name = *in.Name
+	request.Description = in.Description
+	if in.PlainKeyFile != nil {
+		data, err := readSecretFile(*in.PlainKeyFile)
+		if err != nil {
+			return nil, err
+		}
+		plainKey := strings.TrimSpace(string(data))
+		if plainKey == "" {
+			return nil, fmt.Errorf("plain key file is empty")
+		}
+		request.PlainKey = &plainKey
 	}
-	return c.runtime.Output(ctx, key)
+	return &request, nil
 }
 
-// KeyChangeStatusCommand は KMS キーの状態変更コマンドです。状態の選択値を
-// CLI 側で検証するため手書きで実装しています。
-type KeyChangeStatusCommand struct {
-	ID      string `arg:"" help:"状態を変更する KMS キー ID。"`
-	Status  string `name:"status" required:"" help:"必須: 設定する状態。active (有効: 暗号化・復号可)、restricted (制限中: 復号のみ可)、suspended (一時停止中: 操作不可) のいずれか。"`
-	factory KeyAPIFactory
-	runtime core.Runtime
+// Call は KMS キーを作成します。
+func (in KeyCreateInput) Call(ctx context.Context, api KeyAPI, request *kms.CreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *KeyChangeStatusCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	status, err := changeKeyStateStatus(c.Status)
-	if err != nil {
-		return err
-	}
-
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	changed, err := op.ChangeStatus(context.Background(), c.ID, status)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, changed)
+// KeyChangeStatusInput は ChangeStatus の入力です。
+type KeyChangeStatusInput struct {
+	core.NoRequestJSON
+	ID     string `arg:"" help:"状態を変更する KMS キー ID。"`
+	Status string `name:"status" required:"" help:"必須: 設定する状態。active (有効: 暗号化・復号可)、restricted (制限中: 復号のみ可)、suspended (一時停止中: 操作不可) のいずれか。"`
 }
 
-// KeyEncryptCommand は KMS キーでの暗号化コマンドです。平文をコマンドライン引数に
-// 含めないため、手書きで実装しています。
-type KeyEncryptCommand struct {
+// Request は、--status の値を API の状態へ変換します。
+func (in KeyChangeStatusInput) Request() (v1.ChangeKeyStateRequestStatus, error) {
+	return changeKeyStateStatus(in.Status)
+}
+
+// Call は KMS キーの状態を変更します。
+func (in KeyChangeStatusInput) Call(ctx context.Context, api KeyAPI, status v1.ChangeKeyStateRequestStatus) (any, error) {
+	return api.ChangeStatus(ctx, in.ID, status)
+}
+
+// KeyEncryptInput は Encrypt の入力です。
+type KeyEncryptInput struct {
+	core.NoRequestJSON
 	ID        string `arg:"" help:"暗号化に使う KMS キー ID。"`
 	PlainFile string `name:"plain-file" required:"" help:"必須: 暗号化する平文のファイル。- の場合は標準入力から読み込みます。平文は API 向けに base64 エンコードされて送信されます。"`
 	Algo      string `name:"algo" help:"任意: 暗号化アルゴリズム。aes-256-gcm (既定)、aes-256-cbc、aes-256-kw のいずれか。"`
-	factory   KeyAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *KeyEncryptCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	algo, err := encryptionRequestAlgo(c.Algo)
+// KeyEncryptRequest は、暗号化する平文とアルゴリズムです。
+type KeyEncryptRequest struct {
+	Plain []byte
+	Algo  v1.EncryptionRequestAlgo
+}
+
+// Request は、平文をファイルまたは標準入力から読み込み、アルゴリズムを検証します。
+func (in KeyEncryptInput) Request() (KeyEncryptRequest, error) {
+	algo, err := encryptionRequestAlgo(in.Algo)
 	if err != nil {
-		return err
+		return KeyEncryptRequest{}, err
 	}
-	plain, err := readSecretFile(c.PlainFile)
+	plain, err := readSecretFile(in.PlainFile)
 	if err != nil {
-		return err
+		return KeyEncryptRequest{}, err
 	}
 	if len(plain) == 0 {
-		return fmt.Errorf("plain file is empty")
+		return KeyEncryptRequest{}, fmt.Errorf("plain file is empty")
 	}
-
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	cipher, err := op.Encrypt(context.Background(), c.ID, plain, algo)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, cipher)
+	return KeyEncryptRequest{Plain: plain, Algo: algo}, nil
 }
 
-// KeyDecryptCommand は KMS キーでの復号コマンドです。暗号文を引数に含めず、
-// 復号結果をバイト列のまま出力するため手書きで実装しています。
-type KeyDecryptCommand struct {
+// Call は平文を暗号化し、暗号文 (base64 テキスト) を返します。
+func (in KeyEncryptInput) Call(ctx context.Context, api KeyAPI, request KeyEncryptRequest) (any, error) {
+	return api.Encrypt(ctx, in.ID, request.Plain, request.Algo)
+}
+
+// KeyDecryptInput は Decrypt の入力です。
+type KeyDecryptInput struct {
+	core.NoRequestJSON
 	ID         string `arg:"" help:"復号に使う KMS キー ID。"`
 	CipherFile string `name:"cipher-file" required:"" help:"必須: encrypt-data-with-key が出力した暗号文 (base64 テキスト) のファイル。- の場合は標準入力から読み込みます。encrypt-data-with-key の JSON 出力をリダイレクトしたファイルもそのまま使えます。復号した平文はバイト列のまま標準出力に出力され、--query と --query-raw は適用されません。"`
-	factory    KeyAPIFactory
-	runtime    core.Runtime
 }
 
-func (c *KeyDecryptCommand) Run(ctx *kong.Context) error {
-	data, err := readSecretFile(c.CipherFile)
+// Request は、暗号文をファイルまたは標準入力から読み込みます。
+func (in KeyDecryptInput) Request() (string, error) {
+	data, err := readSecretFile(in.CipherFile)
 	if err != nil {
-		return err
+		return "", err
 	}
-	cipher, err := decodeCipherText(data)
-	if err != nil {
-		return err
-	}
+	return decodeCipherText(data)
+}
 
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+// Call は暗号文を復号します。平文は加工せず、そのまま標準出力へ書き出します。
+func (in KeyDecryptInput) Call(ctx context.Context, api KeyAPI, cipher string) (any, error) {
+	plain, err := api.Decrypt(ctx, in.ID, cipher)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	plain, err := op.Decrypt(context.Background(), c.ID, cipher)
-	if err != nil {
-		return err
-	}
-	if _, err := ctx.Stdout.Write(plain); err != nil {
-		return err
-	}
-	return nil
+	return core.RawOutput(plain), nil
 }
 
 func NewKeyAPI(trace bool) (KeyAPI, error) {
@@ -186,47 +164,6 @@ func NewKeyAPI(trace bool) (KeyAPI, error) {
 		return nil, err
 	}
 	return kms.NewKeyOp(kmsClient), nil
-}
-
-// createRequestParams は create の入力を kms.CreateParams に組み立てます。
-// PlainKey を含む可能性があるため、--request はファイルまたは標準入力だけを受け付けます。
-func createRequestParams(input, name, description, plainKeyFile *string, decode func(string, any) error) (kms.CreateParams, error) {
-	flags := name != nil || description != nil || plainKeyFile != nil
-	if input != nil && flags {
-		return kms.CreateParams{}, fmt.Errorf("--request と個別フラグは併用できません")
-	}
-	var request kms.CreateParams
-	if input != nil {
-		if *input != "-" && (len(*input) == 0 || (*input)[0] != '@') {
-			return kms.CreateParams{}, fmt.Errorf("--request には @path.json または -（標準入力）を指定してください")
-		}
-		if decode == nil {
-			return kms.CreateParams{}, fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := decode(*input, &request); err != nil {
-			return kms.CreateParams{}, err
-		}
-		return request, nil
-	}
-	if name == nil || *name == "" {
-		return kms.CreateParams{}, fmt.Errorf("--name が必要です (--request JSON も指定できます)")
-	}
-	request.Name = *name
-	if description != nil {
-		request.Description = description
-	}
-	if plainKeyFile != nil {
-		data, err := readSecretFile(*plainKeyFile)
-		if err != nil {
-			return kms.CreateParams{}, err
-		}
-		plainKey := strings.TrimSpace(string(data))
-		if plainKey == "" {
-			return kms.CreateParams{}, fmt.Errorf("plain key file is empty")
-		}
-		request.PlainKey = &plainKey
-	}
-	return request, nil
 }
 
 // changeKeyStateStatus は状態の選択値を検証します。

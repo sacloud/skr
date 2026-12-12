@@ -33,6 +33,7 @@ type Operation[A, Req any] interface {
 	// API を呼び出す前に実行されるため、入力の誤りは認証や通信より先に報告されます。
 	Request() (Req, error)
 	// Call は API を呼び出し、出力する値を返します。出力しない操作は nil を返します。
+	// 整形せずに書き出す値は RawOutput で返します。
 	Call(ctx context.Context, api A, request Req) (any, error)
 	// 入力の型は、--request の扱いの宣言を 1 つ埋め込みます。
 	requestInputDeclaration
@@ -52,6 +53,11 @@ var ErrAPIFactoryNotSet = errors.New("API クライアントが設定されて�
 
 // NoRequest は、API へ渡すリクエストを持たない操作の Req です。
 type NoRequest struct{}
+
+// RawOutput は、出力の整形を通さずに標準出力へそのまま書き出す値です。
+// 復号した平文や、シェルに読み込ませるテキストのように、内容を加工してはならない出力を Call が返すときに使います。
+// --output や --query などの出力オプションは適用されません。
+type RawOutput []byte
 
 // Bind は、コマンドに CLI の共通処理と API クライアントの構築関数を設定します。
 func Bind[A, Req any, Op Operation[A, Req]](command *Command[A, Req, Op], runtime Runtime, factory func() (A, error)) {
@@ -95,6 +101,10 @@ func (c *Command[A, Req, Op]) Run(ctx *kong.Context) error {
 	}
 	if result == nil {
 		return nil
+	}
+	if raw, ok := result.(RawOutput); ok {
+		_, err := ctx.Stdout.Write(raw)
+		return err
 	}
 	return c.runtime.Output(ctx, result)
 }
