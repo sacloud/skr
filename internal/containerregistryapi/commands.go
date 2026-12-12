@@ -88,7 +88,7 @@ type User struct {
 
 // RegistryListInput はコンテナレジストリを検索します。
 type RegistryListInput struct {
-	core.PlainRequestFlag
+	core.PlainRequestFlag `set:"request_help=省略できます。検索条件の JSON で、Names、Tags、Sort、Count、From を指定できます。例: --request='{\"Names\":[\"example-registry\"]}'"`
 }
 
 // Request は検索条件を組み立てます。
@@ -117,11 +117,11 @@ type registryCreateJSON struct {
 
 // RegistryCreateInput はコンテナレジストリを作成します。
 type RegistryCreateInput struct {
-	core.PlainRequestFlag
-	Name          *string   `name:"name" help:"フラグ入力では必須: コンテナレジストリの名前であり、レジストリ接続名にも使われます。小文字英字から始まり英数字で終わる小文字英数字・ハイフンの名前です。他ユーザーと重複できず、作成後は変更できません。"`
-	Description   *string   `name:"description" help:"任意: 説明。最大512文字です。"`
-	IconID        *types.ID `name:"icon-id" help:"任意: アイコン ID。"`
-	VirtualDomain *string   `name:"virtual-domain" help:"任意: 独自ドメイン。対応する CNAME を設定してください。"`
+	core.PlainRequestFlag `set:"request_help=Name は必須で、レジストリ接続名にも使われます。Description、Tags、IconID、VirtualDomain を指定できます。Tags は JSON 専用です。Users、パスワード、廃止された公開設定は指定できません。例: --request @registry.json"`
+	Name                  *string   `name:"name" help:"フラグ入力では必須: コンテナレジストリの名前であり、レジストリ接続名にも使われます。小文字英字から始まり英数字で終わる小文字英数字・ハイフンの名前です。他ユーザーと重複できず、作成後は変更できません。"`
+	Description           *string   `name:"description" help:"任意: 説明。最大512文字です。"`
+	IconID                *types.ID `name:"icon-id" help:"任意: アイコン ID。"`
+	VirtualDomain         *string   `name:"virtual-domain" help:"任意: 独自ドメイン。対応する CNAME を設定してください。"`
 }
 
 // Request は作成リクエストを組み立てます。
@@ -193,8 +193,8 @@ func (RegistryReadInput) Call(ctx context.Context, api API, request *sdk.ReadReq
 
 // RegistryUpdateInput は ID を指定してコンテナレジストリを更新します。
 type RegistryUpdateInput struct {
-	core.PlainRequestFlag
-	ID types.ID `arg:"" name:"id" help:"更新するコンテナレジストリ ID。"`
+	core.PlainRequestFlag `set:"request_help=必須です。Description、Tags、IconID、VirtualDomain を指定できます。指定したフィールドだけを更新し、省略したフィールドは変更しません。Name は作成後に変更できません。独自ドメインを使う場合は対応する CNAME も設定します。例: --request @registry-update.json"`
+	ID                    types.ID `arg:"" name:"id" help:"更新するコンテナレジストリ ID。"`
 }
 
 // Request は更新リクエストを組み立てます。--request は必須です。
