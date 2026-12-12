@@ -561,8 +561,8 @@ func (PermissionListInput) Call(ctx context.Context, api API, _ core.NoRequest) 
 }
 
 type PermissionCreateInput struct {
-	core.PlainRequestFlag
-	SiteID string `arg:"" name:"site-id" help:"パーミッションを作成するサイト ID。"`
+	core.PlainRequestFlag `set:"request_help=必須です。PermissionBucketControlsBody JSON で、display_name と bucket_controls を指定してください。例: --request @permission.json"`
+	SiteID                string `arg:"" name:"site-id" help:"パーミッションを作成するサイト ID。"`
 }
 
 func (in PermissionCreateInput) site() string { return in.SiteID }
@@ -599,9 +599,9 @@ func (in PermissionReadInput) Call(ctx context.Context, api API, _ core.NoReques
 }
 
 type PermissionUpdateInput struct {
-	core.PlainRequestFlag
-	SiteID       string `arg:"" name:"site-id" help:"パーミッションが属するサイト ID。"`
-	PermissionID string `arg:"" name:"permission-id" help:"更新するパーミッション ID。"`
+	core.PlainRequestFlag `set:"request_help=必須です。PermissionBucketControlsBody JSON で、display_name と bucket_controls を指定してください。省略したバケット制御を維持するかは指定した全項目で確認してください。例: --request @permission-update.json"`
+	SiteID                string `arg:"" name:"site-id" help:"パーミッションが属するサイト ID。"`
+	PermissionID          string `arg:"" name:"permission-id" help:"更新するパーミッション ID。"`
 }
 
 func (in PermissionUpdateInput) site() string { return in.SiteID }
