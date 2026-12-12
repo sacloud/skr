@@ -18,13 +18,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/sacloud-sdk-go/service/iaas/gslb"
 	"github.com/sacloud/skr/internal/core"
 )
 
+// API は GSLB の操作を公開するサービスのインターフェースです。
 type API interface {
 	FindWithContext(context.Context, *gslb.FindRequest) ([]*iaas.GSLB, error)
 	ReadWithContext(context.Context, *gslb.ReadRequest) (*iaas.GSLB, error)
@@ -33,131 +33,93 @@ type API interface {
 	DeleteWithContext(context.Context, *gslb.DeleteRequest) error
 }
 
+// APIFactory は API を構築する関数です。
 type APIFactory func() (API, error)
 
+// Commands は gslb-api のコマンドです。各コマンドは、入力の型 (FindInput など) を
+// core.Command に渡して定義します。入力の型が、リクエストの組み立てと API の呼び出しを実装します。
 type Commands struct {
-	Find   FindCommand   `cmd:"" help:"GSLB を検索します。Name は完全一致です。例: skr gslb-api find --name example"`
-	Read   ReadCommand   `cmd:"" help:"指定した ID の GSLB を読み取ります。例: skr gslb-api read --id 123456789012"`
-	Create CreateCommand `cmd:"" help:"GSLB を作成します。監視方法には --health-check-protocol を指定します。実サーバーは --destination-server を繰り返して指定できます。複雑な設定には --request JSON を使います。"`
-	Update UpdateCommand `cmd:"" help:"GSLB の指定項目を更新します。省略した設定は変更しません。ヘルスチェックのフラグを指定すると監視設定全体を置き換えるため、保持したい監視項目も再指定してください。実サーバーを指定すると一覧全体を置き換えます。"`
-	Delete DeleteCommand `cmd:"" help:"指定した ID の GSLB を削除します。"`
+	Find   core.Command[API, *gslb.FindRequest, FindInput]     `cmd:"" help:"GSLB を検索します。Name は完全一致です。例: skr gslb-api find --name example"`
+	Read   core.Command[API, *gslb.ReadRequest, ReadInput]     `cmd:"" help:"指定した ID の GSLB を読み取ります。例: skr gslb-api read --id 123456789012"`
+	Create core.Command[API, *gslb.CreateRequest, CreateInput] `cmd:"" help:"GSLB を作成します。監視方法には --health-check-protocol を指定します。実サーバーは --destination-server を繰り返して指定できます。MonitoringSuiteLog など、専用フラグのない API フィールドは --request JSON で指定します。"`
+	Update core.Command[API, *gslb.UpdateRequest, UpdateInput] `cmd:"" help:"GSLB の指定項目を更新します。省略した設定は変更しません。ヘルスチェックのフラグを指定すると監視設定全体を置き換えるため、保持したい監視項目も再指定してください。実サーバーを指定すると一覧全体を置き換えます。"`
+	Delete core.Command[API, *gslb.DeleteRequest, DeleteInput] `cmd:"" help:"指定した ID の GSLB を削除します。"`
 }
 
+// NewCommands は各コマンドに Runtime と APIFactory を設定します。
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
-	return Commands{
-		Find:   FindCommand{runtime: runtime, factory: factory},
-		Read:   ReadCommand{runtime: runtime, factory: factory},
-		Create: CreateCommand{runtime: runtime, factory: factory},
-		Update: UpdateCommand{runtime: runtime, factory: factory},
-		Delete: DeleteCommand{runtime: runtime, factory: factory},
-	}
+	var commands Commands
+	core.Bind(&commands.Find, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	return commands
 }
 
-func (c *FindCommand) Run(ctx *kong.Context) error {
+// FindInput は find の入力です。
+type FindInput struct {
+	core.RequestFlag
+	Name  *string   `name:"name" help:"任意: 名前の完全一致検索。複数名は --request JSON の Names 配列で指定します。"`
+	Tags  *[]string `name:"tags" sep:"," help:"任意: タグによる絞り込み。カンマ区切りで指定します。"`
+	Count *int      `name:"count" help:"任意: 取得件数。"`
+	From  *int      `name:"from" help:"任意: 取得開始位置。"`
+}
+
+// Request は検索条件を組み立てます。
+func (in FindInput) Request() (*gslb.FindRequest, error) {
 	request := &gslb.FindRequest{}
-	if c.Request != nil {
-		if err := decodeRequest(c.runtime, *c.Request, request); err != nil {
-			return err
-		}
-		if c.hasFlags() {
-			return fmt.Errorf("--request と個別フラグは併用できません")
-		}
-	} else {
-		if c.Name != nil {
-			request.Names = []string{*c.Name}
-		}
-		if c.Tags != nil {
-			request.Tags = *c.Tags
-		}
-		if c.Count != nil {
-			request.Count = *c.Count
-		}
-		if c.From != nil {
-			request.From = *c.From
-		}
+	flagsSet := in.Name != nil || in.Tags != nil || in.Count != nil || in.From != nil
+	if decoded, err := in.DecodeRequest(request, flagsSet); decoded || err != nil {
+		return request, err
 	}
-
-	if err := validateOutput(c.runtime, ctx); err != nil {
-		return err
+	if in.Name != nil {
+		request.Names = []string{*in.Name}
 	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
+	if in.Tags != nil {
+		request.Tags = *in.Tags
 	}
-	result, err := api.FindWithContext(context.Background(), request)
-	if err != nil {
-		return err
+	if in.Count != nil {
+		request.Count = *in.Count
 	}
-	return writeOutput(c.runtime, ctx, result)
+	if in.From != nil {
+		request.From = *in.From
+	}
+	return request, nil
 }
 
-type FindCommand struct {
-	Request *string   `help:"個別フラグと併用できません。FindRequest JSON を直接または @path.json で指定します。Names と Tags は複数条件を JSON で指定できます。"`
-	Name    *string   `name:"name" help:"任意: 名前の完全一致検索。複数名は --request JSON の Names 配列で指定します。"`
-	Tags    *[]string `name:"tags" sep:"," help:"任意: タグによる絞り込み。カンマ区切りで指定します。"`
-	Count   *int      `name:"count" help:"任意: 取得件数。"`
-	From    *int      `name:"from" help:"任意: 取得開始位置。"`
-	factory APIFactory
-	runtime core.Runtime
+// Call は GSLB を検索します。
+func (FindInput) Call(ctx context.Context, api API, request *gslb.FindRequest) (any, error) {
+	return api.FindWithContext(ctx, request)
 }
 
-func (c *FindCommand) hasFlags() bool {
-	return c.Name != nil || c.Tags != nil || c.Count != nil || c.From != nil
+// ReadInput は read の入力です。
+type ReadInput struct {
+	core.RequestFlag
+	ID *int64 `name:"id" help:"必須: GSLB ID。"`
 }
 
-func (c *FindCommand) newAPI() (API, error) {
-	if c.factory == nil {
-		return nil, fmt.Errorf("GSLB API クライアントが設定されていません")
-	}
-	return c.factory()
-}
-
-func (c *ReadCommand) Run(ctx *kong.Context) error {
+// Request は読み取り対象を組み立てます。
+func (in ReadInput) Request() (*gslb.ReadRequest, error) {
 	request := &gslb.ReadRequest{}
-	if c.Request != nil {
-		if err := decodeRequest(c.runtime, *c.Request, request); err != nil {
-			return err
-		}
-		if c.ID != nil {
-			return fmt.Errorf("--request と --id は併用できません")
-		}
-	} else {
-		if c.ID == nil {
-			return fmt.Errorf("--id または --request が必要です")
-		}
-		request.ID = types.ID(*c.ID)
+	if decoded, err := in.DecodeRequest(request, in.ID != nil); decoded || err != nil {
+		return request, err
 	}
-
-	if err := validateOutput(c.runtime, ctx); err != nil {
-		return err
+	if in.ID == nil {
+		return nil, fmt.Errorf("--id または --request が必要です")
 	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
-	}
-	result, err := api.ReadWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return writeOutput(c.runtime, ctx, result)
+	request.ID = types.ID(*in.ID)
+	return request, nil
 }
 
-type ReadCommand struct {
-	Request *string `help:"個別フラグと併用できません。ReadRequest JSON を直接または @path.json で指定します。"`
-	ID      *int64  `name:"id" help:"必須: GSLB ID。"`
-	factory APIFactory
-	runtime core.Runtime
+// Call は GSLB を読み取ります。
+func (ReadInput) Call(ctx context.Context, api API, request *gslb.ReadRequest) (any, error) {
+	return api.ReadWithContext(ctx, request)
 }
 
-func (c *ReadCommand) newAPI() (API, error) {
-	if c.factory == nil {
-		return nil, fmt.Errorf("GSLB API クライアントが設定されていません")
-	}
-	return c.factory()
-}
-
-type CreateCommand struct {
-	Request                 *string   `help:"個別フラグと併用できません。CreateRequest JSON を直接または @path.json で指定します。MonitoringSuiteLog など、専用フラグのない API フィールドは JSON で指定します。"`
+// CreateInput は create の入力です。
+type CreateInput struct {
+	core.RequestFlag
 	Name                    *string   `name:"name" help:"必須: GSLB 名。"`
 	Description             *string   `name:"description" help:"任意: GSLB の説明。"`
 	Tags                    *[]string `name:"tags" sep:"," help:"任意: API の Tags 配列。カンマ区切りで指定します。"`
@@ -171,63 +133,38 @@ type CreateCommand struct {
 	HealthCheckResponseCode *int      `name:"health-check-response-code" help:"任意: HealthCheck.ResponseCode。"`
 	HealthCheckPort         *int      `name:"health-check-port" help:"任意: HealthCheck.Port。"`
 	DestinationServers      []string  `name:"destination-server" sep:"none" help:"任意: 実サーバーを追加します。形式: ip-address=IP[,enabled=true|false][,weight=1..10000]。繰り返し指定できます。"`
-	factory                 APIFactory
-	runtime                 core.Runtime
 }
 
-func (c *CreateCommand) hasFlags() bool {
-	return c.Name != nil || c.Description != nil || c.Tags != nil || c.IconID != nil ||
-		c.DelayLoop != nil || c.Weighted != nil || c.SorryServer != nil ||
-		c.HealthCheckProtocol != nil || c.HealthCheckHostHeader != nil || c.HealthCheckPath != nil ||
-		c.HealthCheckResponseCode != nil || c.HealthCheckPort != nil || c.DestinationServers != nil
-}
-
-func (c *CreateCommand) Run(ctx *kong.Context) error {
+// Request は作成リクエストを組み立てます。
+func (in CreateInput) Request() (*gslb.CreateRequest, error) {
 	request := &gslb.CreateRequest{}
-	if c.Request != nil {
-		if err := decodeRequest(c.runtime, *c.Request, request); err != nil {
-			return err
-		}
-		if c.hasFlags() {
-			return fmt.Errorf("--request と個別フラグは併用できません")
-		}
-	} else {
-		if c.Name == nil {
-			return fmt.Errorf("--name または --request が必要です")
-		}
-		if c.HealthCheckProtocol == nil {
-			return fmt.Errorf("--health-check-protocol が必要です")
-		}
-		var err error
-		request, err = createRequestFromFlags(c)
-		if err != nil {
-			return err
-		}
+	if decoded, err := in.DecodeRequest(request, in.hasFlags()); decoded || err != nil {
+		return request, err
 	}
-
-	if err := validateOutput(c.runtime, ctx); err != nil {
-		return err
+	if in.Name == nil {
+		return nil, fmt.Errorf("--name または --request が必要です")
 	}
-	api, err := c.newAPI()
-	if err != nil {
-		return err
+	if in.HealthCheckProtocol == nil {
+		return nil, fmt.Errorf("--health-check-protocol が必要です")
 	}
-	result, err := api.CreateWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return writeOutput(c.runtime, ctx, result)
+	return createRequestFromFlags(&in)
 }
 
-func (c *CreateCommand) newAPI() (API, error) {
-	if c.factory == nil {
-		return nil, fmt.Errorf("GSLB API クライアントが設定されていません")
-	}
-	return c.factory()
+func (in CreateInput) hasFlags() bool {
+	return in.Name != nil || in.Description != nil || in.Tags != nil || in.IconID != nil ||
+		in.DelayLoop != nil || in.Weighted != nil || in.SorryServer != nil ||
+		in.HealthCheckProtocol != nil || in.HealthCheckHostHeader != nil || in.HealthCheckPath != nil ||
+		in.HealthCheckResponseCode != nil || in.HealthCheckPort != nil || in.DestinationServers != nil
 }
 
-type UpdateCommand struct {
-	Request                   *string   `help:"個別フラグと併用できません。UpdateRequest JSON を直接または @path.json で指定します。MonitoringSuiteLog など、専用フラグのない API フィールドは JSON で指定します。"`
+// Call は GSLB を作成します。
+func (CreateInput) Call(ctx context.Context, api API, request *gslb.CreateRequest) (any, error) {
+	return api.CreateWithContext(ctx, request)
+}
+
+// UpdateInput は update の入力です。
+type UpdateInput struct {
+	core.RequestFlag
 	ID                        *int64    `name:"id" help:"必須: 更新する GSLB ID。"`
 	Name                      *string   `name:"name" help:"任意: GSLB 名。"`
 	Description               *string   `name:"description" help:"任意: GSLB の説明。空文字列を指定すると説明を空にします。"`
@@ -243,124 +180,65 @@ type UpdateCommand struct {
 	HealthCheckPort           *int      `name:"health-check-port" help:"任意: HealthCheck.Port。"`
 	DestinationServers        []string  `name:"destination-server" sep:"none" help:"任意: 実サーバー一覧全体を置き換えます。形式: ip-address=IP[,enabled=true|false][,weight=1..10000]。繰り返し指定できます。"`
 	MonitoringSuiteLogEnabled *bool     `name:"monitoring-suite-log-enabled" help:"任意: モニタリングスイートへのログ連携を有効／無効にします。"`
-	factory                   APIFactory
-	runtime                   core.Runtime
 }
 
-func (c *UpdateCommand) hasFlags() bool {
-	return c.ID != nil || c.Name != nil || c.Description != nil || c.Tags != nil || c.IconID != nil ||
-		c.DelayLoop != nil || c.Weighted != nil || c.SorryServer != nil ||
-		c.HealthCheckProtocol != nil || c.HealthCheckHostHeader != nil || c.HealthCheckPath != nil ||
-		c.HealthCheckResponseCode != nil || c.HealthCheckPort != nil || c.DestinationServers != nil ||
-		c.MonitoringSuiteLogEnabled != nil
-}
-
-func (c *UpdateCommand) Run(ctx *kong.Context) error {
+// Request は更新リクエストを組み立てます。
+// 未指定の項目は nil のままにし、SDK が現在値を引き継ぎます。
+func (in UpdateInput) Request() (*gslb.UpdateRequest, error) {
 	request := &gslb.UpdateRequest{}
-	if c.Request != nil {
-		if err := decodeRequest(c.runtime, *c.Request, request); err != nil {
-			return err
-		}
-		if c.hasFlags() {
-			return fmt.Errorf("--request と個別フラグは併用できません")
-		}
-	} else {
-		if c.ID == nil {
-			return fmt.Errorf("--id または --request が必要です")
-		}
-		request.ID = types.ID(*c.ID)
-		var err error
-		request, err = updateRequestFromFlags(c)
-		if err != nil {
-			return err
-		}
-		if !c.hasUpdateFields() {
-			return fmt.Errorf("更新するフラグが必要です")
-		}
+	if decoded, err := in.DecodeRequest(request, in.ID != nil || in.hasUpdateFields()); decoded || err != nil {
+		return request, err
 	}
-
-	if err := validateOutput(c.runtime, ctx); err != nil {
-		return err
+	if in.ID == nil {
+		return nil, fmt.Errorf("--id または --request が必要です")
 	}
-	api, err := c.newAPI()
+	request, err := updateRequestFromFlags(&in)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := api.UpdateWithContext(context.Background(), request)
-	if err != nil {
-		return err
+	if !in.hasUpdateFields() {
+		return nil, fmt.Errorf("更新するフラグが必要です")
 	}
-	return writeOutput(c.runtime, ctx, result)
+	return request, nil
 }
 
-func (c *UpdateCommand) hasUpdateFields() bool {
-	return c.Name != nil || c.Description != nil || c.Tags != nil || c.IconID != nil ||
-		c.DelayLoop != nil || c.Weighted != nil || c.SorryServer != nil ||
-		c.HealthCheckProtocol != nil || c.HealthCheckHostHeader != nil || c.HealthCheckPath != nil ||
-		c.HealthCheckResponseCode != nil || c.HealthCheckPort != nil || c.DestinationServers != nil ||
-		c.MonitoringSuiteLogEnabled != nil
+func (in UpdateInput) hasUpdateFields() bool {
+	return in.Name != nil || in.Description != nil || in.Tags != nil || in.IconID != nil ||
+		in.DelayLoop != nil || in.Weighted != nil || in.SorryServer != nil ||
+		in.HealthCheckProtocol != nil || in.HealthCheckHostHeader != nil || in.HealthCheckPath != nil ||
+		in.HealthCheckResponseCode != nil || in.HealthCheckPort != nil || in.DestinationServers != nil ||
+		in.MonitoringSuiteLogEnabled != nil
 }
 
-func (c *UpdateCommand) newAPI() (API, error) {
-	if c.factory == nil {
-		return nil, fmt.Errorf("GSLB API クライアントが設定されていません")
-	}
-	return c.factory()
+// Call は GSLB を更新します。
+func (UpdateInput) Call(ctx context.Context, api API, request *gslb.UpdateRequest) (any, error) {
+	return api.UpdateWithContext(ctx, request)
 }
 
-type DeleteCommand struct {
-	Request        *string `help:"個別フラグと併用できません。DeleteRequest JSON を直接または @path.json で指定します。"`
-	ID             *int64  `name:"id" help:"必須: 削除する GSLB ID。"`
-	FailIfNotFound *bool   `name:"fail-if-not-found" help:"対象が存在しない場合にエラーにします。"`
-	factory        APIFactory
-	runtime        core.Runtime
+// DeleteInput は delete の入力です。
+type DeleteInput struct {
+	core.RequestFlag
+	ID             *int64 `name:"id" help:"必須: 削除する GSLB ID。"`
+	FailIfNotFound *bool  `name:"fail-if-not-found" help:"対象が存在しない場合にエラーにします。"`
 }
 
-func (c *DeleteCommand) Run(_ *kong.Context) error {
+// Request は削除対象を組み立てます。
+func (in DeleteInput) Request() (*gslb.DeleteRequest, error) {
 	request := &gslb.DeleteRequest{}
-	if c.Request != nil {
-		if err := decodeRequest(c.runtime, *c.Request, request); err != nil {
-			return err
-		}
-		if c.ID != nil || c.FailIfNotFound != nil {
-			return fmt.Errorf("--request と個別フラグは併用できません")
-		}
-	} else {
-		if c.ID == nil {
-			return fmt.Errorf("--id または --request が必要です")
-		}
-		request.ID = types.ID(*c.ID)
-		if c.FailIfNotFound != nil {
-			request.FailIfNotFound = *c.FailIfNotFound
-		}
+	if decoded, err := in.DecodeRequest(request, in.ID != nil || in.FailIfNotFound != nil); decoded || err != nil {
+		return request, err
 	}
-	if c.factory == nil {
-		return fmt.Errorf("GSLB API クライアントが設定されていません")
+	if in.ID == nil {
+		return nil, fmt.Errorf("--id または --request が必要です")
 	}
-	api, err := c.factory()
-	if err != nil {
-		return err
+	request.ID = types.ID(*in.ID)
+	if in.FailIfNotFound != nil {
+		request.FailIfNotFound = *in.FailIfNotFound
 	}
-	return api.DeleteWithContext(context.Background(), request)
+	return request, nil
 }
 
-func decodeRequest(runtime core.Runtime, input string, destination any) error {
-	if runtime.DecodeRequest == nil {
-		return fmt.Errorf("GSLB リクエスト処理が設定されていません")
-	}
-	return runtime.DecodeRequest(input, destination)
-}
-
-func validateOutput(runtime core.Runtime, ctx *kong.Context) error {
-	if runtime.ValidateOutput == nil {
-		return fmt.Errorf("GSLB API 出力処理が設定されていません")
-	}
-	return runtime.ValidateOutput(ctx)
-}
-
-func writeOutput(runtime core.Runtime, ctx *kong.Context, result any) error {
-	if runtime.WriteOutput == nil {
-		return fmt.Errorf("GSLB API 出力処理が設定されていません")
-	}
-	return runtime.WriteOutput(ctx, result)
+// Call は GSLB を削除します。結果は出力しません。
+func (DeleteInput) Call(ctx context.Context, api API, request *gslb.DeleteRequest) (any, error) {
+	return nil, api.DeleteWithContext(ctx, request)
 }
