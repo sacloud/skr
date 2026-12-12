@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alecthomas/kong"
 	simplenotification "github.com/sacloud/sacloud-sdk-go/api/simple-notification"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
 	"github.com/sacloud/skr/internal/core"
@@ -108,185 +107,128 @@ type notificationSourceLister interface {
 	ListSource(context.Context) (*v1.ListNotificationSourcesResponse, error)
 }
 
-// CommonServiceItemReadStatusCommand は通知先の送信可否ステータスを取得します。
-// ステータス確認は通知先専用の操作のため --provider-class を付けず、
-// 種別を saknoticedestination に固定します。
-type CommonServiceItemReadStatusCommand struct {
-	ID      string `arg:"" help:"ステータスを確認する通知先 ID。"`
-	factory CommonServiceItemAPIFactory
-	runtime core.Runtime
+// CommonServiceItemReadStatusInput は ReadStatus の入力です。ステータス確認は通知先専用の操作のため
+// --provider-class を持たず、種別を saknoticedestination に固定します。
+type CommonServiceItemReadStatusInput struct {
+	ID string `arg:"" help:"ステータスを確認する通知先 ID。"`
+	core.NoRequestJSON
 }
 
-func (c *CommonServiceItemReadStatusCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(string(v1.CommonServiceItemProviderClassSaknoticedestination))
-	if err != nil {
-		return err
-	}
-	statusOp, ok := op.(commonServiceItemStatusReader)
+// FactoryArguments は API クライアントを構築する種別を返します。
+func (in CommonServiceItemReadStatusInput) FactoryArguments() string {
+	return string(v1.CommonServiceItemProviderClassSaknoticedestination)
+}
+
+// Request は入力を検証して API リクエストを組み立てます。ステータス確認にリクエストはありません。
+func (in CommonServiceItemReadStatusInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は通知先の送信可否ステータスを取得します。
+func (in CommonServiceItemReadStatusInput) Call(ctx context.Context, api CommonServiceItemAPI, _ core.NoRequest) (any, error) {
+	statusOp, ok := api.(commonServiceItemStatusReader)
 	if !ok {
-		return fmt.Errorf("ステータスの確認は通知先 (saknoticedestination) に対してのみ実行できます")
+		return nil, fmt.Errorf("ステータスの確認は通知先 (saknoticedestination) に対してのみ実行できます")
 	}
-	result, err := statusOp.ReadStatus(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return statusOp.ReadStatus(ctx, in.ID)
 }
 
-// CommonServiceItemSendMessageCommand は通知先グループにメッセージを送信します。
-// メッセージ送信は通知先グループ専用の操作のため --provider-class を付けず、
-// 種別を saknoticegroup に固定します。
-type CommonServiceItemSendMessageCommand struct {
-	ID      string  `arg:"" help:"送信先の通知先グループ ID。通知先 ID ではありません。"`
-	Request *string `help:"Message を含む JSON を直接または @path.json で指定するか、--message を指定します。--request と個別フラグは併用できません。例: send-notification GROUP-ID --message 'テスト通知'"`
-	Message *string `name:"message" help:"必須: 通知するメッセージ。API の Message フィールドに対応します。"`
-	factory CommonServiceItemAPIFactory
-	runtime core.Runtime
+// CommonServiceItemSendMessageInput は SendMessage の入力です。メッセージ送信は通知先グループ専用の操作のため
+// --provider-class を持たず、種別を saknoticegroup に固定します。
+type CommonServiceItemSendMessageInput struct {
+	core.PlainRequestFlag `set:"request_help=Message を含む JSON を指定するか、--message を指定します。例: send-notification GROUP-ID --message 'テスト通知'"`
+	ID                    string  `arg:"" help:"送信先の通知先グループ ID。通知先 ID ではありません。"`
+	Message               *string `name:"message" help:"必須: 通知するメッセージ。API の Message フィールドに対応します。"`
 }
 
-func (c *CommonServiceItemSendMessageCommand) Run(ctx *kong.Context) error {
-	flagsSet := false
-	flagsSet = flagsSet || c.Message != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+// FactoryArguments は API クライアントを構築する種別を返します。
+func (in CommonServiceItemSendMessageInput) FactoryArguments() string {
+	return string(v1.CommonServiceItemProviderClassSaknoticegroup)
+}
+
+// Request は、--request の JSON または --message から送信リクエストを組み立てます。
+func (in CommonServiceItemSendMessageInput) Request() (*v1.SendNotificationRequest, error) {
+	flagsSet := in.Message != nil
 	request := &v1.SendNotificationRequest{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
-		}
-		if c.Message == nil {
-			return fmt.Errorf("--message が必要です")
-		}
-		request.Message = *c.Message
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(string(v1.CommonServiceItemProviderClassSaknoticegroup))
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	sendOp, ok := op.(notificationMessageSender)
+	if decoded {
+		return request, nil
+	}
+	if !flagsSet {
+		return nil, fmt.Errorf("--request または個別フラグが必要です")
+	}
+	request.Message = *in.Message
+	return request, nil
+}
+
+// Call は通知先グループにメッセージを送信します。
+func (in CommonServiceItemSendMessageInput) Call(ctx context.Context, api CommonServiceItemAPI, request *v1.SendNotificationRequest) (any, error) {
+	sendOp, ok := api.(notificationMessageSender)
 	if !ok {
-		return fmt.Errorf("メッセージの送信は通知先グループ (saknoticegroup) に対してのみ実行できます")
+		return nil, fmt.Errorf("メッセージの送信は通知先グループ (saknoticegroup) に対してのみ実行できます")
 	}
-	result, err := sendOp.SendMessage(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return sendOp.SendMessage(ctx, in.ID, *request)
 }
 
-// CommonServiceItemReorderCommand はルーティング設定の順序を変更します。
-// 順序変更はルーティング設定専用の操作のため --provider-class を付けず、
-// 種別を saknoticerouting に固定します。
-type CommonServiceItemReorderCommand struct {
-	Request *string `help:"ルーティング順序の変更に使う JSON を直接または @path.json で指定します。"`
-	factory CommonServiceItemAPIFactory
-	runtime core.Runtime
+// CommonServiceItemReorderInput は Reorder の入力です。順序変更はルーティング設定専用の操作のため
+// --provider-class を持たず、種別を saknoticerouting に固定します。
+type CommonServiceItemReorderInput struct {
+	core.PlainRequestFlag `set:"request_help=ルーティング順序の変更に使う JSON を指定します。"`
 }
 
-func (c *CommonServiceItemReorderCommand) Run(ctx *kong.Context) error {
-	if c.Request == nil {
-		return fmt.Errorf("--request が必要です")
-	}
-	if c.runtime.DecodeRequest == nil {
-		return fmt.Errorf("API リクエスト処理が設定されていません")
-	}
+// FactoryArguments は API クライアントを構築する種別を返します。
+func (in CommonServiceItemReorderInput) FactoryArguments() string {
+	return string(v1.CommonServiceItemProviderClassSaknoticerouting)
+}
+
+// Request は --request の JSON から順序変更のリクエストを組み立てます。
+func (in CommonServiceItemReorderInput) Request() (*v1.ReorderNotificationRoutingRequest, error) {
 	request := &v1.ReorderNotificationRoutingRequest{}
-	if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-		return err
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(string(v1.CommonServiceItemProviderClassSaknoticerouting))
+	decoded, err := in.DecodeRequest(request, false)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	reorderOp, ok := op.(routingReorderer)
-	if !ok {
-		return fmt.Errorf("順序の変更はルーティング設定 (saknoticerouting) に対してのみ実行できます")
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	result, err := reorderOp.Reorder(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-// CommonServiceItemListSourceCommand はルーティング設定に利用できる通知元を一覧表示します。
-// 通知元の一覧はルーティング設定専用の操作のため --provider-class を付けず、
-// 種別を saknoticerouting に固定します。
-type CommonServiceItemListSourceCommand struct {
-	factory CommonServiceItemAPIFactory
-	runtime core.Runtime
+// Call はルーティング設定の順序を変更します。
+func (in CommonServiceItemReorderInput) Call(ctx context.Context, api CommonServiceItemAPI, request *v1.ReorderNotificationRoutingRequest) (any, error) {
+	reorderOp, ok := api.(routingReorderer)
+	if !ok {
+		return nil, fmt.Errorf("順序の変更はルーティング設定 (saknoticerouting) に対してのみ実行できます")
+	}
+	return reorderOp.Reorder(ctx, *request)
 }
 
-func (c *CommonServiceItemListSourceCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(string(v1.CommonServiceItemProviderClassSaknoticerouting))
-	if err != nil {
-		return err
-	}
-	listOp, ok := op.(notificationSourceLister)
+// CommonServiceItemListSourceInput は ListSource の入力です。通知元の一覧はルーティング設定専用の操作のため
+// --provider-class を持たず、種別を saknoticerouting に固定します。
+type CommonServiceItemListSourceInput struct {
+	core.NoRequestJSON
+}
+
+// FactoryArguments は API クライアントを構築する種別を返します。
+func (in CommonServiceItemListSourceInput) FactoryArguments() string {
+	return string(v1.CommonServiceItemProviderClassSaknoticerouting)
+}
+
+// Request は入力を検証して API リクエストを組み立てます。通知元の一覧にリクエストはありません。
+func (in CommonServiceItemListSourceInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call はルーティング設定に利用できる通知元を一覧表示します。
+func (in CommonServiceItemListSourceInput) Call(ctx context.Context, api CommonServiceItemAPI, _ core.NoRequest) (any, error) {
+	listOp, ok := api.(notificationSourceLister)
 	if !ok {
-		return fmt.Errorf("通知元の一覧はルーティング設定 (saknoticerouting) に対してのみ実行できます")
+		return nil, fmt.Errorf("通知元の一覧はルーティング設定 (saknoticerouting) に対してのみ実行できます")
 	}
-	result, err := listOp.ListSource(context.Background())
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return listOp.ListSource(ctx)
 }
 
 func NewClient(trace bool) (*v1.Client, error) {

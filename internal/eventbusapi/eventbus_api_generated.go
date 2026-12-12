@@ -17,7 +17,7 @@ type CommonServiceItemCommands struct {
 	Create       core.Command[CommonServiceItemAPI, *v1.CreateCommonServiceItemRequest, CommonServiceItemCreateInput] "cmd:\"\" name:\"create-common-service-item\" help:\"CommonServiceItem を作成します。--provider-class で指定した種別に応じて Settings を指定します。実行設定 (eventbusprocessconfiguration) は実行先サービス (simplenotification、simplemq、autoscale) を先に作成してから作成し、Settings に Destination と Parameters を指定します。スケジュール (eventbusschedule) は Settings に ProcessConfigurationID と StartsAt、および周期または Crontab を指定します。周期は最短 1 分です。StartsAt は Unix epoch のミリ秒を整数で指定します。トリガー (eventbustrigger) は Settings に Source、Types、ProcessConfigurationID を指定します。Source と Types の例示値は実際のイベントソースに置き換えてください。\""
 	Update       core.Command[CommonServiceItemAPI, *v1.UpdateCommonServiceItemRequest, CommonServiceItemUpdateInput] "cmd:\"\" name:\"update-common-service-item\" help:\"CommonServiceItem を部分更新します。未指定の項目は変更されません。Settings を指定する場合は --provider-class で指定した種別の設定全体を指定します。実行設定は Destination と Parameters、スケジュールは ProcessConfigurationID と StartsAt、および周期または Crontab、トリガーは Source、Types、ProcessConfigurationID を含めます。\""
 	Delete       core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemDeleteInput]                     "cmd:\"\" name:\"delete-common-service-item\" help:\"ID を指定して CommonServiceItem を削除します。削除前に対象 ID を確認してください。\""
-	UpdateSecret CommonServiceItemUpdateSecretCommand                                                                 "cmd:\"\" name:\"set-process-configuration-secret\" help:\"実行設定が実行先サービスを呼び出すためのシークレットを登録します。シークレットは --secret-file でファイルまたは標準入力から読み込み、コマンドラインには記述しないでください。SimpleMQ の例: {\\\"APIKey\\\":\\\"SIMPLEMQ-API-KEY\\\"}\""
+	UpdateSecret core.Command[CommonServiceItemAPI, *v1.SetSecretRequest, CommonServiceItemUpdateSecretInput]         "cmd:\"\" name:\"set-process-configuration-secret\" help:\"実行設定が実行先サービスを呼び出すためのシークレットを登録します。シークレットは --secret-file でファイルまたは標準入力から読み込み、コマンドラインには記述しないでください。SimpleMQ の例: {\\\"APIKey\\\":\\\"SIMPLEMQ-API-KEY\\\"}\""
 }
 
 type CommonServiceItemAPI interface {
@@ -62,8 +62,12 @@ func NewCommonServiceItemCommands(runtime core.Runtime, factory CommonServiceIte
 		}
 		return factory(in.ProviderClass)
 	})
-	commands.UpdateSecret.runtime = runtime
-	commands.UpdateSecret.factory = factory
+	core.BindWithInput(&commands.UpdateSecret, runtime, func(in CommonServiceItemUpdateSecretInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
+		return factory(in.FactoryArguments())
+	})
 	return commands
 }
 
