@@ -26,10 +26,12 @@ tagpr ジョブの `tag` 出力が空の場合、リリースジョブは実行�
 git diff --name-only "$(git describe --tags --abbrev=0)"..origin/main
 ```
 
-- サービスごとのコードの変更は、対応するサービスのシナリオ (`test/e2e/<service-or-resource>/`) を対象にします。サービスごとのコードは `internal/<domain>api/`、`internal/iaas/<resource>api/`、`service/<name>-service-go/`、`api/commands/<name>.json` です。
+- サービスごとのコードの変更は、対応するサービスのシナリオ (`test/e2e/<service-or-resource>/`) を対象にします。サービスごとのコードは、低レベル API の `internal/<domain>api/` と `internal/iaas/<resource>api/`、高レベルコマンドの `internal/<domain>/` と `service/<name>-service-go/`、生成の設定 `api/commands/<name>.json` です。
 - `go.mod` の `sacloud-sdk-go` の更新は、更新時にライブ E2E を実行済みのため、対象に加えません。
 - 複数のサービスが共有するコード (`internal/cli`、`internal/core`、`internal/apigen` など) だけの変更では、その変更が通る経路を持つシナリオを選びます。
 - 文書やテストだけの変更は対象にしません。
+
+E2E はリポジトリ直下のビルド済みの `skr` を実行します。実行の前に、リリース対象のコミットで `make build` を実行してください。
 
 実行は自動化していません。リリース PR をマージする人が、実行したシナリオと結果をリリース PR にコメントで残します。
 
