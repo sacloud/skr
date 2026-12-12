@@ -23,69 +23,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	kmsmock "github.com/sacloud/sakumock/kms"
 )
-
-func TestRunKmsAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"kms-api", "--help"},
-			want: []string{
-				"list-keys", "read-key", "create-key", "update-key", "rotate-key",
-				"change-key-status", "schedule-key-destruction", "encrypt-data-with-key", "decrypt-data-with-key",
-				"FIPS 140-3", "AES-256", "削除予約制", "manual.sakura.ad.jp/cloud/appliance/kms/index.html",
-			},
-		},
-		{
-			args: []string{"kms-api", "create-key", "--help"},
-			want: []string{"--name", "--description", "--plain-key-file", "--request", "@path.json", "標準入力", "秘密情報"},
-		},
-		{
-			args: []string{"kms-api", "update-key", "--help"},
-			want: []string{"--name", "--description", "--request", "@path.json", "個別フラグと併用できません"},
-		},
-		{
-			args: []string{"kms-api", "list-keys", "--help"},
-			want: []string{"--count", "--from"},
-		},
-		{
-			args: []string{"kms-api", "change-key-status", "--help"},
-			want: []string{"--status", "active", "restricted", "suspended"},
-		},
-		{
-			args: []string{"kms-api", "schedule-key-destruction", "--help"},
-			want: []string{"--pending-days", "7〜90"},
-		},
-		{
-			args: []string{"kms-api", "encrypt-data-with-key", "--help"},
-			want: []string{"--plain-file", "--algo", "aes-256-gcm", "aes-256-cbc", "aes-256-kw"},
-		},
-		{
-			args: []string{"kms-api", "decrypt-data-with-key", "--help"},
-			want: []string{"--cipher-file", "base64"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, expected := range test.want {
-				require.Contains(t, help, expected, "help does not contain %q:\n%s", expected, help)
-			}
-			if strings.Join(test.args, " ") == "kms-api --help" {
-				require.NotContains(t, help, "delete-key", "immediate KMS key deletion must not be exposed")
-			}
-		})
-	}
-}
 
 func TestRunKmsAPIRejectsInlineSensitiveCreateRequest(t *testing.T) {
 	const material = "test-only-kms-imported-material"

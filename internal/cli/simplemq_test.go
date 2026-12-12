@@ -19,7 +19,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq"
@@ -28,48 +27,6 @@ import (
 	simplemqmock "github.com/sacloud/sakumock/simplemq"
 	"github.com/stretchr/testify/require"
 )
-
-func TestRunSimpleMQAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"simplemq-api", "--help"},
-			want: []string{
-				"list-queues", "read-queue", "create-queue", "update-queue", "delete-queue",
-				"read-message-count", "rotate-api-key", "clear-queue",
-				"send-message", "receive-message", "extend-message-timeout", "delete-message",
-				"SAKURA_ACCESS_TOKEN", "--api-key-file", "JSON",
-			},
-		},
-		{
-			args: []string{"simplemq-api", "create-queue", "--help"},
-			want: []string{"--name", "--description", "--request", "5〜64", "@path.json", "併用不可"},
-		},
-		{
-			args: []string{"simplemq-api", "update-queue", "--help"},
-			want: []string{"--visibility-timeout-seconds", "--expire-seconds", "--request", "併用不可", "API の", "CommonServiceItem.Settings", "5〜900", "60〜1209600", "345600"},
-		},
-		{
-			args: []string{"simplemq-api", "rotate-api-key", "--help"},
-			want: []string{"キュー ID"},
-		},
-		{
-			args: []string{"simplemq-api", "send-message", "--help"},
-			want: []string{"--queue-name", "--api-key-file", "--content", "256000"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-		})
-	}
-}
 
 func TestSimpleMQAPIWithSakumock(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())

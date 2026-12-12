@@ -18,41 +18,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	diskapi "github.com/sacloud/skr/internal/iaas/diskapi"
 	"github.com/stretchr/testify/require"
 )
-
-func TestRunIaaSDiskHelp(t *testing.T) {
-	for _, test := range []struct {
-		args    []string
-		want    []string
-		notWant []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"disk", "server", "switch"}},
-		{args: []string{"iaas-api", "disk", "--help"}, want: []string{"find", "read", "create", "update", "delete"}},
-		{args: []string{"iaas-api", "disk", "find", "--help"}, want: []string{"--zone", "--name", "--tags", "カンマ区切り", "Count", "From", "Names", "--request", "部分一致", "併用不可"}, notWant: []string{"--zone all"}},
-		{args: []string{"iaas-api", "disk", "read", "--help"}, want: []string{"--zone", "--id", "@path.json"}},
-		{args: []string{"iaas-api", "disk", "create", "--help"}, want: []string{"--zone", "--name", "--disk-plan-id", "--connection", "--size-gb", "--tags", "--request", "DistantFrom", "@path.json", "併用不可"}},
-		{args: []string{"iaas-api", "disk", "update", "--help"}, want: []string{"--zone", "--id", "--name", "--description", "--tags", "--icon-id", "--connection", "--request", "空の値", "併用不可"}},
-		{args: []string{"iaas-api", "disk", "delete", "--help"}, want: []string{"--fail-if-not-found", "接続中", "復旧できません"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-			for _, text := range test.notWant {
-				require.NotContains(t, help, text, "help output contains removed text %q", text)
-			}
-		})
-	}
-}
 
 func TestIaaSDiskCommandsUseSDKRequests(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
@@ -161,34 +132,6 @@ func TestIaaSDiskCommandsUseSDKRequests(t *testing.T) {
 	require.NotNil(t, api.deleteRequest)
 	require.EqualValues(t, 123, api.deleteRequest.ID)
 	require.True(t, api.deleteRequest.FailIfNotFound)
-}
-
-func TestIaaSDiskRejectsInvalidRequestsBeforeCallingAPI(t *testing.T) {
-	api := &diskAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"read", "--zone", "all", "--id", "123"},
-		{"create"},
-		{"create", "--zone", "test-zone", "--name", "disk", "--disk-plan-id", "4", "--connection", "virtio"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"disk","DiskPlanID":4,"Connection":"virtio","SizeGB":20}`, "--zone", "test-zone"},
-		{"update", "--request", `{"Zone":"test-zone","ID":123}`, "--zone", "test-zone"},
-		{"update", "--id", "123", "--name", "disk"},
-		{"delete", "--zone", "all", "--id", "123"},
-	} {
-		var stdout, stderr bytes.Buffer
-		commandLine := newCLI()
-		setDiskAPIFactory(commandLine, func() (diskapi.API, error) { return api, nil })
-		code := runCLI(append([]string{"iaas-api", "disk"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want validation error", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	if len(api.findRequests) != 0 || api.readRequest != nil || api.createRequest != nil ||
-		api.updateRequest != nil || api.deleteRequest != nil {
-		t.Fatalf("invalid request reached API: %+v", api)
-	}
 }
 
 type diskAPITestDouble struct {

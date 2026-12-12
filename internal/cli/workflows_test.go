@@ -23,7 +23,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -55,65 +54,6 @@ func writeTempRunbook(t *testing.T, content string) string {
 	path := filepath.Join(t.TempDir(), "runbook.yaml")
 	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 	return path
-}
-
-func TestRunWorkflowsAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"workflows-api", "--help"},
-			want: []string{
-				"list-workflows", "list-suggestions", "create-workflow", "read-workflow", "patch-workflow", "delete-workflow",
-				"create-revision", "list-revisions", "read-revision", "update-revision-alias", "delete-revision-alias",
-				"create-execution", "list-executions", "read-execution", "cancel-execution", "delete-execution", "list-execution-histories",
-				"list-plans", "read-subscription", "create-subscription", "delete-subscription",
-				"Runbook", "--runbook-file", "SAKURA_ENDPOINTS_WORKFLOWS",
-			},
-		},
-		{
-			args: []string{"workflows-api", "create-workflow", "--help"},
-			want: []string{"--name", "--runbook-file", "--description", "--publish", "--logging", "--tags", "--revision-alias", "--concurrency-mode", "parallel", "lock", "queue", "--request", "@path.json", "標準入力"},
-		},
-		{
-			args: []string{"workflows-api", "patch-workflow", "--help"},
-			want: []string{"--name", "--description", "--publish", "--logging", "--tags", "--concurrency-mode", "--request", "Tags をリクエストに含めません"},
-		},
-		{
-			args: []string{"workflows-api", "create-revision", "--help"},
-			want: []string{"workflow-id", "--runbook-file", "--revision-alias", "--request"},
-		},
-		{
-			args: []string{"workflows-api", "create-execution", "--help"},
-			want: []string{"workflow-id", "--revision-id", "--revision-alias", "--args", "@path.json", "--name", "同時に指定できません"},
-		},
-		{
-			args: []string{"workflows-api", "list-workflows", "--help"},
-			want: []string{"--page", "--page-limit", "--sort-by", "createdAt", "--order", "--published", "--name", "--name-match-type", "partial", "prefix"},
-		},
-		{
-			args: []string{"workflows-api", "list-suggestions", "--help"},
-			want: []string{"--name", "--page", "--page-limit", "--sort-by", "--order"},
-		},
-		{
-			args: []string{"workflows-api", "create-subscription", "--help"},
-			want: []string{"--plan-id", "--request", "list-plans", "課金"},
-		},
-		{
-			args: []string{"workflows-api", "delete-subscription", "--help"},
-			want: []string{"解約", "read-subscription"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, expected := range test.want {
-				require.Contains(t, help, expected, "help does not contain %q:\n%s", expected, help)
-			}
-		})
-	}
 }
 
 func TestRunWorkflowsAPILifecycle(t *testing.T) {

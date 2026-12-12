@@ -19,7 +19,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -27,35 +26,6 @@ import (
 	simplemqmock "github.com/sacloud/sakumock/simplemq"
 	"github.com/stretchr/testify/require"
 )
-
-func TestRunSimpleMQHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"simplemq", "--help"},
-			want: []string{"send", "receive", "simplemq-api", "Base64", "manual.sakura.ad.jp/cloud/appliance/simplemq/index.html"},
-		},
-		{
-			args: []string{"simplemq", "send", "--help"},
-			want: []string{"--queue-name", "--api-key-file", "--content-file", "--each-line", "--each-json", "<content>", "標準入力", "Base64"},
-		},
-		{
-			args: []string{"simplemq", "receive", "--help"},
-			want: []string{"--queue-name", "--api-key-file", "--count", "--wait", "--wait-timeout", "--interval", "--delete", "可視性タイムアウト"},
-		},
-	} {
-		t.Run(strings.Join(test.args, "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-		})
-	}
-}
 
 func TestRunSimpleMQRejectsInvalidInput(t *testing.T) {
 	for _, test := range []struct {

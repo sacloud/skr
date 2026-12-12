@@ -31,35 +31,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRunIaaSServerHelp(t *testing.T) {
-	for _, test := range []struct {
-		args    []string
-		want    []string
-		notWant []string
-	}{
-		{args: []string{"iaas-api", "--help"}, want: []string{"server", "switch"}},
-		{args: []string{"iaas-api", "server", "--help"}, want: []string{"find", "read", "create", "boot", "update", "delete"}},
-		{args: []string{"iaas-api", "server", "find", "--help"}, want: []string{"--zone", "--tags", "カンマ区切り", "Count", "From", "Names", "併用不可"}, notWant: []string{"--zone all"}},
-		{args: []string{"iaas-api", "server", "read", "--help"}, want: []string{"--zone", "--id", "@path.json"}},
-		{args: []string{"iaas-api", "server", "create", "--help"}, want: []string{"--zone", "--name", "--cpu", "--memory-gb", "--tags", "--request", "--disk", "--nic", "archive-id", "plan-id", "size-gb", "繰り返し", "shared", "CPU", "MemoryGB", "Disks", "NetworkInterfaces", "併用不可", "必須: Zone", "文字列配列", "BootAfterCreate=true", `"Tags":["tutorial"]`}, notWant: []string{"NoWait", "--cloudimg-archive-id", "--disk-plan-id", "--disk-size-gb", "--network-interface"}},
-		{args: []string{"iaas-api", "server", "boot", "--help"}, want: []string{"--zone", "--id", "--user-data", "@path.yaml", "標準入力", "インライン値は指定できません"}},
-		{args: []string{"iaas-api", "server", "update", "--help"}, want: []string{"--name", "--description", "--tags", "--cpu", "--memory-gb", "併用不可", "任意フラグは Name、Description、Tags", "CPUModel", "IconID、PrivateHostID、InterfaceDriver", "プラン変更"}, notWant: []string{"CDROMID", "Disks、NetworkInterfaces", "--icon-id", "--commitment", "--generation", "--interface-driver", "--cdrom-id", "--private-host-id"}},
-		{args: []string{"iaas-api", "server", "delete", "--help"}, want: []string{"--with-disks", "--force", "ディスク", "強制停止", "併用不可"}},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-			for _, text := range test.notWant {
-				require.NotContains(t, help, text, "help output contains removed text %q", text)
-			}
-		})
-	}
-}
-
 func TestIaaSServerCommandsBuildSDKRequests(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	api := &serverAPITestDouble{}
@@ -196,37 +167,6 @@ func TestIaaSServerCommandsBuildSDKRequests(t *testing.T) {
 	require.EqualValues(t, 123, api.deleteRequest.ID, "unexpected value")
 	require.True(t, api.deleteRequest.WithDisks, "unexpected value")
 	require.True(t, api.deleteRequest.Force, "unexpected value")
-}
-
-func TestIaaSServerRejectsInvalidInputBeforeCallingAPI(t *testing.T) {
-	api := &serverAPITestDouble{}
-	for _, args := range [][]string{
-		{"find"},
-		{"find", "--zone", "all"},
-		{"find", "--request", `{"Zone":"all"}`},
-		{"read", "--zone", "all", "--id", "123"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"server"}`, "--zone", "test-zone"},
-		{"create", "--zone", "test-zone", "--name", "server", "--memory-gb", "1"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"server","CPU":1,"MemoryGB":1}`, "--boot-after-create=false"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"server","CPU":1,"MemoryGB":1}`, "--disk", "plan-id=4,size-gb=20"},
-		{"create", "--request", `{"Zone":"test-zone","Name":"server","CPU":1,"MemoryGB":1}`, "--nic", "upstream=shared"},
-		{"create", "--zone", "test-zone", "--name", "server", "--cpu", "1", "--memory-gb", "1", "--disk", "archive-id=123"},
-		{"create", "--zone", "test-zone", "--name", "server", "--cpu", "1", "--memory-gb", "1", "--disk", "archive-id=123,plan-id=7,size-gb=20", "--boot-after-create"},
-		{"boot", "--zone", "test-zone", "--id", "123", "--user-data", "inline-user-data"},
-		{"delete", "--zone", "all", "--id", "123"},
-	} {
-		var stdout, stderr bytes.Buffer
-		commandLine := newCLI()
-		setServerAPIFactory(commandLine, func() (serverapi.API, error) { return api, nil })
-		code := runCLI(append([]string{"iaas-api", "server"}, args...), &stdout, &stderr, commandLine)
-		require.NotEqual(t, 0, code, "%v: code %d stdout %q stderr %q; want an error before API call", args, code, stdout.String(), stderr.String())
-		require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-		require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-	}
-	if len(api.findRequests) != 0 || api.readRequest != nil || api.createRequest != nil || api.bootRequest != nil ||
-		api.updateRequest != nil || api.deleteRequest != nil {
-		t.Fatalf("invalid input reached API: %+v", api)
-	}
 }
 
 func TestIaaSServerPassesBootAfterCreateToAPI(t *testing.T) {

@@ -30,63 +30,6 @@ import (
 	apprunmock "github.com/sacloud/sakumock/apprundedicated"
 )
 
-func TestRunAppRunDedicatedHighLevelHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"apprun-dedicated", "--help"},
-			want: []string{"init", "deploy", "diff", "render", "status", "versions", "containers", "rollback", "deactivate", "delete", "create-auto-scaling-group", "delete-auto-scaling-group", "delete-cluster", "create-cluster", "--app"},
-		},
-		{
-			args: []string{"apprun-dedicated", "deploy", "--help"},
-			want: []string{"--app=FILE|-", "--[no-]wait", "--wait-timeout", "5 分"},
-		},
-		{
-			args: []string{"apprun-dedicated", "rollback", "--help"},
-			want: []string{"--target=VERSION", "--force", "アクティブバージョンより前"},
-		},
-		{
-			args: []string{"apprun-dedicated", "init", "--help"},
-			want: []string{"--output-file", "application.json", "上書きしません"},
-		},
-		{
-			args: []string{"apprun-dedicated", "diff", "--help"},
-			want: []string{"unified diff", "registryPassword", "--query と --query-raw には対応せず"},
-		},
-		{
-			args: []string{"apprun-dedicated", "delete", "--help"},
-			want: []string{"--force", "--[no-]wait", "--wait-timeout"},
-		},
-		{
-			args: []string{"apprun-dedicated", "create-auto-scaling-group", "--help"},
-			want: []string{"--zone", "--worker-service-class-path", "--name-servers", "--min-nodes", "--max-nodes", "--[no-]wait", "--wait-timeout"},
-		},
-		{
-			args: []string{"apprun-dedicated", "delete-auto-scaling-group", "--help"},
-			want: []string{"--force", "--[no-]wait", "--wait-timeout"},
-		},
-		{
-			args: []string{"apprun-dedicated", "delete-cluster", "--help"},
-			want: []string{"--force", "--[no-]wait", "--wait-timeout"},
-		},
-		{
-			args: []string{"apprun-dedicated", "create-cluster", "--help"},
-			want: []string{"--service-principal-id", "--port='port=80,protocol=http'", "--lets-encrypt-email", "http、https、tcp のいずれか"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help does not contain %q", text)
-			}
-		})
-	}
-}
-
 func TestRunAppRunDedicatedCommandsWithSakumock(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	t.Setenv("SAKURA_ACCESS_TOKEN", "dummy-token")

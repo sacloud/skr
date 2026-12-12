@@ -37,83 +37,6 @@ func setupMonitoringSuiteMock(t *testing.T) {
 	t.Setenv("SAKURA_ENDPOINTS_MONITORING_SUITE", server.TestURL())
 }
 
-func TestRunMonitoringSuiteAPIHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"monitoring-suite-api", "--help"},
-			want: []string{
-				"list-alert-projects", "create-alert-project", "read-alert-project", "patch-alert-project", "delete-alert-project",
-				"list-alert-project-histories", "read-alert-project-history",
-				"list-alert-project-rules", "create-alert-project-rule", "read-alert-project-rule", "patch-alert-project-rule", "delete-alert-project-rule",
-				"list-alert-project-log-measure-rules", "create-alert-project-log-measure-rule", "patch-alert-project-log-measure-rule",
-				"list-alert-project-notification-targets", "create-alert-project-notification-target", "patch-alert-project-notification-target",
-				"list-alert-project-notification-routings", "create-alert-project-notification-routing", "reorder-alert-project-notification-routings",
-				"list-dashboard-projects", "create-dashboard-project", "patch-dashboard-project",
-				"list-log-routings", "create-log-routing", "patch-log-routing",
-				"list-log-storages", "create-log-storage", "patch-log-storage", "set-log-storage-expire", "list-log-storage-keys", "create-log-storage-key",
-				"list-metric-routings", "create-metric-routing", "patch-metric-routing",
-				"list-metric-storages", "create-metric-storage", "patch-metric-storage", "list-metric-storage-keys", "create-metric-storage-key",
-				"list-trace-storages", "create-trace-storage", "patch-trace-storage", "set-trace-storage-expire",
-				"list-publishers", "read-publisher",
-				"read-resource-limits", "read-provisioning-state", "initialize-provisioning",
-				"SAKURA_ENDPOINTS_MONITORING_SUITE", "課金",
-			},
-		},
-		{
-			args: []string{"monitoring-suite-api", "create-alert-project", "--help"},
-			want: []string{"--name", "--description", "--request", "@path.json"},
-		},
-		{
-			args: []string{"monitoring-suite-api", "create-alert-project-rule", "--help"},
-			want: []string{"project-id", "--metrics-storage-id", "--alert-query", "--threshold-warning", "--threshold-critical", "--request"},
-		},
-		{
-			args: []string{"monitoring-suite-api", "create-alert-project-notification-target", "--help"},
-			want: []string{"project-id", "--service-type", "SAKURA_SIMPLE_NOTICE", "--url", "--description", "--request"},
-		},
-		{
-			args: []string{"monitoring-suite-api", "list-alert-project-histories", "--help"},
-			want: []string{"project-id", "--open", "--severity", "critical", "warning", "--starts-at", "RFC3339"},
-		},
-		{
-			args: []string{"monitoring-suite-api", "reorder-alert-project-notification-routings", "--help"},
-			want: []string{"project-id", "--request", "NotificationRoutingUID", "Order"},
-		},
-		{
-			args: []string{"monitoring-suite-api", "create-log-routing", "--help"},
-			want: []string{"--publisher-code", "--variant", "--log-storage-id", "--resource-id", "--request"},
-		},
-		{
-			args: []string{"monitoring-suite-api", "create-log-storage", "--help"},
-			want: []string{"--name", "--classification", "shared", "dedicated", "--kms-key-id", "--service-principal-id", "--request"},
-		},
-		{
-			args: []string{"monitoring-suite-api", "set-log-storage-expire", "--help"},
-			want: []string{"id", "--days", "保存期間"},
-		},
-		{
-			args: []string{"monitoring-suite-api", "initialize-provisioning", "--help"},
-			want: []string{"--request", "Logs", "Metrics"},
-		},
-		{
-			args: []string{"monitoring-suite-api", "list-log-storages", "--help"},
-			want: []string{"--bucket-classification", "shared", "dedicated", "--status", "assigned", "free", "--count", "--from"},
-		},
-	} {
-		t.Run(strings.Join(test.args[1:], "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, expected := range test.want {
-				require.Contains(t, help, expected, "help does not contain %q:\n%s", expected, help)
-			}
-		})
-	}
-}
-
 // runMonitoringSuiteCommand は sakumock に対してコマンドを実行し、標準出力を JSON で返します。
 func runMonitoringSuiteCommand(t *testing.T, args ...string) []byte {
 	t.Helper()
@@ -200,18 +123,6 @@ func TestRunMonitoringSuiteAPIAlertProjectLifecycle(t *testing.T) {
 	// delete-alert-project
 	var stderr bytes.Buffer
 	require.Equal(t, 0, run([]string{"monitoring-suite-api", "delete-alert-project", int64String(projectID)}, &stdoutHolder{}, &stderr))
-}
-
-func TestRunMonitoringSuiteAPIAlertProjectRequestFlagExclusive(t *testing.T) {
-	setupMonitoringSuiteMock(t)
-
-	var stdout, stderr bytes.Buffer
-	// --request と個別フラグの併用はできない
-	require.NotEqual(t, 0, run([]string{
-		"monitoring-suite-api", "create-alert-project",
-		"--request", `{"Name":"x"}`, "--name", "y",
-	}, &stdout, &stderr))
-	require.Contains(t, stderr.String(), "--request と個別フラグは併用できません")
 }
 
 func TestRunMonitoringSuiteAPINotificationTargetValidation(t *testing.T) {

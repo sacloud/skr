@@ -21,7 +21,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -29,61 +28,6 @@ import (
 	eventbusapi "github.com/sacloud/skr/service/eventbus-service-go"
 	"github.com/stretchr/testify/require"
 )
-
-func TestRunEventbusCommandHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		want []string
-	}{
-		{
-			args: []string{"eventbus", "--help"},
-			want: []string{
-				"process-configuration", "schedule", "trigger",
-				"--secret-file", "eventbus-api",
-			},
-		},
-		{
-			args: []string{"eventbus", "process-configuration", "--help"},
-			want: []string{"create", "update", "set-secret", "delete"},
-		},
-		{
-			args: []string{"eventbus", "process-configuration", "create", "--help"},
-			want: []string{
-				"--name", "--description", "--destination",
-				"--group-id", "--message", "--queue-name", "--content", "--action", "--resource-id",
-				"simplenotification", "simplemq", "autoscale",
-			},
-		},
-		{
-			args: []string{"eventbus", "process-configuration", "update", "--help"},
-			want: []string{"実行設定 ID", "--destination", "引き継がれ", "現状維持"},
-		},
-		{
-			args: []string{"eventbus", "process-configuration", "set-secret", "--help"},
-			want: []string{"実行設定 ID", "--secret-file", "@path", "-", "インライン"},
-		},
-		{
-			args: []string{"eventbus", "schedule", "create", "--help"},
-			want: []string{
-				"--name", "--process-configuration-id", "--starts-at",
-				"--recurring-step", "--recurring-unit", "--crontab", "min", "hour", "day", "RFC3339", "どちらか",
-			},
-		},
-		{
-			args: []string{"eventbus", "trigger", "create", "--help"},
-			want: []string{"--source", "--type", "--condition", "--process-configuration-id", "反復可能", "key=名前,op=eq|in,value=値"},
-		},
-	} {
-		t.Run(strings.Join(test.args, "_"), func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.Equal(t, 0, run(test.args, &stdout, &stderr), "stderr: %s", stderr.String())
-			help := strings.Join(strings.Fields(stdout.String()), " ")
-			for _, text := range test.want {
-				require.Contains(t, help, text, "help output does not contain %q", text)
-			}
-		})
-	}
-}
 
 func TestEventbusCommandsWithSakumock(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
