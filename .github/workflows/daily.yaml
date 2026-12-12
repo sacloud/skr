@@ -12,6 +12,8 @@ jobs:
     name: test
     runs-on: ${{ matrix.os }}
     strategy:
+      # OS ごとの結果を独立に確認するため、1 つの失敗で他の OS を止めません
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest, ubuntu-24.04, ubuntu-22.04]
     steps:
@@ -29,3 +31,14 @@ jobs:
       - name: make test
         run: |
           make test
+
+      # ビルドしたバイナリが起動し、プロファイルディレクトリを読めることを確認します
+      - name: Smoke test
+        shell: bash
+        run: |
+          go build -o "skr$(go env GOEXE)" ./cmd/skr
+          export SAKURA_PROFILE_DIR="$RUNNER_TEMP/skr-profiles"
+          mkdir -p "$SAKURA_PROFILE_DIR"
+          "./skr$(go env GOEXE)" version
+          "./skr$(go env GOEXE)" config list
+          "./skr$(go env GOEXE)" --help > /dev/null
