@@ -82,7 +82,9 @@ EventBus のコマンドも `api/commands/eventbus.json` から `internal/eventb
 
 `--request` は API の request body を表す引数です ([ADR 0085](../adr/0085-request-flag-scope.md))。query params や path params をマッピングする用途には生成しません。query params を受ける list 操作では個別フラグに入力を統一し、`no_request_flag: true` を指定して `--request` の生成を抑制します。`request_type` は SDK 呼び出しの型として必要なため残し、設定検証で `handwritten`、`request_input`、`request_input_transform`、フラグなし操作との併用を拒否します。`no_request_flag` を指定した操作は、フラグからリクエスト型を構築するだけの `Run` を生成し、JSON デコード経路と相互排他チェックを生成しません。IaaS の find は GET にリクエストボディを付けて送る API 形式のため、`FindRequest` JSON は body として維持します。
 
-`--request` を生成する操作には、`request_input` を必ず指定します。秘密情報を含む可能性があり、インライン JSON を引数として受け付けない操作には `request_input: protected` を、含まないことを確認した操作には `request_input: plain` を指定します。この設定には `request_type` が必要です。`request_optional`、`handwritten`、`flags`、`repeated_flags` との併用は設定検証で拒否します。生成コマンドは `--request` を必須とし、入力値として `@path.json` または `-`（標準入力）だけを受け付けます。JSON の読み込みと SDK 型への変換は既存の Runtime decoder が行います。
+`--request` を生成する操作には、`request_input` を必ず指定します。秘密情報を含む可能性があり、インライン JSON を引数として受け付けない操作には `request_input: protected` を、含まないことを確認した操作には `request_input: plain` を指定します。`request_input` を指定できるのは、`--request` を生成する操作だけです。`request_type` のない操作、`handwritten` の操作、`no_request_flag` の操作に指定すると、設定検証でエラーになります。
+
+`protected` の操作は `--request` を必須とし、入力値として `@path` または `-`（標準入力）だけを受け付けます。`request_optional`、`flags`、`repeated_flags` との併用は設定検証で拒否します。`plain` の操作にこの制約はなく、個別フラグと組み合わせられます。
 
 この規則は生成器の共通設定で扱う入力を対象とします。複雑な操作を JSON 専用と機械的に決めず、主要な作業に必要な値をサービス固有の個別フラグや厳密な反復可能オプションで表現できるか検討します。独自構文を設ける場合はユーザーと合意し、サービスパッケージの実装とテスト、ヘルプ、チュートリアル、ADR、設計文書に記録します。特定サービス向けの構文を他の配列や操作へ自動的に一般化しません。
 
