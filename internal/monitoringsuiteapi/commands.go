@@ -46,13 +46,14 @@ func (in AlertProjectListHistoriesInput) Call(ctx context.Context, api AlertProj
 }
 
 // NotificationTargetCreateInput は Create の入力です。
-// --request は、従来どおり JSON の直接指定も受け付けます。
+// 通知先 URL はそれ自体が秘密情報になり得るため、--request は JSON の直接指定を受け付けず、
+// 保護したファイルまたは標準入力からのみ読み込みます。
 type NotificationTargetCreateInput struct {
-	core.PlainRequestFlag `set:"request_help=ServiceType と URL は必須です。Description は任意です。例: {\"ServiceType\":\"SAKURA_SIMPLE_NOTICE\",\"URL\":\"https://example.test/hook\"}"`
-	ProjectID             string  `arg:"" name:"project-id" help:"アラートプロジェクトのリソース ID。"`
-	ServiceType           *string `name:"service-type" help:"必須: サービス種別。SAKURA_SIMPLE_NOTICE。"`
-	URL                   *string `name:"url" help:"必須: 通知先 URL。"`
-	Description           *string `name:"description" help:"任意: 説明。"`
+	core.ProtectedRequestFlag `set:"request_help=ServiceType と URL は必須です。Description は任意です。例: {\"ServiceType\":\"SAKURA_SIMPLE_NOTICE\",\"URL\":\"https://example.test/hook\"}"`
+	ProjectID                 string  `arg:"" name:"project-id" help:"アラートプロジェクトのリソース ID。"`
+	ServiceType               *string `name:"service-type" help:"必須: サービス種別。SAKURA_SIMPLE_NOTICE。"`
+	URL                       *string `name:"url" help:"必須: 通知先 URL。"`
+	Description               *string `name:"description" help:"任意: 説明。"`
 }
 
 // NotificationTargetCreateRequest は通知先の作成内容です。

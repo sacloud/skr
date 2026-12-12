@@ -64,6 +64,7 @@ skr workflows-api delete-subscription
 ## 入力と出力
 
 - Runbook YAML は `--runbook-file` で読み込みます。`-` で標準入力から読み込めます。`--request` JSON の `Runbook` フィールドでも指定できます。
+- `create-workflow`、`create-revision`、`create-execution` の `--request` は、`@path` (ファイル) または `-` (標準入力) で指定します。Runbook と実行時の引数には認証情報を書けるため、JSON の直接指定は受け付けません。
 - Tags は反復可能な `--tags NAME` で受け取ります。要素は API の `Tags` 配列 (要素は `Name`) に変換されます。
 - `ConcurrencyMode` は `--concurrency-mode` で受け取ります。`parallel`、`lock`、`queue` のいずれかで、CLI が値を検証します。
 - `ServicePrincipalId` は `--request` JSON でのみ指定できます。公式マニュアルは、サービスプリンシパルを利用するワークフローは API トークンまたはサービスプリンシパルを認証主体とした API 経由では作成できないことを案内しています (<https://manual.sakura.ad.jp/cloud/appliance/workflows/index.html>)。値の検証は API に委ねます。

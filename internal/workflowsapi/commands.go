@@ -40,17 +40,18 @@ type Commands struct {
 }
 
 // WorkflowCreateInput は create-workflow の入力です。
-// --request は、従来どおり JSON の直接指定も受け付けます。
+// Runbook に認証情報を書けるため、--request は JSON の直接指定を受け付けず、
+// 保護したファイルまたは標準入力からのみ読み込みます。
 type WorkflowCreateInput struct {
-	core.PlainRequestFlag `set:"request_help=CreateWorkflowReq の項目 (Name、Runbook、Description、Publish、Logging、Tags、RevisionAlias、ConcurrencyMode、ServicePrincipalId) を指定できます。ServicePrincipalId は JSON でのみ指定できます。"`
-	Name                  *string  `name:"name" help:"必須: ワークフロー名。例: daily-backup"`
-	RunbookFile           *string  `name:"runbook-file" help:"必須: Runbook (YAML) のファイル。- の場合は標準入力から読み込みます。"`
-	Description           *string  `name:"description" help:"任意: ワークフローの説明。"`
-	Publish               *bool    `name:"publish" help:"任意: 作成後に公開します。未指定時は非公開で作成します。"`
-	Logging               *bool    `name:"logging" help:"任意: 実行ログの記録を有効にします。"`
-	Tags                  []string `name:"tags" sep:"none" help:"任意: 設定するタグ。--tags 名前 の形式で繰り返し指定します。"`
-	RevisionAlias         *string  `name:"revision-alias" help:"任意: 作成時の Runbook リビジョンに付けるエイリアス。"`
-	ConcurrencyMode       *string  `name:"concurrency-mode" help:"任意: 同時実行の制御方法。parallel、lock、queue のいずれか。"`
+	core.ProtectedRequestFlag `set:"request_help=CreateWorkflowReq の項目 (Name、Runbook、Description、Publish、Logging、Tags、RevisionAlias、ConcurrencyMode、ServicePrincipalId) を指定できます。ServicePrincipalId は JSON でのみ指定できます。"`
+	Name                      *string  `name:"name" help:"必須: ワークフロー名。例: daily-backup"`
+	RunbookFile               *string  `name:"runbook-file" help:"必須: Runbook (YAML) のファイル。- の場合は標準入力から読み込みます。"`
+	Description               *string  `name:"description" help:"任意: ワークフローの説明。"`
+	Publish                   *bool    `name:"publish" help:"任意: 作成後に公開します。未指定時は非公開で作成します。"`
+	Logging                   *bool    `name:"logging" help:"任意: 実行ログの記録を有効にします。"`
+	Tags                      []string `name:"tags" sep:"none" help:"任意: 設定するタグ。--tags 名前 の形式で繰り返し指定します。"`
+	RevisionAlias             *string  `name:"revision-alias" help:"任意: 作成時の Runbook リビジョンに付けるエイリアス。"`
+	ConcurrencyMode           *string  `name:"concurrency-mode" help:"任意: 同時実行の制御方法。parallel、lock、queue のいずれか。"`
 }
 
 // Request は、--request の JSON または個別フラグから作成リクエストを組み立てます。
@@ -140,12 +141,13 @@ func readRunbookFile(path string) (string, error) {
 }
 
 // WorkflowRevisionCreateInput は create-revision の入力です。
-// --request は、従来どおり JSON の直接指定も受け付けます。
+// Runbook に認証情報を書けるため、--request は JSON の直接指定を受け付けず、
+// 保護したファイルまたは標準入力からのみ読み込みます。
 type WorkflowRevisionCreateInput struct {
-	core.PlainRequestFlag `set:"request_help=CreateRevisionReq の項目 (Runbook、RevisionAlias) を指定できます。Runbook には Runbook (YAML) 全文を指定します。"`
-	WorkflowID            string  `arg:"" name:"workflow-id" help:"リビジョンを登録するワークフロー ID。"`
-	RunbookFile           *string `name:"runbook-file" help:"必須: Runbook (YAML) のファイル。- の場合は標準入力から読み込みます。"`
-	RevisionAlias         *string `name:"revision-alias" help:"任意: 登録するリビジョンに付けるエイリアス。"`
+	core.ProtectedRequestFlag `set:"request_help=CreateRevisionReq の項目 (Runbook、RevisionAlias) を指定できます。Runbook には Runbook (YAML) 全文を指定します。"`
+	WorkflowID                string  `arg:"" name:"workflow-id" help:"リビジョンを登録するワークフロー ID。"`
+	RunbookFile               *string `name:"runbook-file" help:"必須: Runbook (YAML) のファイル。- の場合は標準入力から読み込みます。"`
+	RevisionAlias             *string `name:"revision-alias" help:"任意: 登録するリビジョンに付けるエイリアス。"`
 }
 
 // Request は、--request の JSON または個別フラグから作成リクエストを組み立てます。
@@ -238,14 +240,15 @@ func validateRevisionListRequest(request *v1.ListRevisionsParams) error {
 }
 
 // WorkflowExecutionCreateInput は create-execution の入力です。
-// --request は、従来どおり JSON の直接指定も受け付けます。
+// 実行時の引数 (Args) に認証情報を渡せるため、--request は JSON の直接指定を受け付けず、
+// 保護したファイルまたは標準入力からのみ読み込みます。
 type WorkflowExecutionCreateInput struct {
-	core.PlainRequestFlag `set:"request_help=CreateExecutionReq の項目 (RevisionId、RevisionAlias、Args、Name) を指定できます。"`
-	WorkflowID            string  `arg:"" name:"workflow-id" help:"実行するワークフロー ID。"`
-	RevisionID            *int    `name:"revision-id" help:"任意: 実行するリビジョン番号。--revision-alias と同時に指定できません。"`
-	RevisionAlias         *string `name:"revision-alias" help:"任意: 実行するリビジョンのエイリアス。--revision-id と同時に指定できません。"`
-	Args                  *string `name:"args" help:"任意: 実行時に Runbook へ渡す JSON。JSON 文字列を直接指定するか、@path.json、- (標準入力) で読み込みます。秘密情報を含む値は @path または - (標準入力) で指定してください。"`
-	Name                  *string `name:"name" help:"任意: 実行の名前。"`
+	core.ProtectedRequestFlag `set:"request_help=CreateExecutionReq の項目 (RevisionId、RevisionAlias、Args、Name) を指定できます。"`
+	WorkflowID                string  `arg:"" name:"workflow-id" help:"実行するワークフロー ID。"`
+	RevisionID                *int    `name:"revision-id" help:"任意: 実行するリビジョン番号。--revision-alias と同時に指定できません。"`
+	RevisionAlias             *string `name:"revision-alias" help:"任意: 実行するリビジョンのエイリアス。--revision-id と同時に指定できません。"`
+	Args                      *string `name:"args" help:"任意: 実行時に Runbook へ渡す JSON。JSON 文字列を直接指定するか、@path.json、- (標準入力) で読み込みます。秘密情報を含む値は @path または - (標準入力) で指定してください。"`
+	Name                      *string `name:"name" help:"任意: 実行の名前。"`
 }
 
 // Request は、--request の JSON または個別フラグから実行リクエストを組み立てます。
