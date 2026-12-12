@@ -17,7 +17,6 @@ package kmsapi
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
@@ -59,14 +58,11 @@ func (in KeyCreateInput) Request() (*kms.CreateParams, error) {
 	request.Name = *in.Name
 	request.Description = in.Description
 	if in.PlainKeyFile != nil {
-		data, err := readSecretFile(*in.PlainKeyFile)
+		data, err := core.SecretFile{Flag: "--plain-key-file", Trim: core.SecretTrimSpace, RejectBlank: true}.Read(*in.PlainKeyFile, os.Stdin)
 		if err != nil {
 			return nil, err
 		}
-		plainKey := strings.TrimSpace(string(data))
-		if plainKey == "" {
-			return nil, fmt.Errorf("plain key file is empty")
-		}
+		plainKey := string(data)
 		request.PlainKey = &plainKey
 	}
 	return &request, nil
@@ -114,7 +110,8 @@ func (in KeyEncryptInput) Request() (KeyEncryptRequest, error) {
 	if err != nil {
 		return KeyEncryptRequest{}, err
 	}
-	plain, err := readSecretFile(in.PlainFile)
+	// 平文は任意のバイト列のため、空白の除去も空白だけの内容の拒否も行いません。
+	plain, err := core.SecretFile{Flag: "--plain-file"}.Read(in.PlainFile, os.Stdin)
 	if err != nil {
 		return KeyEncryptRequest{}, err
 	}
@@ -138,7 +135,7 @@ type KeyDecryptInput struct {
 
 // Request は、暗号文をファイルまたは標準入力から読み込みます。
 func (in KeyDecryptInput) Request() (string, error) {
-	data, err := readSecretFile(in.CipherFile)
+	data, err := core.SecretFile{Flag: "--cipher-file"}.Read(in.CipherFile, os.Stdin)
 	if err != nil {
 		return "", err
 	}
@@ -202,20 +199,4 @@ func decodeCipherText(data []byte) (string, error) {
 		return "", fmt.Errorf("cipher file is empty")
 	}
 	return cipher, nil
-}
-
-func readSecretFile(path string) ([]byte, error) {
-	if path == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("read secret from standard input: %w", err)
-		}
-		return data, nil
-	}
-	//nolint:gosec // パスは --plain-key-file、--plain-file、--cipher-file 経由でユーザーが明示的に指定したものです。
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read secret file: %w", err)
-	}
-	return data, nil
 }

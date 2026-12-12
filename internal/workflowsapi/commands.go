@@ -18,7 +18,6 @@
 package workflowsapi
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -122,20 +121,15 @@ func validateConcurrencyModeValue(value string) error {
 
 // readRunbookFile は --runbook-file の内容を読み込みます。- で標準入力から読み込めます。
 func readRunbookFile(path string) (string, error) {
-	if path == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return "", fmt.Errorf("read runbook from standard input: %w", err)
-		}
-		return string(data), nil
-	}
-	//nolint:gosec // パスは --runbook-file でユーザーが明示的に指定したものです。
-	data, err := os.ReadFile(path)
+	return readRunbook(path, os.Stdin)
+}
+
+// readRunbook は、標準入力の読み込み元を受け取って Runbook を読み込みます。
+func readRunbook(path string, stdin io.Reader) (string, error) {
+	// 空白だけの内容を拒否するのは、ファイルから読み込む場合だけです。標準入力の内容は検査しません。
+	data, err := core.SecretFile{Flag: "--runbook-file", RejectBlank: path != "-"}.Read(path, stdin)
 	if err != nil {
-		return "", fmt.Errorf("read runbook file: %w", err)
-	}
-	if len(bytes.TrimSpace(data)) == 0 {
-		return "", fmt.Errorf("runbook file is empty")
+		return "", err
 	}
 	return string(data), nil
 }

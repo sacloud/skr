@@ -291,7 +291,7 @@ func TestSetCertificatesInputRequest(t *testing.T) {
 	_, err = SetCertificatesInput{PrimaryCert: new("@" + certPath), PrimaryKey: new("@" + keyPath)}.Request()
 	require.ErrorContains(t, err, "--id または --request が必要です")
 	_, err = SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("inline-cert"), PrimaryKey: new("@" + keyPath)}.Request()
-	require.ErrorContains(t, err, "@path または -（標準入力）")
+	require.ErrorContains(t, err, "--primary-cert には @path または - (標準入力) を指定してください")
 	_, err = SetCertificatesInput{ID: new(int64(123)), PrimaryCert: new("@" + certPath)}.Request()
 	require.ErrorContains(t, err, "--primary-cert と --primary-key が必要です")
 

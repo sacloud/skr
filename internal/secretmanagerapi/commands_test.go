@@ -71,49 +71,15 @@ func (f *fakeSecretAPI) Unveil(_ context.Context, _ string, name string, version
 	return &v1.UnveilResponse{Name: name, Version: unveiled, Value: f.unveilValue}, nil
 }
 
-func TestSecretValue(t *testing.T) {
-	t.Run("trims surrounding whitespace", func(t *testing.T) {
-		value, err := secretValue([]byte("  my-value\n"))
-		require.NoError(t, err)
-		require.Equal(t, "my-value", value)
-	})
-
-	t.Run("keeps inner whitespace", func(t *testing.T) {
-		value, err := secretValue([]byte("line1\nline2\n"))
-		require.NoError(t, err)
-		require.Equal(t, "line1\nline2", value)
-	})
-
-	t.Run("rejects empty value", func(t *testing.T) {
-		_, err := secretValue([]byte("   \n"))
-		require.ErrorContains(t, err, "secret value file is empty")
-	})
-}
-
-func TestReadSecretFile(t *testing.T) {
-	t.Run("reads from file", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "value.txt")
-		require.NoError(t, os.WriteFile(path, []byte("from-file"), 0o600))
-		data, err := readSecretFile(path)
-		require.NoError(t, err)
-		require.Equal(t, []byte("from-file"), data)
-	})
-
-	t.Run("missing file", func(t *testing.T) {
-		_, err := readSecretFile(filepath.Join(t.TempDir(), "missing.txt"))
-		require.ErrorContains(t, err, "read secret file")
-	})
-}
-
 func TestSecretCreateInputRequest(t *testing.T) {
 	t.Run("reads value file and trims it", func(t *testing.T) {
 		valueFile := filepath.Join(t.TempDir(), "value.txt")
-		require.NoError(t, os.WriteFile(valueFile, []byte("  my-value \n"), 0o600))
+		require.NoError(t, os.WriteFile(valueFile, []byte("  line1\nline2 \n"), 0o600))
 		request, err := SecretCreateInput{Name: new("db-password"), ValueFile: new(valueFile)}.Request()
 		require.NoError(t, err)
 		require.Equal(t, "db-password", request.Name)
-		// 前後の空白は正規化される
-		require.Equal(t, "my-value", request.Value)
+		// 前後の空白だけを除去し、値の途中の空白は保ちます
+		require.Equal(t, "line1\nline2", request.Value)
 	})
 
 	t.Run("missing name", func(t *testing.T) {
@@ -129,14 +95,14 @@ func TestSecretCreateInputRequest(t *testing.T) {
 	t.Run("missing value file", func(t *testing.T) {
 		missing := filepath.Join(t.TempDir(), "missing.txt")
 		_, err := SecretCreateInput{Name: new("db-password"), ValueFile: &missing}.Request()
-		require.ErrorContains(t, err, "read secret file")
+		require.ErrorIs(t, err, os.ErrNotExist)
 	})
 
 	t.Run("empty value file", func(t *testing.T) {
 		valueFile := filepath.Join(t.TempDir(), "value.txt")
 		require.NoError(t, os.WriteFile(valueFile, []byte("   \n"), 0o600))
 		_, err := SecretCreateInput{Name: new("db-password"), ValueFile: &valueFile}.Request()
-		require.ErrorContains(t, err, "secret value file is empty")
+		require.EqualError(t, err, "--value-file: 内容が空です")
 	})
 }
 

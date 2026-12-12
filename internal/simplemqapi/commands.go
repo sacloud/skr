@@ -18,7 +18,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
@@ -217,14 +216,12 @@ func NewQueueAPI(trace bool) (QueueAPI, error) {
 }
 
 func NewMessageAPI(queueName, apiKeyFile string, trace bool) (MessageAPI, error) {
-	data, err := readSecretFile(apiKeyFile)
+	// API クライアントの構築は Request と Call の外で行われるため、標準入力は os.Stdin から読み込みます。
+	data, err := core.SecretFile{Flag: "--api-key-file", Trim: core.SecretTrimSpace, RejectBlank: true}.Read(apiKeyFile, os.Stdin)
 	if err != nil {
 		return nil, err
 	}
-	apiKey := strings.TrimSpace(string(data))
-	if apiKey == "" {
-		return nil, fmt.Errorf("API key file is empty")
-	}
+	apiKey := string(data)
 
 	client, err := clientconfig.New(trace)
 	if err != nil {
@@ -235,20 +232,4 @@ func NewMessageAPI(queueName, apiKeyFile string, trace bool) (MessageAPI, error)
 		return nil, err
 	}
 	return simplemq.NewMessageOp(messageClient, queueName), nil
-}
-
-func readSecretFile(path string) ([]byte, error) {
-	if path == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("read secret from standard input: %w", err)
-		}
-		return data, nil
-	}
-	//nolint:gosec // パスは --api-key-file 経由でユーザーが明示的に指定したものです。
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read secret file: %w", err)
-	}
-	return data, nil
 }

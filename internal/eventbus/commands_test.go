@@ -80,7 +80,7 @@ func TestProcessSetSecretInputRequest(t *testing.T) {
 	t.Run("開けないファイルをエラーにする", func(t *testing.T) {
 		_, err := ProcessSetSecretInput{ID: "123", SecretFile: "@" + filepath.Join(t.TempDir(), "missing.json")}.Request()
 
-		require.ErrorContains(t, err, "開けません")
+		require.ErrorIs(t, err, os.ErrNotExist)
 	})
 
 	t.Run("値の直接指定を拒否し、値を表示しない", func(t *testing.T) {

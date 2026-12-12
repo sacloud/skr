@@ -19,9 +19,7 @@ package secretmanagerapi
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
-	"strings"
 
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/secretmanager/apis/v1"
@@ -53,15 +51,12 @@ func (in SecretCreateInput) Request() (*secretmanager.CreateSecretParams, error)
 	if in.ValueFile == nil {
 		return nil, fmt.Errorf("--value-file が必要です")
 	}
-	data, err := readSecretFile(*in.ValueFile)
+	// 前後の空白を除去し、空の値を拒否します。
+	value, err := core.SecretFile{Flag: "--value-file", Trim: core.SecretTrimSpace, RejectBlank: true}.Read(*in.ValueFile, os.Stdin)
 	if err != nil {
 		return nil, err
 	}
-	value, err := secretValue(data)
-	if err != nil {
-		return nil, err
-	}
-	return &secretmanager.CreateSecretParams{Name: *in.Name, Value: value}, nil
+	return &secretmanager.CreateSecretParams{Name: *in.Name, Value: string(value)}, nil
 }
 
 // Call はシークレットを作成または更新します。
@@ -140,29 +135,4 @@ func NewSecretAPI(trace bool) (SecretAPI, error) {
 		return nil, err
 	}
 	return &secretOp{client: smClient}, nil
-}
-
-// secretValue はシークレットの値を正規化します。前後の空白は除去します。
-func secretValue(data []byte) (string, error) {
-	value := strings.TrimSpace(string(data))
-	if value == "" {
-		return "", fmt.Errorf("secret value file is empty")
-	}
-	return value, nil
-}
-
-func readSecretFile(path string) ([]byte, error) {
-	if path == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("read secret from standard input: %w", err)
-		}
-		return data, nil
-	}
-	//nolint:gosec // パスは --value-file 経由でユーザーが明示的に指定したものです。
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read secret file: %w", err)
-	}
-	return data, nil
 }

@@ -144,20 +144,20 @@ func TestDecodeRequestFile(t *testing.T) {
 func TestReadTextInput(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "assertion.txt")
 	require.NoError(t, os.WriteFile(path, []byte("  assertion-value\n"), 0o600))
-	value, err := readTextInput(path, "--assertion-file", "assertion")
+	value, err := readTextInput(path, "--assertion-file")
 	require.NoError(t, err)
 	require.Equal(t, "assertion-value", value)
 
-	_, err = readTextInput("", "--assertion-file", "assertion")
-	require.ErrorContains(t, err, "--assertion-file が必要です")
+	_, err = readTextInput("", "--assertion-file")
+	require.ErrorContains(t, err, "--assertion-file に")
 
-	_, err = readTextInput(filepath.Join(t.TempDir(), "missing.txt"), "--assertion-file", "assertion")
-	require.ErrorContains(t, err, "read assertion file")
+	_, err = readTextInput(filepath.Join(t.TempDir(), "missing.txt"), "--assertion-file")
+	require.ErrorIs(t, err, os.ErrNotExist)
 
 	emptyPath := filepath.Join(t.TempDir(), "empty.txt")
 	require.NoError(t, os.WriteFile(emptyPath, []byte(" \n"), 0o600))
-	_, err = readTextInput(emptyPath, "--assertion-file", "assertion")
-	require.EqualError(t, err, "assertion is empty")
+	_, err = readTextInput(emptyPath, "--assertion-file")
+	require.EqualError(t, err, "--assertion-file: 内容が空です")
 }
 
 func TestReadPasswordFromStdin(t *testing.T) {
@@ -173,22 +173,9 @@ func TestReadPasswordFromStdin(t *testing.T) {
 		require.NoError(t, read.Close())
 	})
 
-	password, err := readPassword("-")
+	password, err := readTextInput("-", "--password-file")
 	require.NoError(t, err)
 	require.Equal(t, "Password-Stdin-1234", password)
-}
-
-func TestReadPasswordErrors(t *testing.T) {
-	_, err := readPassword("")
-	require.ErrorContains(t, err, "--password-file が必要です")
-
-	_, err = readPassword(filepath.Join(t.TempDir(), "missing.txt"))
-	require.ErrorContains(t, err, "read password file")
-
-	blank := filepath.Join(t.TempDir(), "blank.txt")
-	require.NoError(t, os.WriteFile(blank, []byte(" \n"), 0o600))
-	_, err = readPassword(blank)
-	require.EqualError(t, err, "password is empty")
 }
 
 func TestUserCreateInputRequest(t *testing.T) {

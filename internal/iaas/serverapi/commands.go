@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
@@ -83,27 +82,12 @@ func (in BootInput) Call(ctx context.Context, api API, request *BootRequest) (an
 	return nil, api.BootWithContext(ctx, request)
 }
 
+// readUserData は user-data を @path または - (標準入力) から読み込みます。
+// 内容は除去せずに返し、空白だけの内容は拒否します。
 func readUserData(input string, stdin io.Reader) (string, error) {
-	var data []byte
-	switch {
-	case input == "-":
-		var err error
-		data, err = io.ReadAll(stdin)
-		if err != nil {
-			return "", fmt.Errorf("read user-data from standard input: %w", err)
-		}
-	case strings.HasPrefix(input, "@") && len(input) > 1:
-		var err error
-
-		data, err = os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return "", fmt.Errorf("read user-data file: %w", err)
-		}
-	default:
-		return "", fmt.Errorf("--user-data は @path.yaml または - で指定してください")
-	}
-	if strings.TrimSpace(string(data)) == "" {
-		return "", fmt.Errorf("user-data is empty")
+	data, err := core.SecretFile{Flag: "--user-data", AtPath: true, RejectBlank: true}.Read(input, stdin)
+	if err != nil {
+		return "", err
 	}
 	return string(data), nil
 }

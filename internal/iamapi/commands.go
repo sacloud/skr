@@ -101,7 +101,7 @@ func (in UserCreateInput) Request() (*user.CreateParams, error) {
 	if in.Description == nil {
 		return nil, fmt.Errorf("--description が必要です（空文字列は --description '' と指定します）")
 	}
-	password, err := readPassword(in.PasswordFile)
+	password, err := readTextInput(in.PasswordFile, "--password-file")
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func (in UserUpdateInput) Request() (*user.UpdateParams, error) {
 	}
 	params := user.UpdateParams{Name: *in.Name, Description: *in.Description}
 	if in.PasswordFile != nil {
-		password, err := readPassword(*in.PasswordFile)
+		password, err := readTextInput(*in.PasswordFile, "--password-file")
 		if err != nil {
 			return nil, err
 		}
@@ -347,7 +347,7 @@ type ServicePrincipalIssueTokenInput struct {
 
 // Request は、アサーションファイルを読み込みます。
 func (in ServicePrincipalIssueTokenInput) Request() (string, error) {
-	return readAssertion(in.AssertionFile)
+	return readTextInput(in.AssertionFile, "--assertion-file")
 }
 
 // Call はアクセストークンを発行します。
@@ -364,7 +364,7 @@ type ServicePrincipalUploadKeyInput struct {
 
 // Request は、公開鍵ファイルを読み込みます。
 func (in ServicePrincipalUploadKeyInput) Request() (v1.ServiceprincipalKeyPublicKey, error) {
-	publicKey, err := readTextInput(in.PublicKeyFile, "--public-key-file", "public key")
+	publicKey, err := readTextInput(in.PublicKeyFile, "--public-key-file")
 	if err != nil {
 		return "", err
 	}
@@ -376,34 +376,14 @@ func (in ServicePrincipalUploadKeyInput) Call(ctx context.Context, api ServicePr
 	return api.UploadKey(ctx, in.ID, publicKey)
 }
 
-func readAssertion(path string) (string, error) {
-	return readTextInput(path, "--assertion-file", "assertion")
-}
-
-func readTextInput(path, flag, subject string) (string, error) {
-	if path == "" {
-		return "", fmt.Errorf("%s が必要です（標準入力を使う場合は - を指定します）", flag)
+// readTextInput は、ファイルまたは標準入力 (-) から値を読み込みます。
+// 前後の空白を除去し、空の値を拒否します。
+func readTextInput(path, flag string) (string, error) {
+	data, err := core.SecretFile{Flag: flag, Trim: core.SecretTrimSpace, RejectBlank: true}.Read(path, os.Stdin)
+	if err != nil {
+		return "", err
 	}
-	var data []byte
-	if path == "-" {
-		var err error
-		data, err = io.ReadAll(os.Stdin)
-		if err != nil {
-			return "", fmt.Errorf("read %s from standard input: %w", subject, err)
-		}
-	} else {
-		var err error
-		//nolint:gosec // パスはユーザーが明示的に指定したものです。
-		data, err = os.ReadFile(path)
-		if err != nil {
-			return "", fmt.Errorf("read %s file: %w", subject, err)
-		}
-	}
-	value := strings.TrimSpace(string(data))
-	if value == "" {
-		return "", fmt.Errorf("%s is empty", subject)
-	}
-	return value, nil
+	return string(data), nil
 }
 
 // decodeStrictRequest は未知のフィールドと末尾の余分なデータを拒否して JSON をデコードします。
@@ -533,31 +513,4 @@ func DecodeRequest(input string, destination any) error {
 		return fmt.Errorf("decode request JSON: %w", err)
 	}
 	return nil
-}
-
-// readPassword はファイルまたは標準入力からパスワードを読み込みます。
-func readPassword(path string) (string, error) {
-	if path == "" {
-		return "", fmt.Errorf("--password-file が必要です（標準入力を使う場合は - を指定します）")
-	}
-	var data []byte
-	if path == "-" {
-		var err error
-		data, err = io.ReadAll(os.Stdin)
-		if err != nil {
-			return "", fmt.Errorf("read password from standard input: %w", err)
-		}
-	} else {
-		var err error
-		//nolint:gosec // パスは --password-file 経由でユーザーが明示的に指定したものです。
-		data, err = os.ReadFile(path)
-		if err != nil {
-			return "", fmt.Errorf("read password file: %w", err)
-		}
-	}
-	password := strings.TrimSpace(string(data))
-	if password == "" {
-		return "", fmt.Errorf("password is empty")
-	}
-	return password, nil
 }

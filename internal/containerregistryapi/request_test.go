@@ -15,44 +15,26 @@
 package containerregistryapi
 
 import (
-	"os"
-	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-func TestReadPasswordFileReadsFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "password")
-	require.NoError(t, os.WriteFile(path, []byte("secret-password\n"), 0o600))
-
-	got, err := readPasswordFile(path)
-	require.NoError(t, err)
-	require.Equal(t, "secret-password", got)
-}
-
-func TestReadPasswordFileErrorDoesNotContainSecret(t *testing.T) {
-	_, err := readPasswordFile(filepath.Join(t.TempDir(), "missing"))
-	require.Error(t, err)
-	require.NotContains(t, err.Error(), "secret-password")
-}
-
-func TestReadPasswordFileReadsStandardInputMarker(t *testing.T) {
-	reader, writer, err := os.Pipe()
-	require.NoError(t, err)
-	previousStdin := os.Stdin
-	os.Stdin = reader
-	t.Cleanup(func() {
-		os.Stdin = previousStdin
-		require.NoError(t, reader.Close())
-	})
-	_, err = writer.Write([]byte("stdin-password\n"))
-	require.NoError(t, err)
-	require.NoError(t, writer.Close())
-
-	got, err := readPasswordFile("-")
-	require.NoError(t, err)
-	require.Equal(t, "stdin-password", got)
+func TestPasswordFileTrimsOneLineEnding(t *testing.T) {
+	for _, test := range []struct{ content, want string }{
+		{"secret-password\n", "secret-password"},
+		{"secret-password\r\n", "secret-password"},
+		{"secret-password\n\n", "secret-password\n"},
+		{" secret-password \n", " secret-password "},
+		{"secret-password", "secret-password"},
+		// 長さの上限と改行の分だけを読み込み、残りは読み捨てます。
+		{strings.Repeat("a", 70), strings.Repeat("a", 66)},
+	} {
+		got, err := passwordFile.Read("-", strings.NewReader(test.content))
+		require.NoError(t, err)
+		require.Equal(t, test.want, string(got))
+	}
 }
 
 func TestValidateRegistryName(t *testing.T) {

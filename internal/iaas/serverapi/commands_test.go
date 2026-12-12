@@ -16,7 +16,6 @@ package serverapi
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -266,9 +265,7 @@ func TestBootInputCallPassesRequestToAPI(t *testing.T) {
 func TestReadUserData(t *testing.T) {
 	userData := "#cloud-config\nssh_authorized_keys:\n  - ssh-ed25519 AAAA-example\n"
 	path := filepath.Join(t.TempDir(), "user-data.yaml")
-	if err := os.WriteFile(path, []byte(userData), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(path, []byte(userData), 0o600))
 
 	tests := []struct {
 		name    string
@@ -279,37 +276,20 @@ func TestReadUserData(t *testing.T) {
 	}{
 		{name: "file", input: "@" + path, want: userData},
 		{name: "standard input", input: "-", stdin: strings.NewReader(userData), want: userData},
-		{name: "inline rejected", input: userData, wantErr: "--user-data は @path.yaml または -"},
-		{name: "empty input", input: "-", stdin: strings.NewReader(" \n"), wantErr: "user-data is empty"},
-		{name: "missing file", input: "@missing", wantErr: "read user-data file"},
-		{name: "empty file path", input: "@", wantErr: "--user-data は @path.yaml または -"},
-		{name: "stdin read failure", input: "-", stdin: errorReader{}, wantErr: "read user-data from standard input"},
+		{name: "inline rejected", input: userData, wantErr: "--user-data には @path または - (標準入力) を指定してください"},
+		{name: "empty input", input: "-", stdin: strings.NewReader(" \n"), wantErr: "--user-data: 内容が空です"},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := readUserData(test.input, test.stdin)
 			if test.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), test.wantErr) {
-					t.Fatalf("readUserData() error = %v, want containing %q", err, test.wantErr)
-				}
-				if strings.Contains(err.Error(), "AAAA-example") {
-					t.Fatalf("readUserData() error leaked user-data: %v", err)
-				}
+				require.ErrorContains(t, err, test.wantErr)
+				require.NotContains(t, err.Error(), "AAAA-example")
 				return
 			}
-			if err != nil {
-				t.Fatalf("readUserData() error = %v", err)
-			}
-			if got != test.want {
-				t.Errorf("readUserData() = %q, want %q", got, test.want)
-			}
+			require.NoError(t, err)
+			require.Equal(t, test.want, got)
 		})
 	}
-}
-
-type errorReader struct{}
-
-func (errorReader) Read([]byte) (int, error) {
-	return 0, errors.New("read failed")
 }
