@@ -225,8 +225,8 @@ func requestInput(input string) ([]byte, error) {
 		}
 		return data, nil
 	}
-	if after, ok := strings.CutPrefix(input, "@"); ok {
-		data, err := os.ReadFile(after)
+	if strings.HasPrefix(input, "@") {
+		data, err := os.ReadFile(strings.TrimPrefix(input, "@"))
 		if err != nil {
 			return nil, fmt.Errorf("read request file: %w", err)
 		}

@@ -71,8 +71,8 @@ func decodeExpressions(inputs []string) ([]*iaas.PacketFilterExpression, error) 
 
 // requestData は @path 形式のファイル指定とインライン JSON の両方を読み込みます。
 func requestData(input string) ([]byte, error) {
-	if after, ok := strings.CutPrefix(input, "@"); ok {
-		data, err := os.ReadFile(after)
+	if strings.HasPrefix(input, "@") {
+		data, err := os.ReadFile(strings.TrimPrefix(input, "@"))
 		if err != nil {
 			return nil, fmt.Errorf("read request file: %w", err)
 		}

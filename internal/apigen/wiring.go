@@ -103,7 +103,7 @@ func validateWiringTarget(target string) error {
 	if target == "" {
 		return fmt.Errorf("wiring_target is required for generated wiring")
 	}
-	for segment := range strings.SplitSeq(target, ".") {
+	for _, segment := range strings.Split(target, ".") {
 		if !token.IsIdentifier(segment) || token.Lookup(segment).IsKeyword() {
 			return fmt.Errorf("wiring_target segment %q must be a valid Go identifier", segment)
 		}
