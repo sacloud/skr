@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | alert-project | list / read / create / patch / delete | `list-alert-project-histories` は入力を手書き |
 | alert-project rule | list / read / create / patch / delete | `--alert-query` (PromQL)。history の一覧もあり |
-| alert-project notification-target | list / read / create / patch / delete | create は入力を手書き (URL 検証。`--request` は `@path` と `-` のみ) |
+| alert-project notification-target | list / read / create / patch / delete | create は入力を手書き (URL 検証) |
 | alert-project notification-routing | list / read / create / delete | create は `--request` のみ。並べ替え (`reorder-*`) は `--request` のみ |
 | alert-project log-measure-rule | list / read / create / patch / delete | create と patch は `--request` のみ |
 | dashboard | list / read / create / patch / delete | create の `--description` は必須 |
@@ -33,7 +33,7 @@
 独立した単純スカラー値で有効なリクエストになる操作は個別フラグを設ける。配列やネストした構造を要求する操作は `--request` JSON 経路のみとする ([ADR 0007](../adr/0007-api-request-input.md))。
 
 - `--request` の JSON キーは SDK パラメータ型のフィールド名 (例: `NotificationTargetUID`) に従う。ogen 型由来の構造を持つリクエスト (reorder、initialize-provisioning) は API の JSON 名 (例: `notification_routing_uid`) に従う。
-- 通知先の作成の `--request` は通知先 URL を含むため、JSON の直接指定を拒否し、`@path` (ファイル) と `-` (標準入力) のみ受け付ける。API リクエストにないフィールドはエラーにし、無視する指定 (`--allow-unknown-fields`) は持たない。
+- 通知先の作成の `--request` は、API リクエストにないフィールドをエラーにします。
 - 通知ルーティングの作成は `--request '{"NotificationTargetUID":"...","MatchLabels":[{"name":"severity","value":"critical"}]}'`。並べ替えは `--request '[{"notification_routing_uid":"...","order":3}]'`。
 - プロビジョニング初期化は `--request '{"Logs":{"system_exist":true,"user_exist":true},"Metrics":{"system_exist":true,"user_exist":true}}'`。
 - ログ計測ルールの作成は version 付きの構造化クエリを含むため `--request` のみ。`"Rule":{"version":"v1","query":{...}}` の形で送る。

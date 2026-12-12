@@ -127,27 +127,19 @@ func TestNotificationTargetCreateInputRequestErrors(t *testing.T) {
 			wantErr: "--url が必要です",
 		},
 		{
-			name: "秘密情報を含む可能性があるためインライン JSON を拒否する",
-			in: NotificationTargetCreateInput{
-				ProjectID:                  "1",
-				ProtectedCustomRequestFlag: core.ProtectedCustomRequestFlag{Request: new(`{"ServiceType":"SAKURA_SIMPLE_NOTICE","URL":"https://example.test/secret-token"}`)},
-			},
-			wantErr: "秘密情報を含む可能性があるため",
-		},
-		{
 			name: "--request と個別フラグは併用できない",
 			in: NotificationTargetCreateInput{
-				ProjectID:                  "1",
-				URL:                        new("https://example.test/hook"),
-				ProtectedCustomRequestFlag: core.ProtectedCustomRequestFlag{Request: new("@missing.json")},
+				ProjectID:              "1",
+				URL:                    new("https://example.test/hook"),
+				PlainCustomRequestFlag: core.PlainCustomRequestFlag{Request: new("@missing.json")},
 			},
 			wantErr: "併用できません",
 		},
 		{
 			name: "--request のファイルが存在しない",
 			in: NotificationTargetCreateInput{
-				ProjectID:                  "1",
-				ProtectedCustomRequestFlag: core.ProtectedCustomRequestFlag{Request: new("@" + filepath.Join(t.TempDir(), "missing.json"))},
+				ProjectID:              "1",
+				PlainCustomRequestFlag: core.PlainCustomRequestFlag{Request: new("@" + filepath.Join(t.TempDir(), "missing.json"))},
 			},
 			wantErr: "read request file",
 		},
@@ -170,8 +162,8 @@ func TestNotificationTargetCreateInputRequestFromFile(t *testing.T) {
 
 	t.Run("正常な JSON", func(t *testing.T) {
 		in := NotificationTargetCreateInput{
-			ProjectID:                  "1",
-			ProtectedCustomRequestFlag: core.ProtectedCustomRequestFlag{Request: new(writeRequest(t, `{"ServiceType":"SAKURA_SIMPLE_NOTICE","URL":"https://example.test/hook","Description":"from file"}`))},
+			ProjectID:              "1",
+			PlainCustomRequestFlag: core.PlainCustomRequestFlag{Request: new(writeRequest(t, `{"ServiceType":"SAKURA_SIMPLE_NOTICE","URL":"https://example.test/hook","Description":"from file"}`))},
 		}
 		request, err := in.Request()
 		require.NoError(t, err)
@@ -216,8 +208,8 @@ func TestNotificationTargetCreateInputRequestFromFile(t *testing.T) {
 	for _, tt := range errorCases {
 		t.Run(tt.name, func(t *testing.T) {
 			in := NotificationTargetCreateInput{
-				ProjectID:                  "1",
-				ProtectedCustomRequestFlag: core.ProtectedCustomRequestFlag{Request: new(writeRequest(t, tt.body))},
+				ProjectID:              "1",
+				PlainCustomRequestFlag: core.PlainCustomRequestFlag{Request: new(writeRequest(t, tt.body))},
 			}
 			_, err := in.Request()
 			require.ErrorContains(t, err, tt.wantErr)
