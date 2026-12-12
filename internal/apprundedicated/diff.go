@@ -17,8 +17,6 @@ package apprundedicated
 import (
 	"encoding/json"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	apprundedicatedservice "github.com/sacloud/skr/service/apprun-dedicated-service-go"
@@ -56,20 +54,6 @@ func definitionText(m map[string]any) string {
 		return ""
 	}
 	return string(data) + "\n"
-}
-
-// colorEnabled は差分の色付き出力をするかどうかを返します。
-// 出力先が標準出力かつ端末のときだけ色を付けます (ADR 0030 の例外の範囲)。
-func colorEnabled(stdout io.Writer) bool {
-	file, ok := stdout.(*os.File)
-	if !ok || file != os.Stdout {
-		return false
-	}
-	stat, err := os.Stdout.Stat()
-	if err != nil {
-		return false
-	}
-	return stat.Mode()&os.ModeCharDevice != 0
 }
 
 // colorizeDiff は unified diff の追加行を緑に、削除行を赤にします。

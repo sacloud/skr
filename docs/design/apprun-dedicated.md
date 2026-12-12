@@ -42,7 +42,7 @@ service/apprun-dedicated-service-go/
   example_test.go           # コンパイル検証される利用例
   *_test.go
 internal/apprundedicated/
-  commands.go               # kong コマンド (定義読み込みと service 呼び出し)
+  commands.go               # 入力の型 (Request で検証と組み立て、Call で定義読み込みと service 呼び出し)
   definition_input.go       # 定義ファイルの読み込み (--app、標準入力、未知フィールド拒否)
   confirm.go                # 確認プロンプト
   diff.go                   # unified diff の生成 (LCS、文脈行、色付き出力)
@@ -51,9 +51,15 @@ internal/apprundedicated/
 
 ### 依存規律
 
-service 層は独立モジュール `service/apprun-dedicated-service-go` で、`sacloud-sdk-go` と標準ライブラリのみに依存し、kong、CLI の Runtime、出力処理、端末入力 (確認プロンプト) には依存しません。CLI 固有の処理 (`--app` と標準入力からの定義読み込み、確認プロンプト、Runtime、ServiceFactory) は `internal/apprundedicated` に残り、ライブラリの型を参照します。ファイル名は `config` を `c0nfig` に置き換えるリポジトリの規則に従います。
+service 層は独立モジュール `service/apprun-dedicated-service-go` で、`sacloud-sdk-go` と標準ライブラリのみに依存し、kong、CLI の Runtime、出力処理、端末入力 (確認プロンプト) には依存しません。CLI 固有の処理 (入力の型、`--app` と標準入力からの定義読み込み、確認プロンプト、ServiceFactory) は `internal/apprundedicated` に残り、ライブラリの型を参照します。ファイル名は `config` を `c0nfig` に置き換えるリポジトリの規則に従います。
 
 `internal/cli` が `NewCommands(runtime, factory)` でコマンド群の依存を一括注入し、SDK クライアントの生成と共通の出力処理を接続します ([ADR 0045](../adr/0045-initialize-api-commands-with-constructors.md))。`internal/apprundedicated` から `internal/cli` には依存せず、段階的な setter 初期化は行いません。
+
+各コマンドは、入力の型と共通の実行処理 `core.Command` で構成します。入力の型は kong のタグを付けたフラグと引数だけを持ち、`Request` でフラグの検証と service 層へ渡す値の組み立てを、`Call` で定義の読み込み、確認、service 層の呼び出しを行います。コマンドごとの `Run` と独自の Runtime 型は持ちません。出力の事前検証、割り込みで中断できる context、結果の出力は `core.Command` が担います。
+
+- 確認プロンプト、標準エラーへの案内、`--app -` の定義の読み込みは、`Call` の中で `core.ConsoleFrom(ctx)` の `Stdin`、`Stderr`、`StdinIsTerminal` を使います。入力の型は標準入力と標準エラーを直接参照しません。定義の読み込みが `Call` の中にあるのは、読み込み元の標準入力を Console から受け取るためです。
+- 結果が JSON ではない `diff`、`init`、`delete`、`delete-auto-scaling-group`、`delete-cluster` は、入力の型に `core.TextOutput` を埋め込み、`--query` と `--query-raw` の指定をエラーにします。`diff` は unified diff のテキストを `core.RawOutput` で返し、色付けは Console の `StdoutIsTerminal` で判定します。
+- `render` は API に接続しないため、Service を構築しない factory を設定します。認証情報がなくても実行できます。
 
 service 層は SDK の応答モデルを返しますが、status・versions の利用者向け射影はライブラリの `output.go` が提供します (秘密情報を出力に含めない処理は安全に関わる共通の関心事であり、[ADR 0077](../adr/0077-eventbus-service-library.md) と同じ判断です)。
 
@@ -328,15 +334,17 @@ init は既存ファイルの保護を `O_EXCL` 付きの作成で行います�
 
 ### CLI 層の単体テスト
 
-`internal/apprundedicated` の単体テストで検証します。
+`internal/apprundedicated` の単体テストで検証します。入力の型に値を設定して `Request` と `Call` を直接呼び出し、CLI は起動しません。標準入力、標準エラー、端末かどうかの判定は、`core.WithConsole` で差し替えた Console で与えます。`Call` に渡す Service は、sakumock の `apprundedicated` サーバーへ実際の SDK を接続して構築します。確認するのは CLI 層のロジックで、sakumock や SDK の応答そのものは確認しません。
 
+- リクエストの組み立て: `--wait` / `--no-wait` と `--wait-timeout` の変換、`--target` の検証、`--min-nodes`・`--max-nodes`・`--name-servers` の検証、`--port` の構文と値の検証。
 - 定義の読み込み: `--app` の既定値、ファイル不在、`--app -` の標準入力、未知フィールドの拒否、末尾データの拒否、必須欠落のエラー文言。
-- 確認プロンプト: 端末での確認 (y で続行、n で中止)、非端末と `--app -` で `--force` なしの場合に操作を開始しないこと、`--force` で読み込みを行わないこと。
-- init: 既存ファイルがある場合に上書きしないこと、出力パス。
+- 確認プロンプト: 端末での確認 (y で続行、n と応答なしで中止)、非端末と `--app -` で `--force` なしの場合に操作を開始しないこと、`--force` で確認の表示と読み込みを行わないこと、確認前に標準エラーへ表示する対象と現在の状態。rollback、deactivate、delete と、delete-auto-scaling-group、delete-cluster を対象にします。
+- diff: 差分がある場合に unified diff のテキストを整形せずに返すこと、標準出力が端末のときだけ色を付けること、差分がない場合に結果を出力せず標準エラーへ案内すること。
+- init: 既存ファイルがある場合に上書きしないこと、出力ファイルの権限、標準エラーへの出力パスの案内。
 
 ### CLI 全体と SDK 通信のテスト
 
-- `internal/cli` の sakumock テストで、14 個の末端コマンドの正常系を実際の CLI パスと SDK を通して検証します。sakumock の `apprundedicated` サーバー (v0.15.0) を使います。既存の低レベル層のテスト (`internal/apprundedicatedapi/commands_test.go`) と同じサーバーを共有します。待受ポートを省略した `create-cluster` (空配列送信) も sakumock 上で検証します (v0.15.0 から)。実 API の挙動と差分の経緯は [sakumock の既知の差分と未整備](sakumock-gaps.md) を参照してください。
+- 14 個の末端コマンドの正常系は、E2E シナリオ (`test/e2e/apprun-dedicated/`) を sakumock の `apprundedicated` サーバーに対して実行し、実際の CLI パスと SDK を通して検証します。高レベルコマンドだけを CLI から起動するテストは `internal/cli` に置きません。コマンドの登録と配線、`--query` の拒否などの共通の実行処理は、`internal/cli` と `internal/core` のテストが CLI 全体の性質として検証します。実 API の挙動と sakumock の差分の経緯は [sakumock の既知の差分と未整備](sakumock-gaps.md) を参照してください。
 - sakumock で待機条件 (コンテナの `running` 遷移) が再現できない場合は、SDK が読むステータスと応答型を再現する HTTP テストサーバーで補います (`SAKURA_ENDPOINTS_*` によるエンドポイント差し替え)。[EventBus 高レベルコマンドの設計](eventbus.md) のテスト方針と同じ方式です。
 - service 層の通信テストは service/apprun-dedicated-service-go に置き、sakumock へ実際の SDK を接続して wire 形式と操作の流れを検証します。
 - 秘密情報: 定義ファイル・標準入力・fake リクエストのいずれの経路でも、stdout・stderr・ログ・エラーに `registryPassword` が現れないことを確認します。

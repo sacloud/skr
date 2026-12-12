@@ -33,11 +33,7 @@ func (c *cli) initAppRunDedicatedAPI() {
 // 出力処理は CLI 共通の実装を、API クライアントは factory 関数で注入します。
 func (c *cli) initAppRunDedicated() {
 	c.AppRunDedicated = apprundedicated.NewCommands(
-		apprundedicated.Runtime{
-			ValidateOutput: validateOutput,
-			WriteOutput:    writeOutput,
-			RejectQuery:    rejectQuery,
-		},
+		apiRuntime(),
 		func() (*apprundedicatedservice.Service, error) {
 			return newAppRunDedicatedService(c.Trace)
 		},
