@@ -16,18 +16,23 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/common/saclient"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -105,178 +110,6 @@ func TestRunConfigListEmpty(t *testing.T) {
 	require.Empty(t, got2, "stderr = %q, want empty", got2)
 }
 
-func TestRunConfigShowCurrent(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	require.NoError(t, profileOp.Create(&saclient.Profile{
-		Name:       "production",
-		Attributes: map[string]any{"zone": "is1a"},
-	}))
-	err = profileOp.SetCurrentName("production")
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "show"}, &stdout, &stderr), "stderr: %s", stderr.String())
-
-	var attrs map[string]any
-	err2 := json.Unmarshal(stdout.Bytes(), &attrs)
-	require.NoError(t, err2, "decode stdout: %v")
-	if got, want := attrs["zone"], "is1a"; got != want {
-		t.Errorf("zone = %q, want %q", got, want)
-	}
-	got := stderr.String()
-	require.Empty(t, got, "stderr = %q, want empty", got)
-}
-
-func TestRunConfigShowNamed(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	for _, name := range []string{"default", "production"} {
-		require.NoError(t, profileOp.Create(&saclient.Profile{
-			Name:       name,
-			Attributes: map[string]any{"name": name},
-		}))
-	}
-	err = profileOp.SetCurrentName("default")
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "show", "production"}, &stdout, &stderr), "stderr: %s", stderr.String())
-
-	var attrs map[string]any
-	err2 := json.Unmarshal(stdout.Bytes(), &attrs)
-	require.NoError(t, err2, "decode stdout: %v")
-	if got, want := attrs["name"], "production"; got != want {
-		t.Errorf("name = %q, want %q", got, want)
-	}
-	got := stderr.String()
-	require.Empty(t, got, "stderr = %q, want empty", got)
-}
-
-func TestRunConfigShowWithoutCurrent(t *testing.T) {
-	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
-
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"config", "show"}, &stdout, &stderr), "run should fail")
-	got := stdout.String()
-	require.Empty(t, got, "stdout = %q, want empty", got)
-	got2 := stderr.String()
-	require.Contains(t, got2, "current", "stderr = %q, want an error mentioning the current profile", got2)
-}
-
-func TestRunConfigUse(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	for _, name := range []string{"default", "production"} {
-		require.NoError(t, profileOp.Create(&saclient.Profile{
-			Name:       name,
-			Attributes: map[string]any{},
-		}))
-	}
-	err = profileOp.SetCurrentName("default")
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "use", "production"}, &stdout, &stderr), "stderr: %s", stderr.String())
-	got := stdout.String()
-	require.Empty(t, got, "stdout = %q, want empty", got)
-	got2 := stderr.String()
-	require.Empty(t, got2, "stderr = %q, want empty", got2)
-
-	current, err := profileOp.GetCurrentName()
-	require.NoError(t, err)
-	if got, want := current, "production"; got != want {
-		t.Errorf("current profile = %q, want %q", got, want)
-	}
-}
-
-func TestRunConfigUseDefaultsToCurrent(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	require.NoError(t, profileOp.Create(&saclient.Profile{
-		Name:       "production",
-		Attributes: map[string]any{},
-	}))
-	err = profileOp.SetCurrentName("production")
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "use"}, &stdout, &stderr), "stderr: %s", stderr.String())
-
-	current, err := profileOp.GetCurrentName()
-	require.NoError(t, err)
-	got, want := current, "production"
-	require.Equal(t, want, got, "current profile = %q, want %q")
-}
-
-func TestRunConfigUseUnknownProfile(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	require.NoError(t, profileOp.Create(&saclient.Profile{
-		Name:       "default",
-		Attributes: map[string]any{},
-	}))
-
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"config", "use", "missing"}, &stdout, &stderr), "run should fail")
-	got := stdout.String()
-	require.Empty(t, got, "stdout = %q, want empty", got)
-	got2 := stderr.String()
-	require.Contains(t, got2, "missing", "stderr = %q, want an error mentioning the profile", got2)
-}
-
-func TestRunConfigUseInvalidName(t *testing.T) {
-	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
-
-	for _, invalidName := range []string{".", "..", "a/b"} {
-		t.Run(invalidName, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.NotEqual(t, 0, run([]string{"config", "use", invalidName}, &stdout, &stderr), "run should fail")
-			if got := stderr.String(); got == "" {
-				t.Error("stderr is empty, want an error")
-			}
-		})
-	}
-}
-
-func TestRunConfigUseWithoutCurrent(t *testing.T) {
-	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
-
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"config", "use"}, &stdout, &stderr), "run should fail")
-	got := stdout.String()
-	require.Empty(t, got, "stdout = %q, want empty", got)
-	got2 := stderr.String()
-	require.Contains(t, got2, "current", "stderr = %q, want an error mentioning the current profile", got2)
-}
-
-func TestRunConfigShowUnknownProfile(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"config", "show", "missing"}, &stdout, &stderr), "run should fail")
-	got := stdout.String()
-	require.Empty(t, got, "stdout = %q, want empty", got)
-	got2 := stderr.String()
-	require.Contains(t, got2, "missing", "stderr = %q, want an error mentioning the profile", got2)
-}
-
 func writeTestPrivateKey(t *testing.T, dir string) string {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -290,363 +123,444 @@ func writeTestPrivateKey(t *testing.T, dir string) string {
 	return path
 }
 
-func TestRunConfigCreateNonInteractive(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
-
-	var stdout, stderr bytes.Buffer
-	args := []string{
-		"config", "create", "prod",
-		"--service-principal-id", "spid-123",
-		"--service-principal-key-id", "kid-456",
-		"--private-key-file", keyPath,
-	}
-	require.Equal(t, 0, run(args, &stdout, &stderr), "stderr: %s", stderr.String())
-	got := stderr.String()
-	require.Empty(t, got, "stderr = %q, want empty", got)
-	got2 := stdout.String()
-	require.Contains(t, got2, "prod", "stdout = %q, want creation message", got2)
-	require.Contains(t, got2, "created", "missing expected text %q", "created")
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
+// newTestProfileStore は、一時ディレクトリを保存先とするプロファイルの保存先を返します。
+// 環境変数を書き換えずに、入力の型へ直接渡して使います。
+func newTestProfileStore(t *testing.T) *saclient.ProfileOp {
+	t.Helper()
+	store, err := saclient.NewProfileOp([]string{"SAKURA_PROFILE_DIR=" + t.TempDir()})
 	require.NoError(t, err)
-	profile, err := profileOp.Read("prod")
-	require.NoError(t, err)
-	if got, want := profile.Attributes[attrServicePrincipalID], "spid-123"; got != want {
-		t.Errorf("ServicePrincipalID = %q, want %q", got, want)
-	}
-	if got, want := profile.Attributes[attrServicePrincipalKeyID], "kid-456"; got != want {
-		t.Errorf("ServicePrincipalKeyID = %q, want %q", got, want)
-	}
-	// KID は旧キーと正規キーの両方に同じ値で保存される。
-	if got, want := profile.Attributes[attrServicePrincipalKeyKID], "kid-456"; got != want {
-		t.Errorf("ServicePrincipalKeyKID = %q, want %q", got, want)
-	}
-	if got, want := profile.Attributes[attrPrivateKeyPEMPath], keyPath; got != want {
-		t.Errorf("PrivateKeyPEMPath = %q, want %q", got, want)
-	}
-
-	current, err := profileOp.GetCurrentName()
-	require.Error(t, err, "current profile = %q, want no current profile set", current)
+	return store
 }
 
-func TestRunConfigCreateWithUse(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
-
-	var stdout, stderr bytes.Buffer
-	args := []string{
-		"config", "create", "prod",
-		"--service-principal-id", "spid-123",
-		"--service-principal-key-id", "kid-456",
-		"--private-key-file", keyPath,
-		"--use",
-	}
-	require.Equal(t, 0, run(args, &stdout, &stderr), "stderr: %s", stderr.String())
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	current, err := profileOp.GetCurrentName()
-	require.NoError(t, err)
-	got, want := current, "prod"
-	require.Equal(t, want, got, "current profile = %q, want %q")
+// createTestProfile は、指定した属性のプロファイルを保存先に作成します。
+func createTestProfile(t *testing.T, store *saclient.ProfileOp, name string, attributes map[string]any) {
+	t.Helper()
+	require.NoError(t, store.Create(&saclient.Profile{Name: name, Attributes: attributes}))
 }
 
-func TestRunConfigCreateInvalidName(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
-	baseArgs := []string{"--service-principal-id", "spid", "--service-principal-key-id", "kid", "--private-key-file", keyPath}
+// callProfile は、入力の型の Request と Call を呼び出し、標準出力へ書き出す内容とエラーを返します。
+// kong を使わず、入力の型に値を設定して確認します。
+func callProfile[Op core.Operation[profileStore, core.NoRequest]](ctx context.Context, store profileStore, input Op) (string, error) {
+	request, err := input.Request()
+	if err != nil {
+		return "", err
+	}
+	result, err := input.Call(ctx, store, request)
+	if err != nil || result == nil {
+		return "", err
+	}
+	raw, ok := result.(core.RawOutput)
+	if !ok {
+		return "", fmt.Errorf("result is %T, want core.RawOutput", result)
+	}
+	return string(raw), nil
+}
 
-	for _, invalidName := range []string{".", "..", "a/b"} {
-		t.Run(invalidName, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			args := append([]string{"config", "create", invalidName}, baseArgs...)
-			require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-			if got := stderr.String(); got == "" {
-				t.Error("stderr is empty, want an error")
-			}
-		})
+// interactiveContext は、標準入力と標準出力がどちらも端末で、answers を順に入力する Console を設定した
+// context と、プロンプトの書き出し先を返します。
+func interactiveContext(t *testing.T, answers ...string) (context.Context, *bytes.Buffer) {
+	t.Helper()
+	var prompts bytes.Buffer
+	stdin := ""
+	for _, answer := range answers {
+		stdin += answer + "\n"
+	}
+	return core.WithConsole(t.Context(), core.Console{
+		Stdin:            strings.NewReader(stdin),
+		Stdout:           &prompts,
+		StdinIsTerminal:  true,
+		StdoutIsTerminal: true,
+	}), &prompts
+}
+
+// failingReadStore は、プロファイルの読み込みが失敗する保存先です。
+type failingReadStore struct {
+	profileStore
+	err error
+}
+
+func (s failingReadStore) Read(string) (*saclient.Profile, error) { return nil, s.err }
+
+func TestShowInput(t *testing.T) {
+	store := newTestProfileStore(t)
+	createTestProfile(t, store, "default", map[string]any{"name": "default"})
+	createTestProfile(t, store, "production", map[string]any{"name": "production"})
+
+	// 現在のプロファイルがない場合、名前を省略するとエラーになります
+	_, err := callProfile(t.Context(), store, showInput{})
+	require.ErrorContains(t, err, "current")
+
+	require.NoError(t, store.SetCurrentName("default"))
+	for name, want := range map[string]string{"": "default", "production": "production"} {
+		stdout, err := callProfile(t.Context(), store, showInput{Name: name})
+		require.NoError(t, err)
+		require.True(t, strings.HasSuffix(stdout, "}\n"), "stdout = %q", stdout)
+		var attrs map[string]any
+		require.NoError(t, json.Unmarshal([]byte(stdout), &attrs))
+		require.Equal(t, want, attrs["name"])
+	}
+
+	_, err = callProfile(t.Context(), store, showInput{Name: "missing"})
+	require.ErrorContains(t, err, "missing")
+}
+
+func TestShowInputMasksSensitiveAttributes(t *testing.T) {
+	store := newTestProfileStore(t)
+	createTestProfile(t, store, "prod", map[string]any{
+		"zone":                    "is1a",
+		attrServicePrincipalID:    "spid-123",
+		attrServicePrincipalKeyID: "kid-456",
+		attrPrivateKeyPEMPath:     "/path/to/key.pem",
+		"AccessToken":             "token",
+		"AccessTokenSecret":       "secret",
+		"PrivateKey":              "pem-content",
+	})
+
+	stdout, err := callProfile(t.Context(), store, showInput{Name: "prod"})
+	require.NoError(t, err)
+	var attrs map[string]any
+	require.NoError(t, json.Unmarshal([]byte(stdout), &attrs))
+	require.Equal(t, "is1a", attrs["zone"])
+	require.Equal(t, "spid-123", attrs[attrServicePrincipalID])
+	require.Equal(t, "kid-456", attrs[attrServicePrincipalKeyID])
+	require.Equal(t, "kid-456", attrs[attrServicePrincipalKeyKID])
+	for _, key := range []string{"AccessToken", "AccessTokenSecret", "PrivateKey", attrPrivateKeyPEMPath} {
+		require.Equal(t, "(masked)", attrs[key], key)
+	}
+	for _, secret := range []string{"\"token\"", "\"secret\"", "pem-content", "/path/to/key.pem"} {
+		require.NotContains(t, stdout, secret)
 	}
 }
 
-func TestRunConfigCreateDefaultName(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
+func TestUseInput(t *testing.T) {
+	store := newTestProfileStore(t)
 
-	var stdout, stderr bytes.Buffer
-	args := []string{
-		"config", "create",
-		"--service-principal-id", "spid-123",
-		"--service-principal-key-id", "kid-456",
-		"--private-key-file", keyPath,
-	}
-	require.Equal(t, 0, run(args, &stdout, &stderr), "stderr: %s", stderr.String())
+	// 現在のプロファイルがない場合、名前を省略するとエラーになります
+	_, err := callProfile(t.Context(), store, useInput{})
+	require.ErrorContains(t, err, "current")
 
-	profileOp, err := saclient.NewProfileOp(os.Environ())
+	createTestProfile(t, store, "default", map[string]any{})
+	createTestProfile(t, store, "production", map[string]any{})
+	require.NoError(t, store.SetCurrentName("default"))
+
+	stdout, err := callProfile(t.Context(), store, useInput{Name: "production"})
 	require.NoError(t, err)
-	if _, err := profileOp.Read("default"); err != nil {
-		t.Fatalf("read default profile: %v", err)
+	require.Empty(t, stdout, "成功時は何も出力しません")
+	current, err := store.GetCurrentName()
+	require.NoError(t, err)
+	require.Equal(t, "production", current)
+
+	// 名前を省略すると、現在のプロファイルを対象にします
+	_, err = callProfile(t.Context(), store, useInput{})
+	require.NoError(t, err)
+	current, err = store.GetCurrentName()
+	require.NoError(t, err)
+	require.Equal(t, "production", current)
+
+	_, err = callProfile(t.Context(), store, useInput{Name: "missing"})
+	require.ErrorContains(t, err, `set current profile "missing"`)
+	current, err = store.GetCurrentName()
+	require.NoError(t, err)
+	require.Equal(t, "production", current, "失敗した場合は切り替えません")
+}
+
+func TestProfileInputsRejectInvalidName(t *testing.T) {
+	for _, name := range []string{".", "..", "a" + string(filepath.Separator) + "b"} {
+		_, err := useInput{Name: name}.Request()
+		require.ErrorContains(t, err, "invalid profile name", name)
+		_, err = createInput{Name: name}.Request()
+		require.ErrorContains(t, err, "invalid profile name", name)
+		_, err = editInput{Name: name}.Request()
+		require.ErrorContains(t, err, "invalid profile name", name)
 	}
 }
 
-func TestRunConfigCreateExistingProfileFails(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
+func TestCreateInput(t *testing.T) {
+	store := newTestProfileStore(t)
+	keyPath := writeTestPrivateKey(t, t.TempDir())
+	flags := profileCredentialFlags{ServicePrincipalID: "spid-123", ServicePrincipalKey: "kid-456", PrivateKeyFile: keyPath}
 
-	profileOp, err := saclient.NewProfileOp(os.Environ())
+	stdout, err := callProfile(t.Context(), store, createInput{Name: "prod", profileCredentialFlags: flags})
 	require.NoError(t, err)
-	err = profileOp.Create(&saclient.Profile{Name: "prod", Attributes: map[string]any{}})
+	profile, err := store.Read("prod")
 	require.NoError(t, err)
-	keyPath := writeTestPrivateKey(t, profileDir)
-
-	var stdout, stderr bytes.Buffer
-	args := []string{
-		"config", "create", "prod",
-		"--service-principal-id", "spid-123",
-		"--service-principal-key-id", "kid-456",
-		"--private-key-file", keyPath,
+	// 作成時に表示するパスは、保存先のディレクトリを含まない相対パスです (従来どおり)
+	require.Equal(t, fmt.Sprintf("Profile %q created: %s\n", "prod", (&saclient.Profile{Name: "prod"}).Pathname()), stdout)
+	// 成功時の表示に ID、KID、秘密鍵のパスを含めません
+	for _, value := range []string{"spid-123", "kid-456", keyPath} {
+		require.NotContains(t, stdout, value)
 	}
-	require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-	got := stderr.String()
-	require.Contains(t, got, "already exists", "stderr = %q, want already exists error", got)
+	require.Equal(t, "spid-123", profile.Attributes[attrServicePrincipalID])
+	require.Equal(t, "kid-456", profile.Attributes[attrServicePrincipalKeyID])
+	// KID は旧キーと正規キーの両方に同じ値で保存されます
+	require.Equal(t, "kid-456", profile.Attributes[attrServicePrincipalKeyKID])
+	require.Equal(t, keyPath, profile.Attributes[attrPrivateKeyPEMPath])
+	_, err = store.GetCurrentName()
+	require.Error(t, err, "--use を指定しない場合は現在のプロファイルを設定しません")
+
+	// 同名のプロファイルがある場合は上書きしません
+	_, err = callProfile(t.Context(), store, createInput{Name: "prod", profileCredentialFlags: flags})
+	require.EqualError(t, err, `profile "prod" already exists`)
+
+	// 名前を省略すると default を作成し、--use で現在のプロファイルに設定します
+	_, err = callProfile(t.Context(), store, createInput{profileCredentialFlags: flags, Use: true})
+	require.NoError(t, err)
+	current, err := store.GetCurrentName()
+	require.NoError(t, err)
+	require.Equal(t, "default", current)
 }
 
-func TestRunConfigCreateMissingFlagsFails(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
+func TestCreateInputRejectsIncompleteOrInvalidValues(t *testing.T) {
+	dir := t.TempDir()
+	keyPath := writeTestPrivateKey(t, dir)
+	invalidKey := filepath.Join(dir, "invalid.pem")
+	require.NoError(t, os.WriteFile(invalidKey, []byte("not a key"), 0o600))
 
-	tests := []struct {
-		name string
-		args []string
+	for _, test := range []struct {
+		name  string
+		flags profileCredentialFlags
+		want  string
 	}{
-		{
-			name: "missing service principal id",
-			args: []string{"config", "create", "prod", "--service-principal-key-id", "kid", "--private-key-file", keyPath},
-		},
-		{
-			name: "missing service principal key id",
-			args: []string{"config", "create", "prod", "--service-principal-id", "spid", "--private-key-file", keyPath},
-		},
-		{
-			name: "missing private key file",
-			args: []string{"config", "create", "prod", "--service-principal-id", "spid", "--service-principal-key-id", "kid"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			require.NotEqual(t, 0, run(tt.args, &stdout, &stderr), "run should fail")
-			if got := stderr.String(); got == "" {
-				t.Error("stderr is empty, want an error")
-			}
+		{"ID なし", profileCredentialFlags{ServicePrincipalKey: "kid", PrivateKeyFile: keyPath}, "missing required values: ServicePrincipalID"},
+		{"KID なし", profileCredentialFlags{ServicePrincipalID: "spid", PrivateKeyFile: keyPath}, "missing required values: ServicePrincipalKeyID"},
+		{"秘密鍵なし", profileCredentialFlags{ServicePrincipalID: "spid", ServicePrincipalKey: "kid"}, "missing required values: PrivateKeyPEMPath"},
+		{"秘密鍵ではないファイル", profileCredentialFlags{ServicePrincipalID: "spid", ServicePrincipalKey: "kid", PrivateKeyFile: invalidKey}, "is not a valid RSA private key PEM"},
+		{"存在しないファイル", profileCredentialFlags{ServicePrincipalID: "spid", ServicePrincipalKey: "kid", PrivateKeyFile: filepath.Join(dir, "missing.pem")}, "private key file"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := newTestProfileStore(t)
+			_, err := callProfile(t.Context(), store, createInput{Name: "prod", profileCredentialFlags: test.flags})
+			require.ErrorContains(t, err, test.want)
+			_, err = store.Read("prod")
+			require.ErrorIs(t, err, os.ErrNotExist, "失敗した場合はプロファイルを作成しません")
 		})
 	}
 }
 
-func TestRunConfigCreateInvalidPrivateKeyFails(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := filepath.Join(profileDir, "invalid.pem")
-	err := os.WriteFile(keyPath, []byte("not a key"), 0o600)
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	args := []string{
-		"config", "create", "prod",
-		"--service-principal-id", "spid-123",
-		"--service-principal-key-id", "kid-456",
-		"--private-key-file", keyPath,
-	}
-	require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-	got := stderr.String()
-	require.Contains(t, got, "private key", "stderr = %q, want private key error", got)
+func TestCreateInputReportsProfileReadFailure(t *testing.T) {
+	store := failingReadStore{profileStore: newTestProfileStore(t), err: errors.New("permission denied")}
+	_, err := callProfile(t.Context(), store, createInput{Name: "prod"})
+	require.EqualError(t, err, `read profile "prod": permission denied`)
 }
 
-func TestRunConfigCreateInsecurePrivateKeyPermissionsFail(t *testing.T) {
+func TestCreateInputInsecurePrivateKeyPermissionsFail(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("private key permission validation is not supported on Windows")
 	}
+	store := newTestProfileStore(t)
+	keyPath := writeTestPrivateKey(t, t.TempDir())
+	require.NoError(t, os.Chmod(keyPath, 0o644)) // #nosec G302 -- 緩いパーミッションは意図的なものであり、このテストは CLI が安全でない秘密鍵ファイルを拒否することを検証する。
 
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
-	if err := os.Chmod(keyPath, 0o644); err != nil { // #nosec G302 -- 緩いパーミッションは意図的なものであり、このテストは CLI が安全でない秘密鍵ファイルを拒否することを検証する。
-		t.Fatal(err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	args := []string{
-		"config", "create", "prod",
-		"--service-principal-id", "spid-123",
-		"--service-principal-key-id", "kid-456",
-		"--private-key-file", keyPath,
-	}
-	require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-	got := stderr.String()
-	require.Contains(t, got, "permissions are too lax", "stderr = %q, want private key permission error", got)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	if _, err := profileOp.Read("prod"); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("read profile error = %v, want os.ErrNotExist", err)
-	}
+	flags := profileCredentialFlags{ServicePrincipalID: "spid-123", ServicePrincipalKey: "kid-456", PrivateKeyFile: keyPath}
+	_, err := callProfile(t.Context(), store, createInput{Name: "prod", profileCredentialFlags: flags})
+	require.ErrorContains(t, err, "permissions are too lax")
+	_, err = store.Read("prod")
+	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
-func TestRunConfigEditNonInteractive(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	oldKey := writeTestPrivateKey(t, profileDir)
-	newKey := writeTestPrivateKey(t, profileDir)
+func TestCreateInputInteractive(t *testing.T) {
+	store := newTestProfileStore(t)
+	keyPath := writeTestPrivateKey(t, t.TempDir())
 
-	profileOp, err := saclient.NewProfileOp(os.Environ())
+	// 名前は空の入力で既定値を使い、ID はフラグで指定済みのため尋ねません
+	ctx, prompts := interactiveContext(t, "", "kid-456", keyPath)
+	stdout, err := callProfile(ctx, store, createInput{ServicePrincipalID: "spid-123"})
 	require.NoError(t, err)
-	require.NoError(t, profileOp.Create(&saclient.Profile{
-		Name: "prod",
-		Attributes: map[string]any{
-			attrServicePrincipalID:    "old-spid",
-			attrServicePrincipalKeyID: "old-kid",
-			attrPrivateKeyPEMPath:     oldKey,
-			"zone":                    "is1a",
-		},
-	}))
-	err = profileOp.SetCurrentName("prod")
-	require.NoError(t, err)
+	require.Equal(t, "Enter profile name [default]: Enter Service Principal Key ID: Enter private key file path: ", prompts.String())
+	require.Contains(t, stdout, `Profile "default" created: `)
 
-	var stdout, stderr bytes.Buffer
-	args := []string{
-		"config", "edit", "prod",
-		"--service-principal-key-id", "new-kid",
-		"--private-key-file", newKey,
-	}
-	require.Equal(t, 0, run(args, &stdout, &stderr), "stderr: %s", stderr.String())
-
-	profile, err := profileOp.Read("prod")
+	profile, err := store.Read("default")
 	require.NoError(t, err)
-	if got, want := profile.Attributes[attrServicePrincipalID], "old-spid"; got != want {
-		t.Errorf("ServicePrincipalID = %q, want %q", got, want)
-	}
-	if got, want := profile.Attributes[attrServicePrincipalKeyID], "new-kid"; got != want {
-		t.Errorf("ServicePrincipalKeyID = %q, want %q", got, want)
-	}
-	// 旧形式 (ServicePrincipalKeyID のみ) のプロファイルでも、正規キー (ServicePrincipalKeyKID) が更新される。
-	if got, want := profile.Attributes[attrServicePrincipalKeyKID], "new-kid"; got != want {
-		t.Errorf("ServicePrincipalKeyKID = %q, want %q", got, want)
-	}
-	if got, want := profile.Attributes[attrPrivateKeyPEMPath], newKey; got != want {
-		t.Errorf("PrivateKeyPEMPath = %q, want %q", got, want)
-	}
-	if got, want := profile.Attributes["zone"], "is1a"; got != want {
-		t.Errorf("zone = %q, want %q", got, want)
-	}
+	require.Equal(t, "spid-123", profile.Attributes[attrServicePrincipalID])
+	require.Equal(t, "kid-456", profile.Attributes[attrServicePrincipalKeyID])
+	require.Equal(t, "kid-456", profile.Attributes[attrServicePrincipalKeyKID])
+	require.Equal(t, keyPath, profile.Attributes[attrPrivateKeyPEMPath])
+
+	// 対話入力で指定した名前も検証します
+	ctx, _ = interactiveContext(t, "..")
+	_, err = callProfile(ctx, store, createInput{})
+	require.ErrorContains(t, err, "invalid profile name")
+
+	// 入力が途中で終わった場合はエラーにし、プロファイルを作成しません
+	ctx, _ = interactiveContext(t, "prod", "spid")
+	_, err = callProfile(ctx, store, createInput{})
+	require.ErrorIs(t, err, io.EOF)
+	_, err = store.Read("prod")
+	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
-// SDK v0.5.0 は旧 ServicePrincipalKeyID から ServicePrincipalKeyKID を補完するため、
-// 旧キーだけを更新すると編集後も認証に使う KID が旧値のまま残る。旧形式のプロファイルを編集した場合も
-// SDK が参照する正規キー (ServicePrincipalKeyKID) が更新されることを回帰テストで確認する。
-func TestRunConfigEditUpdatesServicePrincipalKeyKIDFromLegacyProfile(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	// 旧バージョンで作成されたプロファイルを想定し、正規キー (ServicePrincipalKeyKID) を持たない状態で作成する。
-	require.NoError(t, profileOp.Create(&saclient.Profile{
-		Name: "legacy",
-		Attributes: map[string]any{
-			attrServicePrincipalID:    "old-spid",
-			attrServicePrincipalKeyID: "old-kid",
-			attrPrivateKeyPEMPath:     keyPath,
-		},
-	}))
-	// 旧キーのみの状態では SDK の認証設定も旧 KID を参照する。
-	legacy, err := profileOp.Read("legacy")
-	require.NoError(t, err)
-	if kid, ok := legacy.Credentials.ServicePrincipalKeyKID.Get(); !ok || kid != "old-kid" {
-		t.Errorf("Credentials.ServicePrincipalKeyKID = %q (set=%v), want old-kid", kid, ok)
-	}
-
-	var stdout, stderr bytes.Buffer
-	args := []string{"config", "edit", "legacy", "--service-principal-key-id", "new-kid"}
-	require.Equal(t, 0, run(args, &stdout, &stderr), "stderr: %s", stderr.String())
-
-	profile, err := profileOp.Read("legacy")
-	require.NoError(t, err)
-	if got, want := profile.Attributes[attrServicePrincipalKeyID], "new-kid"; got != want {
-		t.Errorf("ServicePrincipalKeyID = %q, want %q", got, want)
-	}
-	if got, want := profile.Attributes[attrServicePrincipalKeyKID], "new-kid"; got != want {
-		t.Errorf("ServicePrincipalKeyKID = %q, want %q", got, want)
-	}
-	// 編集・再読み込み後に SDK が参照する正規キーの KID も更新されている。
-	kid, ok := profile.Credentials.ServicePrincipalKeyKID.Get()
-	require.True(t, ok, "Credentials.ServicePrincipalKeyKID should be set after editing a legacy profile")
-	if kid != "new-kid" {
-		t.Errorf("Credentials.ServicePrincipalKeyKID = %q, want new-kid", kid)
-	}
-}
-
-func TestRunConfigEditInsecurePrivateKeyPermissionsFail(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("private key permission validation is not supported on Windows")
-	}
-
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	oldKey := writeTestPrivateKey(t, profileDir)
-	newKey := filepath.Join(profileDir, "insecure.pem")
-	if err := os.WriteFile(newKey, []byte("not used"), 0o644); err != nil { // #nosec G306 -- 緩いパーミッションは意図的なものであり、このテストは CLI が安全でない秘密鍵ファイルを拒否することを検証する。
-		t.Fatal(err)
-	}
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	attributes := map[string]any{
+func TestEditInput(t *testing.T) {
+	store := newTestProfileStore(t)
+	oldKey := writeTestPrivateKey(t, t.TempDir())
+	newKey := writeTestPrivateKey(t, t.TempDir())
+	createTestProfile(t, store, "prod", map[string]any{
 		attrServicePrincipalID:    "old-spid",
 		attrServicePrincipalKeyID: "old-kid",
 		attrPrivateKeyPEMPath:     oldKey,
+		"zone":                    "is1a",
+	})
+	require.NoError(t, store.SetCurrentName("prod"))
+
+	// 名前を省略すると現在のプロファイルを編集し、指定した項目だけを更新します
+	stdout, err := callProfile(t.Context(), store, editInput{ServicePrincipalKey: "new-kid", PrivateKeyFile: newKey})
+	require.NoError(t, err)
+	profile, err := store.Read("prod")
+	require.NoError(t, err)
+	require.Equal(t, fmt.Sprintf("Profile %q updated: %s\n", "prod", profile.Pathname()), stdout)
+	require.Equal(t, "old-spid", profile.Attributes[attrServicePrincipalID])
+	require.Equal(t, "new-kid", profile.Attributes[attrServicePrincipalKeyID])
+	// 旧形式 (ServicePrincipalKeyID のみ) のプロファイルでも、正規キー (ServicePrincipalKeyKID) が更新されます
+	require.Equal(t, "new-kid", profile.Attributes[attrServicePrincipalKeyKID])
+	require.Equal(t, newKey, profile.Attributes[attrPrivateKeyPEMPath])
+	require.Equal(t, "is1a", profile.Attributes["zone"])
+
+	// 対話を使わない場合は、1 項目以上の指定か --use が必要です
+	_, err = callProfile(t.Context(), store, editInput{})
+	require.ErrorContains(t, err, "at least one of --service-principal-id")
+
+	_, err = callProfile(t.Context(), store, editInput{Name: "missing", Use: true})
+	require.ErrorContains(t, err, `read profile "missing"`)
+}
+
+// SDK v0.5.0 は旧 ServicePrincipalKeyID から ServicePrincipalKeyKID を補完するため、
+// 旧キーだけを更新すると編集後も認証に使う KID が旧値のまま残ります。旧形式のプロファイルを編集した場合も
+// SDK が参照する正規キー (ServicePrincipalKeyKID) が更新されることを確認します。
+func TestEditInputUpdatesServicePrincipalKeyKIDFromLegacyProfile(t *testing.T) {
+	store := newTestProfileStore(t)
+	keyPath := writeTestPrivateKey(t, t.TempDir())
+	// 旧バージョンで作成されたプロファイルを想定し、正規キー (ServicePrincipalKeyKID) を持たない状態で作成します
+	createTestProfile(t, store, "legacy", map[string]any{
+		attrServicePrincipalID:    "old-spid",
+		attrServicePrincipalKeyID: "old-kid",
+		attrPrivateKeyPEMPath:     keyPath,
+	})
+	// 旧キーのみの状態では SDK の認証設定も旧 KID を参照します
+	legacy, err := store.Read("legacy")
+	require.NoError(t, err)
+	kid, ok := legacy.Credentials.ServicePrincipalKeyKID.Get()
+	require.True(t, ok)
+	require.Equal(t, "old-kid", kid)
+
+	_, err = callProfile(t.Context(), store, editInput{Name: "legacy", ServicePrincipalKey: "new-kid"})
+	require.NoError(t, err)
+
+	profile, err := store.Read("legacy")
+	require.NoError(t, err)
+	require.Equal(t, "new-kid", profile.Attributes[attrServicePrincipalKeyID])
+	require.Equal(t, "new-kid", profile.Attributes[attrServicePrincipalKeyKID])
+	// 編集・再読み込み後に SDK が参照する正規キーの KID も更新されています
+	kid, ok = profile.Credentials.ServicePrincipalKeyKID.Get()
+	require.True(t, ok, "Credentials.ServicePrincipalKeyKID should be set after editing a legacy profile")
+	require.Equal(t, "new-kid", kid)
+}
+
+func TestEditInputInsecurePrivateKeyPermissionsFail(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("private key permission validation is not supported on Windows")
 	}
-	err = profileOp.Create(&saclient.Profile{Name: "prod", Attributes: attributes})
-	require.NoError(t, err)
+	store := newTestProfileStore(t)
+	dir := t.TempDir()
+	oldKey := writeTestPrivateKey(t, dir)
+	newKey := filepath.Join(dir, "insecure.pem")
+	require.NoError(t, os.WriteFile(newKey, []byte("not used"), 0o644)) // #nosec G306 -- 緩いパーミッションは意図的なものであり、このテストは CLI が安全でない秘密鍵ファイルを拒否することを検証する。
+	createTestProfile(t, store, "prod", map[string]any{
+		attrServicePrincipalID:    "old-spid",
+		attrServicePrincipalKeyID: "old-kid",
+		attrPrivateKeyPEMPath:     oldKey,
+	})
 
-	var stdout, stderr bytes.Buffer
-	args := []string{"config", "edit", "prod", "--private-key-file", newKey}
-	require.NotEqual(t, 0, run(args, &stdout, &stderr), "run should fail")
-	got := stderr.String()
-	require.Contains(t, got, "permissions are too lax", "stderr = %q, want private key permission error", got)
-
-	profile, err := profileOp.Read("prod")
+	_, err := callProfile(t.Context(), store, editInput{Name: "prod", PrivateKeyFile: newKey})
+	require.ErrorContains(t, err, "permissions are too lax")
+	profile, err := store.Read("prod")
 	require.NoError(t, err)
-	if got, want := profile.Attributes[attrPrivateKeyPEMPath], oldKey; got != want {
-		t.Errorf("PrivateKeyPEMPath = %q, want %q", got, want)
+	require.Equal(t, oldKey, profile.Attributes[attrPrivateKeyPEMPath])
+}
+
+func TestEditInputUseSwitchesCurrent(t *testing.T) {
+	keyPath := writeTestPrivateKey(t, t.TempDir())
+	for _, test := range []struct {
+		name  string
+		flags profileCredentialFlags
+		want  string
+	}{
+		{"変更あり", profileCredentialFlags{ServicePrincipalID: "new-spid"}, `Profile "prod" updated: `},
+		{"変更なし", profileCredentialFlags{}, "Profile \"prod\" unchanged.\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := newTestProfileStore(t)
+			for _, name := range []string{"default", "prod"} {
+				createTestProfile(t, store, name, map[string]any{attrServicePrincipalID: "spid", attrServicePrincipalKeyID: "kid", attrPrivateKeyPEMPath: keyPath})
+			}
+			require.NoError(t, store.SetCurrentName("default"))
+
+			stdout, err := callProfile(t.Context(), store, editInput{Name: "prod", profileCredentialFlags: test.flags, Use: true})
+			require.NoError(t, err)
+			require.Contains(t, stdout, test.want)
+			current, err := store.GetCurrentName()
+			require.NoError(t, err)
+			require.Equal(t, "prod", current)
+		})
 	}
 }
 
-func TestRunConfigEditNoFlagsFails(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	require.NoError(t, profileOp.Create(&saclient.Profile{
-		Name:       "prod",
-		Attributes: map[string]any{attrServicePrincipalID: "spid", attrServicePrincipalKeyID: "kid", attrPrivateKeyPEMPath: keyPath},
-	}))
-	err = profileOp.SetCurrentName("prod")
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.NotEqual(t, 0, run([]string{"config", "edit"}, &stdout, &stderr), "run should fail")
-	if got := stderr.String(); got == "" {
-		t.Error("stderr is empty, want an error")
+func TestEditInputInteractive(t *testing.T) {
+	store := newTestProfileStore(t)
+	keyPath := writeTestPrivateKey(t, t.TempDir())
+	for _, name := range []string{"default", "prod"} {
+		createTestProfile(t, store, name, map[string]any{
+			attrServicePrincipalID:     "old-spid",
+			attrServicePrincipalKeyID:  "legacy-kid",
+			attrServicePrincipalKeyKID: "canonical-kid",
+			attrPrivateKeyPEMPath:      keyPath,
+		})
 	}
+	require.NoError(t, store.SetCurrentName("default"))
+
+	// 対象は現在のプロファイル (空の入力)、ID は変更せず、KID だけを変更し、秘密鍵は維持します。
+	// 判定できない応答は聞き直します。現在のプロファイルを編集した場合は、切り替えを確認しません。
+	ctx, prompts := interactiveContext(t, "", "n", "maybe", "yes", "new-kid", "")
+	stdout, err := callProfile(ctx, store, editInput{})
+	require.NoError(t, err)
+	require.Equal(t, strings.Join([]string{
+		"Enter profile name [default]: ",
+		"Change Service Principal ID (current: old-spid)? [y/N]: ",
+		// 現在値は、SDK が認証に使う正規キーの値を表示します
+		"Change Service Principal Key ID (current: canonical-kid)? [y/N]: ",
+		"Change Service Principal Key ID (current: canonical-kid)? [y/N]: ",
+		"Enter Service Principal Key ID: ",
+		// 秘密鍵ファイルのパスは表示しません
+		"Change private key file? [y/N]: ",
+	}, ""), prompts.String())
+	require.Contains(t, stdout, `Profile "default" updated: `)
+	profile, err := store.Read("default")
+	require.NoError(t, err)
+	require.Equal(t, "old-spid", profile.Attributes[attrServicePrincipalID])
+	require.Equal(t, "new-kid", profile.Attributes[attrServicePrincipalKeyID])
+	require.Equal(t, "new-kid", profile.Attributes[attrServicePrincipalKeyKID])
+	require.Equal(t, keyPath, profile.Attributes[attrPrivateKeyPEMPath])
+
+	// 現在のプロファイル以外を編集した場合は、変更がなくても切り替えを確認します
+	for answer, want := range map[string]string{"n": "default", "y": "prod"} {
+		require.NoError(t, store.SetCurrentName("default"))
+		ctx, prompts = interactiveContext(t, "n", "n", "n", answer)
+		stdout, err = callProfile(ctx, store, editInput{Name: "prod"})
+		require.NoError(t, err)
+		require.Equal(t, "Profile \"prod\" unchanged.\n", stdout)
+		require.True(t, strings.HasSuffix(prompts.String(), `Switch current profile to "prod"? [y/N]: `), "prompts = %q", prompts.String())
+		current, err := store.GetCurrentName()
+		require.NoError(t, err)
+		require.Equal(t, want, current)
+	}
+
+	// --use を指定した場合は、確認せずに切り替えます
+	require.NoError(t, store.SetCurrentName("default"))
+	ctx, prompts = interactiveContext(t, "n", "n", "n")
+	_, err = callProfile(ctx, store, editInput{Name: "prod", Use: true})
+	require.NoError(t, err)
+	require.NotContains(t, prompts.String(), "Switch current profile")
+	current, err := store.GetCurrentName()
+	require.NoError(t, err)
+	require.Equal(t, "prod", current)
 }
 
 // 対話編集時に表示する KID の現在値は、SDK が認証に使う正規キー (ServicePrincipalKeyKID) を優先する。
@@ -669,115 +583,53 @@ func TestCurrentServicePrincipalKeyKID(t *testing.T) {
 	}
 }
 
-// KID を保存する際は旧キーと正規キーの両方へ同じ値を書き込む。
-func TestCollectServicePrincipalKIDValueMirrorsBothKeys(t *testing.T) {
-	values := make(map[string]any)
-	require.NoError(t, collectServicePrincipalKIDValue(values, "new-kid", false, nil))
-	require.Equal(t, "new-kid", values[attrServicePrincipalKeyID])
-	require.Equal(t, "new-kid", values[attrServicePrincipalKeyKID])
-
-	// フラグ未指定かつ非インタラクティブの場合は既存値を流用するため値を変更しない。
-	values = make(map[string]any)
-	require.NoError(t, collectServicePrincipalKIDValue(values, "", false, map[string]any{attrServicePrincipalKeyID: "old-kid"}))
-	require.Empty(t, values)
-}
-
-func TestRunConfigEditUseSwitchesCurrent(t *testing.T) {
+// CLI から起動したときの配線を確認します。SAKURA_PROFILE_DIR のプロファイルを操作し、結果を標準出力へ、
+// エラーを標準エラーへ書き出します。これらのコマンドは --query を受け付けますが、出力には適用しません。
+// 端末ではない入出力では対話入力をしません。
+func TestRunConfigCommandsWiring(t *testing.T) {
 	profileDir := t.TempDir()
 	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
 	keyPath := writeTestPrivateKey(t, profileDir)
-
 	profileOp, err := saclient.NewProfileOp(os.Environ())
 	require.NoError(t, err)
-	for _, name := range []string{"default", "prod"} {
-		attrs := map[string]any{attrServicePrincipalID: "spid", attrServicePrincipalKeyID: "kid", attrPrivateKeyPEMPath: keyPath}
-		err := profileOp.Create(&saclient.Profile{Name: name, Attributes: attrs})
-		require.NoError(t, err)
+
+	runConfig := func(wantCode int, args ...string) (string, string) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		require.Equal(t, wantCode, run(append([]string{"config"}, args...), &stdout, &stderr), "stderr: %s", stderr.String())
+		return stdout.String(), stderr.String()
 	}
-	err = profileOp.SetCurrentName("default")
+
+	stdout, stderr := runConfig(0, "create", "prod",
+		"--service-principal-id", "spid-123", "--service-principal-key-id", "kid-456", "--private-key-file", keyPath, "--query", ".")
+	profile, err := profileOp.Read("prod")
 	require.NoError(t, err)
+	require.Equal(t, fmt.Sprintf("Profile %q created: %s\n", "prod", (&saclient.Profile{Name: "prod"}).Pathname()), stdout)
+	require.Empty(t, stderr)
 
-	var stdout, stderr bytes.Buffer
-	args := []string{"config", "edit", "prod", "--service-principal-id", "new-spid", "--use"}
-	require.Equal(t, 0, run(args, &stdout, &stderr), "stderr: %s", stderr.String())
+	stdout, stderr = runConfig(0, "use", "prod")
+	require.Empty(t, stdout)
+	require.Empty(t, stderr)
 
-	current, err := profileOp.GetCurrentName()
-	require.NoError(t, err)
-	got, want := current, "prod"
-	require.Equal(t, want, got, "current profile = %q, want %q")
-}
+	stdout, stderr = runConfig(0, "edit", "--service-principal-id", "spid-789")
+	require.Equal(t, fmt.Sprintf("Profile %q updated: %s\n", "prod", profile.Pathname()), stdout)
+	require.Empty(t, stderr)
 
-func TestRunConfigEditUseSwitchesCurrentWithoutChanges(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	for _, name := range []string{"default", "prod"} {
-		attrs := map[string]any{attrServicePrincipalID: "spid", attrServicePrincipalKeyID: "kid", attrPrivateKeyPEMPath: keyPath}
-		err := profileOp.Create(&saclient.Profile{Name: name, Attributes: attrs})
-		require.NoError(t, err)
-	}
-	err = profileOp.SetCurrentName("default")
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "edit", "prod", "--use"}, &stdout, &stderr), "stderr: %s", stderr.String())
-
-	current, err := profileOp.GetCurrentName()
-	require.NoError(t, err)
-	got, want := current, "prod"
-	require.Equal(t, want, got, "current profile = %q, want %q")
-}
-
-func TestRunConfigShowMasksSensitiveAttributes(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	keyPath := writeTestPrivateKey(t, profileDir)
-
-	profileOp, err := saclient.NewProfileOp(os.Environ())
-	require.NoError(t, err)
-	if err := profileOp.Create(&saclient.Profile{
-		Name: "prod",
-		Attributes: map[string]any{
-			"zone":                    "is1a",
-			attrServicePrincipalID:    "spid-123",
-			attrServicePrincipalKeyID: "kid-456",
-			attrPrivateKeyPEMPath:     keyPath,
-			"AccessToken":             "token",
-			"AccessTokenSecret":       "secret",
-			"PrivateKey":              "pem-content",
-		},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	err = profileOp.SetCurrentName("prod")
-	require.NoError(t, err)
-
-	var stdout, stderr bytes.Buffer
-	require.Equal(t, 0, run([]string{"config", "show"}, &stdout, &stderr), "stderr: %s", stderr.String())
-
+	// show は整形済みの JSON をそのまま書き出し、--query を適用しません
+	stdout, stderr = runConfig(0, "show", "--query", ".ServicePrincipalID")
+	require.Empty(t, stderr)
+	require.True(t, strings.HasPrefix(stdout, "{\n  \""), "stdout = %q", stdout)
 	var attrs map[string]any
-	err2 := json.Unmarshal(stdout.Bytes(), &attrs)
-	require.NoError(t, err2, "decode stdout: %v")
-	if got, want := attrs["zone"], "is1a"; got != want {
-		t.Errorf("zone = %q, want %q", got, want)
-	}
-	if got, want := attrs[attrServicePrincipalID], "spid-123"; got != want {
-		t.Errorf("ServicePrincipalID = %q, want %q", got, want)
-	}
-	if got, want := attrs[attrServicePrincipalKeyID], "kid-456"; got != want {
-		t.Errorf("ServicePrincipalKeyID = %q, want %q", got, want)
-	}
-	if got, want := attrs[attrServicePrincipalKeyKID], "kid-456"; got != want {
-		t.Errorf("ServicePrincipalKeyKID = %q, want %q", got, want)
-	}
-	for _, key := range []string{"AccessToken", "AccessTokenSecret", "PrivateKey", attrPrivateKeyPEMPath} {
-		if got := attrs[key]; got != "(masked)" {
-			t.Errorf("%s = %q, want masked", key, got)
-		}
-	}
-	got := stderr.String()
-	require.Empty(t, got, "stderr = %q, want empty", got)
+	require.NoError(t, json.Unmarshal([]byte(stdout), &attrs))
+	require.Equal(t, "spid-789", attrs[attrServicePrincipalID])
+	require.Equal(t, "(masked)", attrs[attrPrivateKeyPEMPath])
+
+	// 端末ではないため対話入力をせず、指定がなければエラーで終了します
+	stdout, stderr = runConfig(1, "edit")
+	require.Empty(t, stdout)
+	require.Contains(t, stderr, "at least one of --service-principal-id")
+
+	stdout, stderr = runConfig(1, "show", "missing")
+	require.Empty(t, stdout)
+	require.Contains(t, stderr, "missing")
 }

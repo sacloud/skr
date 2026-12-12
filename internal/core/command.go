@@ -124,15 +124,17 @@ func (c *Command[A, Req, Op]) console(callCtx context.Context, ctx *kong.Context
 		stdinIsTerminal = isTerminal(os.Stdin)
 	}
 	stdoutIsTerminal := false
-	var stderr io.Writer = io.Discard
+	var stdout, stderr io.Writer = io.Discard, io.Discard
 	if ctx.Kong != nil {
 		if file, ok := ctx.Stdout.(*os.File); ok && file == os.Stdout {
 			stdoutIsTerminal = isTerminal(os.Stdout)
 		}
+		stdout = ctx.Stdout
 		stderr = ctx.Stderr
 	}
 	return Console{
 		Stdin:            newCancelableReader(callCtx, stdin),
+		Stdout:           stdout,
 		Stderr:           stderr,
 		StdinIsTerminal:  stdinIsTerminal,
 		StdoutIsTerminal: stdoutIsTerminal,

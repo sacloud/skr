@@ -348,6 +348,7 @@ func (consoleOperation) Call(ctx context.Context, _ string, _ NoRequest) (any, e
 		return nil, err
 	}
 	_, _ = fmt.Fprint(console.Stderr, "notice")
+	_, _ = fmt.Fprint(console.Stdout, "streamed")
 	if err := console.Emit("first:" + string(answer)); err != nil {
 		return nil, err
 	}
@@ -359,17 +360,19 @@ func (consoleOperation) Call(ctx context.Context, _ string, _ NoRequest) (any, e
 
 func TestCommandRunProvidesConsole(t *testing.T) {
 	var emitted []any
-	var stderr bytes.Buffer
+	var stdout, stderr bytes.Buffer
 	var command Command[string, NoRequest, consoleOperation]
 	Bind(&command, Runtime{
 		ValidateOutput: func(*kong.Context) error { return nil },
 		WriteOutput:    func(_ *kong.Context, value any) error { emitted = append(emitted, value); return nil },
 		Stdin:          strings.NewReader("y"),
 	}, func() (string, error) { return "api", nil })
-	err := command.Run(&kong.Context{Kong: &kong.Kong{Stdout: io.Discard, Stderr: &stderr}})
+	err := command.Run(&kong.Context{Kong: &kong.Kong{Stdout: &stdout, Stderr: &stderr}})
 	// 途中で失敗しても、それまでに Emit した結果は出力済みです
 	require.ErrorContains(t, err, "failed after emit")
 	require.Equal(t, []any{"first:y", "second"}, emitted)
+	// Stdout へ書き出した内容は、整形を通さずに標準出力へ届き、失敗しても出力済みです
+	require.Equal(t, "streamed", stdout.String())
 	require.Equal(t, "notice", stderr.String())
 }
 
@@ -392,6 +395,8 @@ func TestConsoleFromDefaultsAreInert(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, data)
 	_, err = console.Stderr.Write([]byte("x"))
+	require.NoError(t, err)
+	_, err = console.Stdout.Write([]byte("x"))
 	require.NoError(t, err)
 	require.NoError(t, console.Emit("x"))
 	require.False(t, console.StdinIsTerminal)

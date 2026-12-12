@@ -14,7 +14,9 @@
 
 package cli
 
-import "github.com/sacloud/skr/internal/core"
+import (
+	"github.com/sacloud/skr/internal/core"
+)
 
 // apiRuntime は、コマンド package に渡す共通処理を返します。
 // 生成した配線、手書きの配線、テストのすべてが、この関数で Runtime を組み立てます。

@@ -41,7 +41,7 @@ func sendSelfSignal(t *testing.T, sig os.Signal) {
 }
 
 // newTestServerDoerFactory はテストサーバーへ接続する SDK の認証付きクライアントを返す
-// doerFactory を構築します。
+// 構築関数を返します。
 func newTestServerDoerFactory(t *testing.T, server *httptest.Server) authenticatedHTTPDoerFactory {
 	t.Helper()
 	return func() (authenticatedHTTPDoer, error) {
@@ -119,7 +119,7 @@ func TestRunHTTPCommandInterruptsSlowResponseBodyOnSignal(t *testing.T) {
 	})
 
 	commandLine := newCLI()
-	commandLine.HTTP.doerFactory = newTestServerDoerFactory(t, server)
+	bindHTTP(commandLine, newTestServerDoerFactory(t, server))
 
 	done := make(chan int, 1)
 	// stdout は別 goroutine の runCLI が書き込み、この goroutine が本文到着を待つため、
@@ -162,15 +162,15 @@ func TestRunHTTPCommandInterruptsRetryWaitOnSignal(t *testing.T) {
 	// 500 を返すサーバーに対して SDK がリトライする。リトライの待ち時間を長くし、
 	// 待ち時間中に SIGINT を送ると、待ち時間を待たずに中断されることを確認する。
 
-	var attempts int32
+	var attempts atomic.Int32
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		atomic.AddInt32(&attempts, 1)
+		attempts.Add(1)
 		http.Error(writer, "server error", http.StatusInternalServerError)
 	}))
 	t.Cleanup(server.Close)
 
 	commandLine := newCLI()
-	commandLine.HTTP.doerFactory = newTestServerDoerFactory(t, server)
+	bindHTTP(commandLine, newTestServerDoerFactory(t, server))
 
 	done := make(chan int, 1)
 	var stdout, stderr bytes.Buffer
@@ -180,7 +180,7 @@ func TestRunHTTPCommandInterruptsRetryWaitOnSignal(t *testing.T) {
 
 	// 1 回目の試行が終わるのを待ってから SIGINT を送る。
 	deadline := time.Now().Add(30 * time.Second)
-	for atomic.LoadInt32(&attempts) < 1 {
+	for attempts.Load() < 1 {
 		if time.Now().After(deadline) {
 			t.Fatal("timed out waiting for the first request attempt")
 		}
@@ -196,6 +196,6 @@ func TestRunHTTPCommandInterruptsRetryWaitOnSignal(t *testing.T) {
 	case <-time.After(30 * time.Second):
 		t.Fatal("timed out waiting for runCLI to return")
 	}
-	require.Equal(t, int32(1), atomic.LoadInt32(&attempts), "attempts = %d, want 1 (no retry after SIGINT)", atomic.LoadInt32(&attempts))
+	require.Equal(t, int32(1), attempts.Load(), "attempts = %d, want 1 (no retry after SIGINT)", attempts.Load())
 	require.Contains(t, stderr.String(), "interrupted by signal", "stderr = %q, want interrupted", stderr.String())
 }

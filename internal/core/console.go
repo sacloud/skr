@@ -33,6 +33,10 @@ type Console struct {
 	// Stdin は、確認への応答やメッセージ本文の読み込み元です。
 	// 割り込みシグナルを受けると、読み込みは context のエラーを返します。
 	Stdin io.Reader
+	// Stdout は、出力の整形を通さずに標準出力へ逐次書き出す出力先です。
+	// 応答本文を読み込みながら書き出す操作のように、結果を RawOutput にまとめて返せない操作が使います。
+	// --output や --query などの出力オプションは適用されません。
+	Stdout io.Writer
 	// Stderr は、案内や確認プロンプトの表示先です。コマンドの結果は書き込みません。
 	Stderr io.Writer
 	// StdinIsTerminal は、標準入力が端末かどうかです。確認への応答を読めるかの判定に使います。
@@ -59,6 +63,9 @@ func ConsoleFrom(ctx context.Context) Console {
 	console, _ := ctx.Value(consoleKey{}).(Console)
 	if console.Stdin == nil {
 		console.Stdin = strings.NewReader("")
+	}
+	if console.Stdout == nil {
+		console.Stdout = io.Discard
 	}
 	if console.Stderr == nil {
 		console.Stderr = io.Discard
