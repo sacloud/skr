@@ -113,7 +113,7 @@ stub で置き換えられた元のコマンドは実行されないため、置
 
 ### Ogen 系 API
 
-sakumock モジュールのテストサーバーをハーネス内で起動し、`SAKURA_ENDPOINTS_<SERVICE>` 環境変数で接続する (`internal/cli/simplemq_test.go` と同じ方式)。IaaS と異なり通常ビルドのバイナリをそのまま使える。
+sakumock モジュールのテストサーバーをハーネス内で起動し、`SAKURA_ENDPOINTS_<SERVICE>` 環境変数で接続する (`internal/cli/simplemq_highlevel_test.go` と同じ方式)。IaaS と異なり通常ビルドのバイナリをそのまま使える。
 
 fixture の `mock.services` で起動するモックサービスを宣言する。`simplemq` を宣言すると `SAKURA_ENDPOINTS_SIMPLE_MQ_QUEUE` と `SAKURA_ENDPOINTS_SIMPLE_MQ_MESSAGE` に同じテスト URL を設定する。`eventbus` は SimpleMQ 宛てのサービスリンクを持つため、SimpleMQ モックの URL とダミー認証情報を渡して `NewTestServerWithServiceLink` で起動し、`SAKURA_ENDPOINTS_EVENTBUS` を設定する。実 API にサービスリンクが向かないよう、`eventbus` だけを宣言した fixture は検証で拒否する。
 

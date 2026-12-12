@@ -22,7 +22,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq"
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/queue"
 	"github.com/sacloud/skr/internal/core"
@@ -36,216 +35,157 @@ type Commands struct {
 	Message MessageCommands `embed:""`
 }
 
-type QueueCreateCommand struct {
-	Request     *string `help:"個別フラグと併用不可。CreateQueueRequest JSON を直接または @path.json で指定します。CommonServiceItem.Name は5〜64文字の英数字またはハイフンです。Provider.Class は simplemq に設定します。Tags と Icon は JSON で指定します。例: --request='{\"CommonServiceItem\":{\"Name\":\"sample-queue\"}}'"`
-	Name        *string `help:"必須: キュー名 (5〜64文字の英数字またはハイフン)。例: sample-queue"`
-	Description *string `help:"任意: キューの説明。"`
-	factory     QueueAPIFactory
-	runtime     core.Runtime
+// QueueCreateInput は Create の入力です。
+// リクエストに秘密情報を含まないため、--request の JSON を直接指定できます。
+type QueueCreateInput struct {
+	core.PlainRequestFlag `set:"request_help=CommonServiceItem.Name は5〜64文字の英数字またはハイフンです。Provider.Class は simplemq に設定します。Tags と Icon は JSON で指定します。例: --request='{\"CommonServiceItem\":{\"Name\":\"sample-queue\"}}'"`
+	Name                  *string `help:"必須: キュー名 (5〜64文字の英数字またはハイフン)。例: sample-queue"`
+	Description           *string `help:"任意: キューの説明。"`
 }
 
-func (c *QueueCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	flags := c.Name != nil || c.Description != nil
-	if c.Request != nil && flags {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
-
+// Request は、--request の JSON または個別フラグから作成リクエストを組み立てます。
+func (in QueueCreateInput) Request() (queue.CreateQueueRequest, error) {
 	var request queue.CreateQueueRequest
-	if c.Request != nil {
-		if err := decodeCreateRequest(*c.Request, &request); err != nil {
-			return err
-		}
-	} else {
-		if c.Name == nil || *c.Name == "" {
-			return fmt.Errorf("--name が必要です (--request JSON も指定できます)")
-		}
-		item := queue.CreateQueueRequestCommonServiceItem{Name: queue.QueueName(*c.Name)}
-		if c.Description != nil {
-			item.Description = queue.NewOptString(*c.Description)
-		}
-		request.CommonServiceItem = item
-	}
-
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	flagsSet := in.Name != nil || in.Description != nil
+	decoded, err := in.DecodeAdjustedRequest(addSimpleMQProvider, &request, flagsSet)
 	if err != nil {
-		return err
+		return queue.CreateQueueRequest{}, err
 	}
-	item, err := op.Create(context.Background(), request)
-	if err != nil {
-		return err
+	if decoded {
+		return request, nil
 	}
-	return c.runtime.Output(ctx, item)
+	if in.Name == nil || *in.Name == "" {
+		return queue.CreateQueueRequest{}, fmt.Errorf("--name が必要です (--request JSON も指定できます)")
+	}
+	request.CommonServiceItem.Name = queue.QueueName(*in.Name)
+	if in.Description != nil {
+		request.CommonServiceItem.Description = queue.NewOptString(*in.Description)
+	}
+	return request, nil
 }
 
-func decodeCreateRequest(input string, destination *queue.CreateQueueRequest) error {
-	data, err := requestData(input)
-	if err != nil {
-		return err
+// addSimpleMQProvider は、--request の JSON の CommonServiceItem に SimpleMQ のプロバイダークラスを設定します。
+// API のリクエスト型は Provider を必須として読み込むため、JSON で Provider を省略した場合も設定が必要です。
+// 指定された Provider は SimpleMQ に置き換えます。
+func addSimpleMQProvider(input string) (string, error) {
+	var request map[string]json.RawMessage
+	if err := core.DecodeRequest(input, &request); err != nil {
+		return "", err
 	}
-	var request struct {
-		CommonServiceItem json.RawMessage `json:"CommonServiceItem"`
-	}
-	if err := json.Unmarshal(data, &request); err != nil {
-		return fmt.Errorf("decode request JSON: %w", err)
-	}
-	var item map[string]json.RawMessage
-	if err := json.Unmarshal(request.CommonServiceItem, &item); err != nil {
-		return fmt.Errorf("decode CommonServiceItem: %w", err)
-	}
-	if item == nil {
-		return fmt.Errorf("decode CommonServiceItem: expected JSON object")
+	item := map[string]json.RawMessage{}
+	if raw, ok := request["CommonServiceItem"]; ok {
+		if err := json.Unmarshal(raw, &item); err != nil {
+			return "", fmt.Errorf("decode CommonServiceItem: %w", err)
+		}
+		if item == nil {
+			item = map[string]json.RawMessage{}
+		}
 	}
 	provider, err := json.Marshal(struct {
 		Class queue.CreateQueueRequestCommonServiceItemProviderClass `json:"Class"`
 	}{Class: queue.CreateQueueRequestCommonServiceItemProviderClassSimplemq})
 	if err != nil {
-		return fmt.Errorf("encode SimpleMQ provider: %w", err)
+		return "", fmt.Errorf("encode SimpleMQ provider: %w", err)
 	}
 	item["Provider"] = provider
-	request.CommonServiceItem, err = json.Marshal(item)
+	raw, err := json.Marshal(item)
 	if err != nil {
-		return fmt.Errorf("encode CommonServiceItem: %w", err)
+		return "", fmt.Errorf("encode CommonServiceItem: %w", err)
 	}
-	data, err = json.Marshal(request)
+	request["CommonServiceItem"] = raw
+	data, err := json.Marshal(request)
 	if err != nil {
-		return fmt.Errorf("encode create request: %w", err)
+		return "", fmt.Errorf("encode create request: %w", err)
 	}
-	if err := json.Unmarshal(data, destination); err != nil {
-		return fmt.Errorf("decode request JSON: %w", err)
-	}
-	return nil
+	return string(data), nil
 }
 
-type QueueConfigCommand struct {
-	ID                       string  `arg:"" help:"設定を変更するキュー ID。"`
-	Request                  *string `help:"個別フラグと併用不可。ConfigQueueRequest JSON を直接または @path.json で指定します。Description、Tags、Icon など追加項目は JSON で指定します。例: --request='{\"CommonServiceItem\":{\"Settings\":{\"VisibilityTimeoutSeconds\":30,\"ExpireSeconds\":345600}}}'"`
-	VisibilityTimeoutSeconds *int    `name:"visibility-timeout-seconds" help:"必須: 可視性タイムアウト秒数 (5〜900)。API の CommonServiceItem.Settings.VisibilityTimeoutSeconds に対応します。--expire-seconds と併せて指定します。"`
-	ExpireSeconds            *int    `name:"expire-seconds" help:"必須: メッセージ保存期間秒数 (60〜1209600)。API の CommonServiceItem.Settings.ExpireSeconds に対応します。--visibility-timeout-seconds と併せて指定します。"`
-	factory                  QueueAPIFactory
-	runtime                  core.Runtime
+// Call はキューを作成します。
+func (in QueueCreateInput) Call(ctx context.Context, api QueueAPI, request queue.CreateQueueRequest) (any, error) {
+	return api.Create(ctx, request)
 }
 
-func (c *QueueConfigCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	request, err := configRequest(c.Request, c.VisibilityTimeoutSeconds, c.ExpireSeconds, c.runtime.DecodeRequest)
-	if err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	item, err := op.Config(context.Background(), c.ID, request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, item)
+// QueueConfigInput は Config の入力です。
+// リクエストに秘密情報を含まないため、--request の JSON を直接指定できます。
+type QueueConfigInput struct {
+	core.PlainRequestFlag    `set:"request_help=Description、Tags、Icon など追加項目は JSON で指定します。例: --request='{\"CommonServiceItem\":{\"Settings\":{\"VisibilityTimeoutSeconds\":30,\"ExpireSeconds\":345600}}}'"`
+	ID                       string `arg:"" name:"id" help:"設定を変更するキュー ID。"`
+	VisibilityTimeoutSeconds *int   `name:"visibility-timeout-seconds" help:"必須: 可視性タイムアウト秒数 (5〜900)。API の CommonServiceItem.Settings.VisibilityTimeoutSeconds に対応します。--expire-seconds と併せて指定します。"`
+	ExpireSeconds            *int   `name:"expire-seconds" help:"必須: メッセージ保存期間秒数 (60〜1209600)。API の CommonServiceItem.Settings.ExpireSeconds に対応します。--visibility-timeout-seconds と併せて指定します。"`
 }
 
-func configRequest(input *string, visibilityTimeoutSeconds, expireSeconds *int, decode func(string, any) error) (queue.ConfigQueueRequest, error) {
-	if input != nil {
-		if visibilityTimeoutSeconds != nil || expireSeconds != nil {
-			return queue.ConfigQueueRequest{}, fmt.Errorf("--request と個別フラグは併用できません")
-		}
-		if decode == nil {
-			return queue.ConfigQueueRequest{}, fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		var request queue.ConfigQueueRequest
-		if err := decode(*input, &request); err != nil {
-			return queue.ConfigQueueRequest{}, err
-		}
+// Request は、--request の JSON または個別フラグから設定リクエストを組み立てます。
+// 個別フラグで設定する場合は、2 つの項目を両方指定します。0 は明示的な値として扱います。
+func (in QueueConfigInput) Request() (queue.ConfigQueueRequest, error) {
+	var request queue.ConfigQueueRequest
+	flagsSet := in.VisibilityTimeoutSeconds != nil || in.ExpireSeconds != nil
+	decoded, err := in.DecodeRequest(&request, flagsSet)
+	if err != nil {
+		return queue.ConfigQueueRequest{}, err
+	}
+	if decoded {
 		return request, nil
 	}
-
-	if visibilityTimeoutSeconds == nil || expireSeconds == nil {
+	if in.VisibilityTimeoutSeconds == nil || in.ExpireSeconds == nil {
 		var missing []string
-		if visibilityTimeoutSeconds == nil {
+		if in.VisibilityTimeoutSeconds == nil {
 			missing = append(missing, "--visibility-timeout-seconds")
 		}
-		if expireSeconds == nil {
+		if in.ExpireSeconds == nil {
 			missing = append(missing, "--expire-seconds")
 		}
 		return queue.ConfigQueueRequest{}, fmt.Errorf("%s が必要です (--request JSON も指定できます)", strings.Join(missing, " と "))
 	}
-
-	return queue.ConfigQueueRequest{
-		CommonServiceItem: queue.ConfigQueueRequestCommonServiceItem{
-			Settings: queue.Settings{
-				VisibilityTimeoutSeconds: queue.VisibilityTimeoutSeconds(*visibilityTimeoutSeconds),
-				ExpireSeconds:            queue.ExpireSeconds(*expireSeconds),
-			},
-		},
-	}, nil
+	request.CommonServiceItem.Settings = queue.Settings{
+		VisibilityTimeoutSeconds: queue.VisibilityTimeoutSeconds(*in.VisibilityTimeoutSeconds),
+		ExpireSeconds:            queue.ExpireSeconds(*in.ExpireSeconds),
+	}
+	return request, nil
 }
 
-type QueueCountMessagesCommand struct {
-	ID      string `arg:"" help:"メッセージ数を取得するキュー ID。"`
-	factory QueueAPIFactory
-	runtime core.Runtime
+// Call はキューの設定を更新します。
+func (in QueueConfigInput) Call(ctx context.Context, api QueueAPI, request queue.ConfigQueueRequest) (any, error) {
+	return api.Config(ctx, in.ID, request)
 }
 
-func (c *QueueCountMessagesCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+// QueueCountMessagesInput は CountMessages の入力です。
+type QueueCountMessagesInput struct {
+	core.NoRequestJSON
+	ID string `arg:"" name:"id" help:"メッセージ数を取得するキュー ID。"`
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in QueueCountMessagesInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call はメッセージ数を取得し、{"Count": 件数} の形で出力します。
+func (in QueueCountMessagesInput) Call(ctx context.Context, api QueueAPI, _ core.NoRequest) (any, error) {
+	count, err := api.CountMessages(ctx, in.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	count, err := op.CountMessages(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, map[string]int{"Count": count})
+	return map[string]int{"Count": count}, nil
 }
 
-type QueueRotateAPIKeyCommand struct {
-	ID      string `arg:"" help:"キーを発行するキュー ID。"`
-	factory QueueAPIFactory
-	runtime core.Runtime
+// QueueRotateAPIKeyInput は RotateAPIKey の入力です。
+type QueueRotateAPIKeyInput struct {
+	core.NoRequestJSON
+	ID string `arg:"" name:"id" help:"キーを発行するキュー ID。"`
 }
 
-func (c *QueueRotateAPIKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	apiKey, err := op.RotateAPIKey(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, map[string]string{"APIKey": apiKey})
+// Request は入力を検証して API リクエストを組み立てます。
+func (in QueueRotateAPIKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func requestData(input string) ([]byte, error) {
-	if strings.HasPrefix(input, "@") {
-		data, err := os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return nil, fmt.Errorf("read request file: %w", err)
-		}
-		return data, nil
+// Call は API キーを発行し、{"APIKey": キー} の形で出力します。
+func (in QueueRotateAPIKeyInput) Call(ctx context.Context, api QueueAPI, _ core.NoRequest) (any, error) {
+	apiKey, err := api.RotateAPIKey(ctx, in.ID)
+	if err != nil {
+		return nil, err
 	}
-	return []byte(input), nil
+	return map[string]string{"APIKey": apiKey}, nil
 }
 
 func NewQueueAPI(trace bool) (QueueAPI, error) {
