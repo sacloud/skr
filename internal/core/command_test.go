@@ -115,6 +115,30 @@ func TestRequestFlagDecodeRequest(t *testing.T) {
 		_, err := RequestFlag{Request: new(`{}`)}.DecodeRequest(&got, true)
 		require.ErrorContains(t, err, "併用できません")
 	})
+	t.Run("API リクエストにないフィールドはエラー", func(t *testing.T) {
+		var got request
+		_, err := RequestFlag{Request: new(`{"Name":"x","Unknown":"value"}`)}.DecodeRequest(&got, false)
+		require.ErrorContains(t, err, `"Unknown"`)
+		// 回避方法をエラーメッセージで案内します
+		require.ErrorContains(t, err, "--allow-unknown-fields")
+	})
+	t.Run("--allow-unknown-fields を指定すると無視する", func(t *testing.T) {
+		var got request
+		decoded, err := RequestFlag{Request: new(`{"Name":"x","ID":1}`), AllowUnknownFields: true}.DecodeRequest(&got, false)
+		require.NoError(t, err)
+		require.True(t, decoded)
+		require.Equal(t, "x", got.Name)
+	})
+	t.Run("--allow-unknown-fields だけの指定はエラー", func(t *testing.T) {
+		var got request
+		_, err := RequestFlag{AllowUnknownFields: true}.DecodeRequest(&got, false)
+		require.ErrorContains(t, err, "--request と併せて")
+	})
+	t.Run("JSON の後ろの余分なデータはエラー", func(t *testing.T) {
+		var got request
+		_, err := RequestFlag{Request: new(`{"Name":"x"} {"Name":"y"}`)}.DecodeRequest(&got, false)
+		require.ErrorContains(t, err, "余分なデータ")
+	})
 	t.Run("読み込めないファイルと不正な JSON はエラー", func(t *testing.T) {
 		var got request
 		_, err := RequestFlag{Request: new("@/nonexistent/request.json")}.DecodeRequest(&got, false)
