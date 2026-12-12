@@ -16,6 +16,28 @@ tagpr ジョブの `tag` 出力が空の場合、リリースジョブは実行�
 `GITHUB_TOKEN` で作成したタグは別の push ワークフローを起動しないため、同じワークフロー内のジョブ依存関係でリリースを開始します。
 手動でタグを push してもこのワークフローは起動しません。
 
+## リリース前のライブ E2E
+
+リリース PR をマージする前に、そのリリースに変更が含まれるサービスのライブ E2E シナリオを実環境で実行します ([ADR 0110](../adr/0110-live-e2e-before-release-and-sdk-update.md))。全シナリオの実行は不要です。
+
+対象のサービスは、前回のリリースタグからの差分で判断します。
+
+```console
+git diff --name-only "$(git describe --tags --abbrev=0)"..origin/main
+```
+
+- サービスごとのコードの変更は、対応するサービスのシナリオ (`test/e2e/<service-or-resource>/`) を対象にします。サービスごとのコードは次のとおりです。
+  - 低レベル API は `internal/<domain>api/` と `internal/iaas/<resource>api/` です。
+  - 高レベルコマンドは `internal/<domain>/` と `service/<name>-service-go/` です。
+  - 生成の設定は `api/commands/<name>.json` です。
+- `go.mod` の `sacloud-sdk-go` の更新は、更新時にライブ E2E を実行済みのため、対象に加えません。
+- 複数のサービスが共有するコード (`internal/cli`、`internal/core`、`internal/apigen` など) だけの変更では、その変更が通る経路を持つシナリオを選びます。
+- 文書やテストだけの変更は対象にしません。
+
+E2E はリポジトリ直下のビルド済みの `skr` を実行します。実行の前に、リリース対象のコミットで `make build` を実行してください。
+
+実行は自動化していません。リリース PR をマージする人が、実行したシナリオと結果をリリース PR にコメントで残します。
+
 ## バイナリ
 
 `.goreleaser.yml` で `./cmd/skr` をビルドします。`CGO_ENABLED=0` を指定し、バージョンとコミットの短縮ハッシュをビルド時に埋め込みます。

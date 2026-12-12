@@ -155,6 +155,24 @@ func TestE2ELayout(t *testing.T) {
 
 // TestHighLevelCommandsHaveManual は、高レベルコマンド (`-api` で終わらない
 // トップレベルのコマンド) にユーザーズマニュアルがあることを確認する。
+// Dockerfile のビルド用イメージと mise.toml の Go は、go.mod の go ディレクティブと同じバージョンにします。
+// イメージは GOTOOLCHAIN=local で動くため、go.mod より古いとコンテナイメージのビルドが失敗します。
+func TestGoVersionsMatchGoMod(t *testing.T) {
+	version := firstMatch(t, "go.mod", `(?m)^go (\S+)$`)
+	require.Equal(t, version, firstMatch(t, "Dockerfile", `(?m)^FROM golang:(\S+) AS builder$`), "Dockerfile の golang イメージ")
+	require.Equal(t, version, firstMatch(t, "mise.toml", `(?m)^go = "([^"]+)"$`), "mise.toml の go")
+}
+
+// firstMatch は、ファイルの内容から正規表現の最初のキャプチャを取り出します。
+func firstMatch(t *testing.T, path, pattern string) string {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(repoRoot, path)) // #nosec G304 -- 読み込むのはリポジトリ内のファイルです。
+	require.NoError(t, err)
+	match := regexp.MustCompile(pattern).FindSubmatch(content)
+	require.NotNil(t, match, "%s に %s が見つかりません", path, pattern)
+	return string(match[1])
+}
+
 func TestHighLevelCommandsHaveManual(t *testing.T) {
 	leaves, err := cli.LeafCommandPaths()
 	require.NoError(t, err)
