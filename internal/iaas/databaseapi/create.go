@@ -33,7 +33,7 @@ import (
 // --request は JSON の直接指定を受け付けず、保護したファイルまたは標準入力からのみ読み込みます。
 // パスワードの値も引数に直接指定できず、保護したファイルまたは標準入力から読み込みます。
 type CreateInput struct {
-	core.ProtectedRequestFlag `set:"request_help=API リクエスト JSON を @path.json または - (標準入力) で指定します。個別フラグと併用できません。パスワードを含むため、JSON を直接書く方法は使えません。必須: Zone、Name、PlanID、SwitchID、IPAddresses、NetworkMaskLen、DatabaseType、Username、Password。任意: Description、Tags、IconID、DefaultRoute、Port、SourceNetwork、EnableReplication、ReplicaUserPassword、EnableWebUI、EnableBackup、BackupWeekdays、BackupStartTimeHour、BackupStartTimeMinute、EnableBackupv2、Backupv2Weekdays、Backupv2StartTimeHour、Backupv2StartTimeMinute、Backupv2Connect、EnableMonitoringSuite、DiskEncryptionAlgorithm、DiskEncryptionKMSKey。RDBMS 固有のパラメータは Parameters で指定します。起動の完了は待ちません。"`
+	core.ProtectedRequestFlag `set:"request_help=API リクエスト JSON を @path.json または - (標準入力) で指定します。個別フラグと併用できません。パスワードを含むため、JSON を直接書く方法は使えません。API の作成リクエストのフィールド: Name、Description、Tags、IconID、PlanID、SwitchID、IPAddresses、NetworkMaskLen、DefaultRoute、SourceID、Conf (DatabaseName、DatabaseVersion、DatabaseRevision、DefaultUser、UserPassword)、CommonSetting (WebUI、ServicePort、SourceNetwork、DefaultUser、UserPassword、ReplicaUser、ReplicaPassword)、BackupSetting (Time、DayOfWeek、Connect、Rotate)、Backupv2Setting (Time、DayOfWeek、Connect、Rotate)、ReplicationSetting (Model、IPAddress、Port、User、Password、ApplianceID)、InterfaceSettings、MonitoringSuite (Enabled)、Disk (EncryptionAlgorithm、EncryptionKeyID)。RDBMS の種別は Conf.DatabaseName、既定ユーザーとパスワードは CommonSetting.DefaultUser と CommonSetting.UserPassword に指定します。作成先のゾーンは --zone で指定します。起動の完了は待ちません。"`
 
 	Zone        string   `name:"zone" help:"必須: 作成先ゾーン名。例: --zone tk1v"`
 	Name        *string  `name:"name" help:"必須: データベースアプライアンスの名前。"`

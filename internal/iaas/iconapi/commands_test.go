@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
+	"github.com/sacloud/sacloud-sdk-go/api/iaas/search"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
@@ -147,4 +148,41 @@ func (api *updateAPITestDouble) UpdateWithContext(_ context.Context, _ *UpdateRe
 // plainRequest は、--request の値を持つ入力の宣言を返します。
 func plainRequest(value string) core.PlainRequestFlag {
 	return core.PlainRequestFlag{Request: &value}
+}
+
+// findOpTestDouble は、検索の呼び出しで受け取った条件を記録する SDK 操作です。
+type findOpTestDouble struct {
+	iaas.IconAPI
+	condition *iaas.FindCondition
+}
+
+func (op *findOpTestDouble) Find(_ context.Context, condition *iaas.FindCondition) (*iaas.IconFindResult, error) {
+	op.condition = condition
+	return &iaas.IconFindResult{Icons: []*iaas.Icon{{ID: 1}}}, nil
+}
+
+func TestSDKAPIFindBuildsSearchCondition(t *testing.T) {
+	op := &findOpTestDouble{}
+	icons, err := (&sdkAPI{op: op}).FindWithContext(t.Context(), &FindRequest{
+		Names: []string{"web", "prod"},
+		Tags:  []string{"env:prod", "team:a"},
+		Scope: "user",
+		Count: 10,
+		From:  20,
+	})
+	require.NoError(t, err)
+	require.Len(t, icons, 1)
+	// 複数の名前とタグは AND 条件、公開範囲は一致条件として検索条件に変換します
+	require.Equal(t, search.Filter{
+		search.Key("Name"):      search.AndEqual("web", "prod"),
+		search.Key("Tags.Name"): search.TagsAndEqual("env:prod", "team:a"),
+		search.Key("Scope"):     search.OrEqual(types.EScope("user")),
+	}, op.condition.Filter)
+	require.Equal(t, 10, op.condition.Count)
+	require.Equal(t, 20, op.condition.From)
+
+	// 条件を指定しない検索では、絞り込みを設定しません
+	_, err = (&sdkAPI{op: op}).FindWithContext(t.Context(), &FindRequest{})
+	require.NoError(t, err)
+	require.Nil(t, op.condition.Filter)
 }
