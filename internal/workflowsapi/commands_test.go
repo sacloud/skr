@@ -312,7 +312,7 @@ func TestWorkflowCreateInputRequest(t *testing.T) {
 	t.Run("request file keeps ServicePrincipalId", func(t *testing.T) {
 		path := writeTestFile(t, `{"Name":"sp-wf","Runbook":"steps: {}","Publish":false,"Logging":false,"ServicePrincipalId":"123456789012"}`)
 		var input WorkflowCreateInput
-		input.ProtectedRequestFlag.Request = atPath(path)
+		input.PlainRequestFlag.Request = atPath(path)
 		request, err := input.Request()
 		require.NoError(t, err)
 		require.Equal(t, "sp-wf", request.Name)
@@ -320,19 +320,10 @@ func TestWorkflowCreateInputRequest(t *testing.T) {
 		require.Equal(t, "123456789012", request.ServicePrincipalId.Value.String)
 	})
 
-	t.Run("rejects inline json without echoing it", func(t *testing.T) {
-		inline := `{"Name":"wf","Runbook":"steps: {}","ServicePrincipalId":"secret-value"}`
-		var input WorkflowCreateInput
-		input.ProtectedRequestFlag.Request = &inline
-		_, err := input.Request()
-		require.ErrorContains(t, err, "@path")
-		require.NotContains(t, err.Error(), "secret-value")
-	})
-
 	t.Run("request file with flags", func(t *testing.T) {
 		path := writeTestFile(t, `{"Name":"wf"}`)
 		input := WorkflowCreateInput{Name: new("wf")}
-		input.ProtectedRequestFlag.Request = atPath(path)
+		input.PlainRequestFlag.Request = atPath(path)
 		_, err := input.Request()
 		require.ErrorContains(t, err, "--request と個別フラグは併用できません")
 	})
@@ -340,7 +331,7 @@ func TestWorkflowCreateInputRequest(t *testing.T) {
 	t.Run("unknown field is rejected unless allowed", func(t *testing.T) {
 		path := writeTestFile(t, `{"Name":"wf","Runbook":"steps: {}","Publish":false,"Logging":false,"Runbok":"typo"}`)
 		var input WorkflowCreateInput
-		input.ProtectedRequestFlag.Request = atPath(path)
+		input.PlainRequestFlag.Request = atPath(path)
 		_, err := input.Request()
 		require.Error(t, err)
 
@@ -433,21 +424,12 @@ func TestWorkflowExecutionCreateInputRequest(t *testing.T) {
 	t.Run("request file", func(t *testing.T) {
 		path := writeTestFile(t, `{"RevisionId":2,"Name":"run"}`)
 		var input WorkflowExecutionCreateInput
-		input.ProtectedRequestFlag.Request = atPath(path)
+		input.PlainRequestFlag.Request = atPath(path)
 		input.WorkflowID = "wf-1"
 		request, err := input.Request()
 		require.NoError(t, err)
 		require.Equal(t, v1.NewOptInt(2), request.Value.RevisionId)
 		require.Equal(t, v1.NewOptString("run"), request.Value.Name)
-	})
-
-	t.Run("rejects inline request without echoing it", func(t *testing.T) {
-		inline := `{"Args":"{\"token\":\"secret-value\"}"}`
-		var input WorkflowExecutionCreateInput
-		input.ProtectedRequestFlag.Request = &inline
-		_, err := input.Request()
-		require.ErrorContains(t, err, "@path")
-		require.NotContains(t, err.Error(), "secret-value")
 	})
 
 	t.Run("call passes workflow id and request", func(t *testing.T) {
