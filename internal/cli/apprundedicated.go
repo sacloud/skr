@@ -24,12 +24,8 @@ import (
 )
 
 func (c *cli) initAppRunDedicatedAPI() {
-	c.AppRunDedicatedAPI = apprundedicatedapi.NewCommands(apprundedicatedapi.Runtime{
-		NewClient: func() (*v1.Client, error) {
-			return apprundedicatedapi.NewClient(c.Trace)
-		},
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
+	c.AppRunDedicatedAPI = apprundedicatedapi.NewCommands(apiRuntime(), func() (*v1.Client, error) {
+		return apprundedicatedapi.NewClient(c.Trace)
 	})
 }
 
