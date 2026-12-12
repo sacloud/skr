@@ -38,9 +38,13 @@ func TestRunEventbusCommandHelp(t *testing.T) {
 		{
 			args: []string{"eventbus", "--help"},
 			want: []string{
-				"process-configuration", "schedule", "trigger", "set-secret",
+				"process-configuration", "schedule", "trigger",
 				"--secret-file", "eventbus-api",
 			},
+		},
+		{
+			args: []string{"eventbus", "process-configuration", "--help"},
+			want: []string{"create", "update", "set-secret", "delete"},
 		},
 		{
 			args: []string{"eventbus", "process-configuration", "create", "--help"},
