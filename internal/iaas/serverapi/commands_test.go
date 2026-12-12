@@ -16,7 +16,6 @@ package serverapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -25,7 +24,6 @@ import (
 	"testing"
 
 	"github.com/alecthomas/kong"
-	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
@@ -89,130 +87,123 @@ func TestParseDevicesRejectInvalidInputsWithoutEcho(t *testing.T) {
 	}
 }
 
-type createTestAPI struct {
-	API
-	request *CreateRequest
+// createInput は、必須の個別フラグを設定した作成の入力を返します。
+func createInput(zone string) CreateInput {
+	name, cpu, memoryGB := "server", 1, 1
+	return CreateInput{Zone: &zone, Name: &name, CPU: &cpu, MemoryGB: &memoryGB}
 }
 
-func (a *createTestAPI) CreateWithContext(_ context.Context, request *CreateRequest) (*iaas.Server, error) {
-	a.request = request
-	return &iaas.Server{Name: request.Name}, nil
+func TestCreateInputRequestBuildsDevices(t *testing.T) {
+	t.Run("ディスクと NIC を指定した順に設定する", func(t *testing.T) {
+		input := createInput("is1b")
+		input.Disks = []string{"archive-id=123,plan-id=4,size-gb=20", "plan-id=4,size-gb=100"}
+		input.NICs = []string{"upstream=shared", "upstream=disconnected"}
+
+		request, err := input.Request()
+
+		require.NoError(t, err)
+		require.Len(t, request.Disks, 2)
+		require.EqualValues(t, 123, request.Disks[0].SourceArchiveID)
+		require.Equal(t, 100, request.Disks[1].SizeGB)
+		require.Equal(t, "server", request.Disks[0].Name)
+		require.Equal(t, "server", request.Disks[1].Name)
+		require.Len(t, request.NetworkInterfaces, 2)
+		require.Equal(t, "shared", request.NetworkInterfaces[0].Upstream)
+		require.Equal(t, "disconnected", request.NetworkInterfaces[1].Upstream)
+	})
+
+	t.Run("スイッチの ID を NIC の接続先に設定する", func(t *testing.T) {
+		input := createInput("is1b")
+		input.NICs = []string{"upstream=123", "upstream=456"}
+
+		request, err := input.Request()
+
+		require.NoError(t, err)
+		require.Len(t, request.NetworkInterfaces, 2)
+		require.Equal(t, "123", request.NetworkInterfaces[0].Upstream)
+		require.Equal(t, "456", request.NetworkInterfaces[1].Upstream)
+	})
+
+	t.Run("空のディスクは作成後の起動と併用できる", func(t *testing.T) {
+		input := createInput("is1b")
+		boot := true
+		input.BootAfterCreate = &boot
+		input.Disks = []string{"plan-id=4,size-gb=20"}
+
+		_, err := input.Request()
+
+		require.NoError(t, err)
+	})
+
+	t.Run("ディスクも NIC も指定しない", func(t *testing.T) {
+		request, err := createInput("is1b").Request()
+
+		require.NoError(t, err)
+		require.Empty(t, request.Disks)
+		require.Empty(t, request.NetworkInterfaces)
+	})
 }
 
-func TestCreateCommandDevicesAndExclusivity(t *testing.T) {
+func TestCreateInputRequestRejectsInvalidInput(t *testing.T) {
+	boot := true
+	empty := "{}"
 	for _, test := range []struct {
-		name      string
-		args      []string
-		wantError bool
+		name   string
+		modify func(*CreateInput)
+		want   string
 	}{
-		{"multiple", []string{"--disk", "archive-id=123,plan-id=4,size-gb=20", "--disk", "plan-id=4,size-gb=100", "--nic", "upstream=shared", "--nic", "upstream=disconnected"}, false},
-		{"switch NIC", []string{"--nic", "upstream=123", "--nic", "upstream=456"}, false},
-		{"archive boot conflict", []string{"--disk", "archive-id=123,plan-id=4,size-gb=20", "--boot-after-create"}, true},
-		{"empty disk boot", []string{"--disk", "plan-id=4,size-gb=20", "--boot-after-create"}, false},
-		{"partial disk", []string{"--disk", "archive-id=123"}, true},
-		{"nonpositive disk", []string{"--disk", "plan-id=0,size-gb=20"}, true},
-		{"invalid second disk", []string{"--disk", "plan-id=4,size-gb=20", "--disk", ""}, true},
-		{"invalid NIC", []string{"--nic", "upstream=wrong"}, true},
-		{"shared second NIC", []string{"--nic", "upstream=disconnected", "--nic", "upstream=shared"}, true},
-		{"repeated shared NIC", []string{"--nic", "upstream=shared", "--nic", "upstream=shared"}, true},
-		{"request disk", []string{"--request", "{}", "--disk", "plan-id=4,size-gb=20"}, true},
-		{"request empty disk", []string{"--request", "{}", "--disk", ""}, true},
-		{"request NIC", []string{"--request", "{}", "--nic", ""}, true},
+		{"アーカイブから作るディスクと作成後の起動", func(in *CreateInput) {
+			in.Disks = []string{"archive-id=123,plan-id=4,size-gb=20"}
+			in.BootAfterCreate = &boot
+		}, "--boot-after-create"},
+		{"ディスクの項目の不足", func(in *CreateInput) { in.Disks = []string{"archive-id=123"} }, "--disk の 1 個目"},
+		{"ディスクのサイズの不足", func(in *CreateInput) { in.Disks = []string{"plan-id=4"} }, "size-gb"},
+		{"正でないディスクプラン", func(in *CreateInput) { in.Disks = []string{"plan-id=0,size-gb=20"} }, "--disk の 1 個目"},
+		{"2 個目のディスクが空", func(in *CreateInput) { in.Disks = []string{"plan-id=4,size-gb=20", ""} }, "--disk の 2 個目"},
+		{"不正な NIC", func(in *CreateInput) { in.NICs = []string{"upstream=wrong"} }, "--nic の 1 個目"},
+		{"2 個目の NIC に shared", func(in *CreateInput) { in.NICs = []string{"upstream=disconnected", "upstream=shared"} }, "先頭"},
+		{"shared の繰り返し", func(in *CreateInput) { in.NICs = []string{"upstream=shared", "upstream=shared"} }, "--nic の 2 個目"},
+		{"--request とディスク", func(in *CreateInput) {
+			*in = CreateInput{Disks: []string{""}}
+			in.RequestFlag.Request = &empty
+		}, "併用できません"},
+		{"--request と NIC", func(in *CreateInput) {
+			*in = CreateInput{NICs: []string{""}}
+			in.RequestFlag.Request = &empty
+		}, "併用できません"},
+		{"名前の不足", func(in *CreateInput) {
+			in.Name = nil
+			in.Disks = []string{"plan-id=4,size-gb=20"}
+		}, "--name が必要です"},
+		{"入力なし", func(in *CreateInput) { *in = CreateInput{} }, "--zone が必要です"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			command := CreateCommand{}
-			parser, err := kong.New(&command)
-			if err != nil {
-				t.Fatal(err)
-			}
+			input := createInput("is1b")
+			test.modify(&input)
 
-			args := append([]string{"--zone", "is1b", "--name", "server", "--cpu", "1", "--memory-gb", "1"}, test.args...)
-			if strings.HasPrefix(test.name, "request ") {
-				args = test.args
-			}
-			ctx, err := parser.Parse(args)
-			if err != nil {
-				t.Fatal(err)
-			}
-			api := &createTestAPI{}
-			command.factory = func() (API, error) { return api, nil }
-			command.runtime = core.Runtime{
-				ValidateOutput: func(*kong.Context) error { return nil },
-				WriteOutput:    func(*kong.Context, any) error { return nil },
-			}
-			err = command.Run(ctx)
-			if (err != nil) != test.wantError {
-				t.Fatalf("error = %v, wantError = %v", err, test.wantError)
-			}
-			if test.wantError && api.request != nil {
-				t.Fatal("invalid request reached API")
-			}
-			if (test.name == "shared second NIC" || test.name == "repeated shared NIC") &&
-				(err == nil || !strings.Contains(err.Error(), "--nic の 2 個目") || !strings.Contains(err.Error(), "先頭")) {
-				t.Fatalf("expected NIC position error, got %v", err)
-			}
-			if test.name == "multiple" {
-				if len(api.request.Disks) != 2 || api.request.Disks[0].SourceArchiveID != 123 ||
-					api.request.Disks[1].SizeGB != 100 || api.request.Disks[0].Name != "server" ||
-					api.request.Disks[1].Name != "server" || len(api.request.NetworkInterfaces) != 2 ||
-					api.request.NetworkInterfaces[0].Upstream != "shared" || api.request.NetworkInterfaces[1].Upstream != "disconnected" {
-					t.Fatalf("unexpected request: %+v", api.request)
-				}
-			}
-			if test.name == "switch NIC" && (len(api.request.NetworkInterfaces) != 2 ||
-				api.request.NetworkInterfaces[0].Upstream != "123" || api.request.NetworkInterfaces[1].Upstream != "456") {
-				t.Fatalf("unexpected switch NIC request: %+v", api.request)
-			}
+			_, err := input.Request()
+
+			require.ErrorContains(t, err, test.want)
 		})
 	}
 }
 
-func TestCreateCommandRequestTransformLifecycle(t *testing.T) {
-	baseArgs := []string{"--zone", "is1b", "--name", "server", "--cpu", "1", "--memory-gb", "1"}
-	for _, test := range []struct {
-		name string
-		args []string
-		want string
-	}{
-		{name: "flag transform", args: append(append([]string{}, baseArgs...), "--disk", "plan-id=4,size-gb=20")},
-		{name: "without devices", args: baseArgs},
-		{name: "transform error", args: append(append([]string{}, baseArgs...), "--disk", "plan-id=4"), want: "size-gb"},
-		{name: "validator rejects flags", args: []string{"--zone", "all", "--name", "server", "--cpu", "1", "--memory-gb", "1"}, want: `Zone に "all"`},
-		{name: "validator rejects JSON", args: []string{"--request", `{"Zone":"all","Name":"json","CPU":2,"MemoryGB":4}`}, want: `Zone に "all"`},
-		{name: "JSON bypasses transform", args: []string{"--request", `{"Zone":"is1b","Name":"json","CPU":2,"MemoryGB":4,"NetworkInterfaces":[{"Upstream":"disconnected"}]}`}},
-		{name: "explicit empty disk", args: []string{"--request", "{}", "--disk", ""}, want: "併用できません"},
-		{name: "explicit empty nic", args: []string{"--request", "{}", "--nic", ""}, want: "併用できません"},
-		{name: "missing name", args: []string{"--zone", "is1b", "--cpu", "1", "--memory-gb", "1", "--disk", "plan-id=4,size-gb=20"}, want: "--name が必要です"},
-		{name: "no input", want: "--zone が必要です"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			command := CreateCommand{}
-			parser, err := kong.New(&command)
-			require.NoError(t, err)
-			ctx, err := parser.Parse(test.args)
-			require.NoError(t, err)
-			api := &createTestAPI{}
-			command.factory = func() (API, error) { return api, nil }
-			command.runtime = core.Runtime{
-				DecodeRequest:  func(input string, target any) error { return json.Unmarshal([]byte(input), target) },
-				ValidateOutput: func(*kong.Context) error { return nil },
-				WriteOutput:    func(*kong.Context, any) error { return nil },
-			}
-			err = command.Run(ctx)
-			if test.want != "" {
-				require.ErrorContains(t, err, test.want)
-				require.Nil(t, api.request, "failed input reached API")
-				return
-			}
-			require.NoError(t, err)
-			require.NotNil(t, api.request)
-			if command.Request != nil {
-				// JSON 経路は入力変換を通らず、リクエストをそのまま API へ渡します
-				require.Equal(t, "json", api.request.Name)
-				require.Len(t, api.request.NetworkInterfaces, 1)
-			}
-		})
-	}
+func TestCreateInputRequestValidatesZone(t *testing.T) {
+	t.Run("個別フラグ", func(t *testing.T) {
+		_, err := createInput("all").Request()
+
+		require.ErrorContains(t, err, `Zone に "all"`)
+	})
+
+	t.Run("JSON", func(t *testing.T) {
+		request := `{"Zone":"all","Name":"json","CPU":2,"MemoryGB":4}`
+		input := CreateInput{}
+		input.RequestFlag.Request = &request
+
+		_, err := input.Request()
+
+		require.ErrorContains(t, err, `Zone に "all"`)
+	})
 }
 
 type bootTestAPI struct {

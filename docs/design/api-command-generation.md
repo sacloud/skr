@@ -110,11 +110,30 @@ $ make generate
 
 生成器は、不正な JSON、未知のフィールド、重複した操作名／メソッド、未対応のフラグ型、モードに合わない `command_prefix` を含む設定を受け付けず、出力は `go/format` で整形します。設定検証では、導出された Commands / API / Factory / Runtime と操作ごとの型を 1 つの名前集合へ登録して重複を拒否します。構築子 `New<Commands>` がインポートの別名と衝突しないことも、登録した名前集合に対して別途検査します。型の重複宣言でコンパイルできない生成コードを出力する前にエラーを返します。生成コードの整形だけでは設定との一致を保証しないため、全設定の再生成結果とコミット済み生成ファイルの一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で検証します。このテストは設定ディレクトリを走査するため、設定を追加してもテストへの登録は不要です。
 
+## 生成するコマンドの形
+
+生成する操作は、手書きのコマンドと同じ構成です ([ADR 0109](../adr/0109-command-contract.md))。操作ごとに入力の型 `<操作名>Input` を出力し、`Request` と `Call` を実装します。コマンドの集合は `core.Command[API, リクエスト型, 入力の型]` をフィールドに持ち、実行は共通の `Run` が担当します。操作ごとの `Run` は生成しません。
+
+| 設定 | 生成する内容 |
+|---|---|
+| `request_type` なし | `Request` は `core.NoRequest` を返します。 |
+| `request_type` あり | `core.RequestFlag` を埋め込み、`DecodeRequest` で `--request` の有無と個別フラグとの排他を判定します。未知のフィールドはエラーにし、`--allow-unknown-fields` で無視できます ([ADR 0111](../adr/0111-reject-unknown-request-fields.md))。 |
+| `request_file_only` | `core.ProtectedRequestFlag` を埋め込み、JSON の直接指定を拒否します。 |
+| `decoder` | `core.CustomRequestFlag` を埋め込み、設定の decoder でデコードします。未知のフィールドの扱いは decoder が決めるため、`--allow-unknown-fields` は持ちません。 |
+| `no_request_flag` | `--request` を持たず、個別フラグだけからリクエストを組み立てます。 |
+| `request_input_transform` | `DecodeAdjustedRequest` で、デコードの前に入力を加工します。 |
+| `request_help` | `--request` の共通のヘルプの末尾に、kong の変数 `request_help` として追加します。 |
+| `factory_arguments` | `core.BindWithInput` で、入力の値から API クライアントを構築します。 |
+
+`request_transform`、`request_input_transform` の関数は、第 1 引数に入力の型へのポインタを受け取ります。`handwritten` の操作は、載せ替えるまで従来の `<操作名>Command` と `Run` を手書きで持ちます。
+
+生成した操作の確認は、入力の型に値を設定して `Request` を直接呼び出します。生成器が出力する共通処理は `internal/apigen` と `internal/core` のテストで確認し、設定ごとのテストは、手書きの変換・検証・decoder に限ります。
+
 ## internal/cli 配下の配線コード
 
 [ADR 0068](../adr/0068-generate-cli-wiring.md) に従い、`cmd/apigen` は同じ設定 JSON から `internal/cli` 配下の配線コードを生成します。配線対象の設定には、代入先を表す `wiring_target` (例: `"IaaSAPI.Archive"`) と、API クライアント生成式を表す `sdk_factory` (例: `"archive.New"`) を記述します。IaaS の設定では、共有クライアント生成式を `client_factory` (例: `"iaasclient.New"`) にも記述し、2 段階のクロージャで `client, err := client_factory(c.Trace)` から `sdk_factory(client)` を組み立てます。IaaS 以外の設定では `sdk_factory` を `c.Trace` で直接呼び出します。
 
-ドメイン固有の decoder を使う操作には `decoder` (例: `"eventbusapi.DecodeRequest"`) を記述します。配線は `apiRuntime().WithDecodeRequest(...)` で decoder だけを差し替えます。省略時は `apiRuntime()` をそのまま渡し、共有の入力処理 `decodeRequest` を使います。`request_transform` を指定した操作は、transform 関数をドメイン package に置きます。生成コードが直接呼び出すため、配線での接続はありません。`factory_arguments` を持つ設定は、`factory_arguments` を引数に取る factory クロージャを生成します。`sdk_factory` は `c.Trace` に続けて `factory_arguments` を受け取る必要があります (例: `iamapi.NewUser2FAAPI(c.Trace, UserID)`)。IaaS API は `client_factory` で共有 `api/iaas.Client` を構築し、`sdk_factory` にはコマンド package の `NewAPI` を指定して API 層操作を注入します。IaaS API 用の配線とコマンド package は `sacloud-sdk-go/service/iaas` を import しません (ADR 0071)。`factory_arguments` と `client_factory` の併用は設定検証で拒否します。標準パターンに合わない設定には `"wiring": "handwritten"` を指定して配線対象から外し、手書き init に残します (例: 認証機構が別の simplemq-message)。
+ドメイン固有の decoder を使う設定には `decoder` (例: `"iamapi.DecodeRequest"`) を記述します。生成する操作は、同じ package にある decoder を直接呼び出します。配線は `apiRuntime().WithDecodeRequest(...)` で decoder を差し替えます。`handwritten` の操作は、`Runtime` 経由で同じ decoder を使います。省略時は `apiRuntime()` をそのまま渡します。`request_transform` を指定した操作は、transform 関数をドメイン package に置きます。生成コードが直接呼び出すため、配線での接続はありません。`factory_arguments` を持つ設定は、`factory_arguments` を引数に取る factory クロージャを生成します。`sdk_factory` は `c.Trace` に続けて `factory_arguments` を受け取る必要があります (例: `iamapi.NewUser2FAAPI(c.Trace, UserID)`)。IaaS API は `client_factory` で共有 `api/iaas.Client` を構築し、`sdk_factory` にはコマンド package の `NewAPI` を指定して API 層操作を注入します。IaaS API 用の配線とコマンド package は `sacloud-sdk-go/service/iaas` を import しません (ADR 0071)。`factory_arguments` と `client_factory` の併用は設定検証で拒否します。標準パターンに合わない設定には `"wiring": "handwritten"` を指定して配線対象から外し、手書き init に残します (例: 認証機構が別の simplemq-message)。
 
 配線コードはドメインごとに 1 ファイルへまとめます。`initIaaSAPI` のように、`wiring_target` の最初の要素を関数名の一部にします。同一ファイルに含まれる設定の `wiring_target` は同じ最初の要素を持つ必要があり、異なる最初の要素の混在は検証で拒否します。ルート構造体、フラグ定義、`newCLI()` からの init 呼び出しは手書きのままにします。
 

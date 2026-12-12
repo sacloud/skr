@@ -94,12 +94,12 @@ func NewCommonServiceItemAPI(trace bool, providerClass string) (CommonServiceIte
 // SetCreateRequestProviderInput は --provider-class の値を作成リクエスト JSON の Provider に設定します。
 // API の作成リクエストでは Provider が必須のため、デコードの前に入力 JSON に設定します。
 // 入力は --request の値 (@path、-、インライン JSON) です。
-func SetCreateRequestProviderInput(command *CommonServiceItemCreateCommand, input string) (string, error) {
+func SetCreateRequestProviderInput(command *CommonServiceItemCreateInput, input string) (string, error) {
 	return setRequestProviderInput(input, v1.ProviderClass(command.ProviderClass))
 }
 
 // SetUpdateRequestProviderInput は --provider-class の値を更新リクエスト JSON の Provider に設定します。
-func SetUpdateRequestProviderInput(command *CommonServiceItemUpdateCommand, input string) (string, error) {
+func SetUpdateRequestProviderInput(command *CommonServiceItemUpdateInput, input string) (string, error) {
 	return setRequestProviderInput(input, v1.ProviderClass(command.ProviderClass))
 }
 
@@ -150,8 +150,8 @@ func requestInput(input string) ([]byte, error) {
 		}
 		return data, nil
 	}
-	if strings.HasPrefix(input, "@") {
-		data, err := os.ReadFile(strings.TrimPrefix(input, "@"))
+	if after, ok := strings.CutPrefix(input, "@"); ok {
+		data, err := os.ReadFile(after)
 		if err != nil {
 			return nil, fmt.Errorf("read request file: %w", err)
 		}

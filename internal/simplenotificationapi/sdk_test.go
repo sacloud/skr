@@ -85,25 +85,9 @@ func TestCommonServiceItemCommandsUseSDKRequestAndResponse(t *testing.T) {
 	}
 
 	requestJSON := `{"CommonServiceItem":{"Name":"test-group","Settings":{"Destinations":["123456789012"]}}}`
-	var createOutput any
-	createCommand := CommonServiceItemCreateCommand{
-		ProviderClass: "saknoticegroup",
-		Request:       &requestJSON,
-		runtime: core.Runtime{
-			DecodeRequest:  DecodeRequest,
-			ValidateOutput: func(*kong.Context) error { return nil },
-			WriteOutput: func(_ *kong.Context, value any) error {
-				createOutput = value
-				return nil
-			},
-		},
-		factory: func(string) (CommonServiceItemAPI, error) {
-			return simplenotification.NewGroupOp(apiClient), nil
-		},
-	}
-	if err := createCommand.Run(&kong.Context{}); err != nil {
-		t.Fatal(err)
-	}
+	createCommand := CommonServiceItemCreateInput{ProviderClass: "saknoticegroup"}
+	createCommand.CustomRequestFlag.Request = &requestJSON
+	createOutput := callInput(t, createCommand, simplenotification.NewGroupOp(apiClient))
 	item, ok := createBody["CommonServiceItem"].(map[string]any)
 	if !ok {
 		t.Fatalf("create body has no CommonServiceItem: %#v", createBody)
@@ -297,26 +281,9 @@ func TestCommonServiceItemUpdateSettingsThroughSDK(t *testing.T) {
 				t.Fatal(err)
 			}
 			input := `{"CommonServiceItem":{"Name":"updated-group","Description":"kept description","Tags":["kept-tag"],"Icon":null` + test.settings + `}}`
-			var output any
-			command := CommonServiceItemUpdateCommand{
-				ID:            "123456789013",
-				ProviderClass: "saknoticegroup",
-				Request:       &input,
-				runtime: core.Runtime{
-					DecodeRequest:  DecodeRequest,
-					ValidateOutput: func(*kong.Context) error { return nil },
-					WriteOutput: func(_ *kong.Context, value any) error {
-						output = value
-						return nil
-					},
-				},
-				factory: func(string) (CommonServiceItemAPI, error) {
-					return simplenotification.NewGroupOp(apiClient), nil
-				},
-			}
-			if err := command.Run(&kong.Context{}); err != nil {
-				t.Fatal(err)
-			}
+			command := CommonServiceItemUpdateInput{ID: "123456789013", ProviderClass: "saknoticegroup"}
+			command.CustomRequestFlag.Request = &input
+			output := callInput(t, command, simplenotification.NewGroupOp(apiClient))
 			wantItem := map[string]any{
 				"Name": "updated-group", "Description": "kept description", "Tags": []any{"kept-tag"}, "Icon": nil,
 			}
@@ -371,23 +338,9 @@ func TestCommonServiceItemCreateThroughDestinationOpSetsServiceClass(t *testing.
 	requestFile := filepath.Join(t.TempDir(), "destination.json")
 	require.NoError(t, os.WriteFile(requestFile, []byte(requestJSON), 0o600))
 	requestInput := "@" + requestFile
-	var output any
-	command := CommonServiceItemCreateCommand{
-		ProviderClass: "saknoticedestination",
-		Request:       &requestInput,
-		runtime: core.Runtime{
-			DecodeRequest:  DecodeRequest,
-			ValidateOutput: func(*kong.Context) error { return nil },
-			WriteOutput: func(_ *kong.Context, value any) error {
-				output = value
-				return nil
-			},
-		},
-		factory: func(string) (CommonServiceItemAPI, error) {
-			return destinationAdapter{simplenotification.NewDestinationOp(apiClient)}, nil
-		},
-	}
-	require.NoError(t, command.Run(&kong.Context{}))
+	command := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
+	command.CustomRequestFlag.Request = &requestInput
+	output := callInput(t, command, destinationAdapter{simplenotification.NewDestinationOp(apiClient)})
 	item, ok := createBody["CommonServiceItem"].(map[string]any)
 	require.True(t, ok, "create body has no CommonServiceItem: %#v", createBody)
 	require.Equal(t, "saknoticedestination", item["Provider"].(map[string]any)["Class"])
@@ -397,4 +350,14 @@ func TestCommonServiceItemCreateThroughDestinationOpSetsServiceClass(t *testing.
 	require.Equal(t, "email", settings["Type"])
 	require.Equal(t, "example@example.test", settings["Value"])
 	require.IsType(t, &v1.CreateCommonServiceItemCreated{}, output)
+}
+
+// callInput は、入力からリクエストを組み立てて API を呼び出し、出力する値を返します。
+func callInput[Req any, Op core.Operation[CommonServiceItemAPI, Req]](t *testing.T, input Op, api CommonServiceItemAPI) any {
+	t.Helper()
+	request, err := input.Request()
+	require.NoError(t, err)
+	result, err := input.Call(t.Context(), api, request)
+	require.NoError(t, err)
+	return result
 }

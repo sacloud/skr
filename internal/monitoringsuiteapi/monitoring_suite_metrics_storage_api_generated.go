@@ -6,27 +6,27 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+	"time"
+
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
 	"github.com/sacloud/skr/internal/core"
-	"time"
 )
 
 type MetricsStorageCommands struct {
-	List             MetricsStorageListCommand             "cmd:\"\" name:\"list-metric-storages\" help:\"メトリクスストレージを一覧表示します。アカウントやリソースで絞り込めます。\""
-	Create           MetricsStorageCreateCommand           "cmd:\"\" name:\"create-metric-storage\" help:\"メトリクスストレージを作成します。\""
-	Read             MetricsStorageReadCommand             "cmd:\"\" name:\"read-metric-storage\" help:\"ID を指定してメトリクスストレージを読み取ります。\""
-	Update           MetricsStorageUpdateCommand           "cmd:\"\" name:\"patch-metric-storage\" help:\"メトリクスストレージを部分更新します。指定した項目だけをリクエストに含めます。\""
-	Delete           MetricsStorageDeleteCommand           "cmd:\"\" name:\"delete-metric-storage\" help:\"ID を指定してメトリクスストレージを削除します。削除前に対象 ID を確認してください。\""
-	ReadDailyStats   MetricsStorageReadDailyStatsCommand   "cmd:\"\" name:\"read-metric-storage-stats-daily\" help:\"メトリクスストレージの日次利用量を取得します。\""
-	ReadMonthlyStats MetricsStorageReadMonthlyStatsCommand "cmd:\"\" name:\"read-metric-storage-stats-monthly\" help:\"メトリクスストレージの月次利用量を取得します。\""
-	ListKeys         MetricsStorageListKeysCommand         "cmd:\"\" name:\"list-metric-storage-keys\" help:\"メトリクスストレージのアクセスキーを一覧表示します。ページングができます。\""
-	CreateKey        MetricsStorageCreateKeyCommand        "cmd:\"\" name:\"create-metric-storage-key\" help:\"メトリクスストレージのアクセスキーを発行します。発行したキーの値は後から取得できないため、出力を保存してください。\""
-	ReadKey          MetricsStorageReadKeyCommand          "cmd:\"\" name:\"read-metric-storage-key\" help:\"メトリクスストレージのアクセスキーを 1 件読み取ります。\""
-	UpdateKey        MetricsStorageUpdateKeyCommand        "cmd:\"\" name:\"patch-metric-storage-key\" help:\"メトリクスストレージのアクセスキーを部分更新します。指定した項目だけをリクエストに含めます。\""
-	DeleteKey        MetricsStorageDeleteKeyCommand        "cmd:\"\" name:\"delete-metric-storage-key\" help:\"メトリクスストレージのアクセスキーを削除します。削除したキーではエージェントが転送できなくなります。\""
+	List             core.Command[MetricsStorageAPI, *monitoringsuite.MetricsStorageListParams, MetricsStorageListInput]     "cmd:\"\" name:\"list-metric-storages\" help:\"メトリクスストレージを一覧表示します。アカウントやリソースで絞り込めます。\""
+	Create           core.Command[MetricsStorageAPI, *monitoringsuite.MetricsStorageCreateParams, MetricsStorageCreateInput] "cmd:\"\" name:\"create-metric-storage\" help:\"メトリクスストレージを作成します。\""
+	Read             core.Command[MetricsStorageAPI, core.NoRequest, MetricsStorageReadInput]                                "cmd:\"\" name:\"read-metric-storage\" help:\"ID を指定してメトリクスストレージを読み取ります。\""
+	Update           core.Command[MetricsStorageAPI, *monitoringsuite.MetricsStorageUpdateParams, MetricsStorageUpdateInput] "cmd:\"\" name:\"patch-metric-storage\" help:\"メトリクスストレージを部分更新します。指定した項目だけをリクエストに含めます。\""
+	Delete           core.Command[MetricsStorageAPI, core.NoRequest, MetricsStorageDeleteInput]                              "cmd:\"\" name:\"delete-metric-storage\" help:\"ID を指定してメトリクスストレージを削除します。削除前に対象 ID を確認してください。\""
+	ReadDailyStats   core.Command[MetricsStorageAPI, core.NoRequest, MetricsStorageReadDailyStatsInput]                      "cmd:\"\" name:\"read-metric-storage-stats-daily\" help:\"メトリクスストレージの日次利用量を取得します。\""
+	ReadMonthlyStats core.Command[MetricsStorageAPI, core.NoRequest, MetricsStorageReadMonthlyStatsInput]                    "cmd:\"\" name:\"read-metric-storage-stats-monthly\" help:\"メトリクスストレージの月次利用量を取得します。\""
+	ListKeys         core.Command[MetricsStorageAPI, core.NoRequest, MetricsStorageListKeysInput]                            "cmd:\"\" name:\"list-metric-storage-keys\" help:\"メトリクスストレージのアクセスキーを一覧表示します。ページングができます。\""
+	CreateKey        core.Command[MetricsStorageAPI, core.NoRequest, MetricsStorageCreateKeyInput]                           "cmd:\"\" name:\"create-metric-storage-key\" help:\"メトリクスストレージのアクセスキーを発行します。発行したキーの値は後から取得できないため、出力を保存してください。\""
+	ReadKey          core.Command[MetricsStorageAPI, core.NoRequest, MetricsStorageReadKeyInput]                             "cmd:\"\" name:\"read-metric-storage-key\" help:\"メトリクスストレージのアクセスキーを 1 件読み取ります。\""
+	UpdateKey        core.Command[MetricsStorageAPI, core.NoRequest, MetricsStorageUpdateKeyInput]                           "cmd:\"\" name:\"patch-metric-storage-key\" help:\"メトリクスストレージのアクセスキーを部分更新します。指定した項目だけをリクエストに含めます。\""
+	DeleteKey        core.Command[MetricsStorageAPI, core.NoRequest, MetricsStorageDeleteKeyInput]                           "cmd:\"\" name:\"delete-metric-storage-key\" help:\"メトリクスストレージのアクセスキーを削除します。削除したキーではエージェントが転送できなくなります。\""
 }
 
 type MetricsStorageAPI interface {
@@ -48,385 +48,273 @@ type MetricsStorageAPIFactory func() (MetricsStorageAPI, error)
 
 func NewMetricsStorageCommands(runtime core.Runtime, factory MetricsStorageAPIFactory) MetricsStorageCommands {
 	var commands MetricsStorageCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.ReadDailyStats.runtime = runtime
-	commands.ReadDailyStats.factory = factory
-	commands.ReadMonthlyStats.runtime = runtime
-	commands.ReadMonthlyStats.factory = factory
-	commands.ListKeys.runtime = runtime
-	commands.ListKeys.factory = factory
-	commands.CreateKey.runtime = runtime
-	commands.CreateKey.factory = factory
-	commands.ReadKey.runtime = runtime
-	commands.ReadKey.factory = factory
-	commands.UpdateKey.runtime = runtime
-	commands.UpdateKey.factory = factory
-	commands.DeleteKey.runtime = runtime
-	commands.DeleteKey.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.ReadDailyStats, runtime, factory)
+	core.Bind(&commands.ReadMonthlyStats, runtime, factory)
+	core.Bind(&commands.ListKeys, runtime, factory)
+	core.Bind(&commands.CreateKey, runtime, factory)
+	core.Bind(&commands.ReadKey, runtime, factory)
+	core.Bind(&commands.UpdateKey, runtime, factory)
+	core.Bind(&commands.DeleteKey, runtime, factory)
 	return commands
 }
 
-type MetricsStorageListCommand struct {
+// MetricsStorageListInput は List の入力です。
+type MetricsStorageListInput struct {
 	AccountID  *string "name:\"account-id\" help:\"任意: アカウント ID で絞り込みます。\""
 	Count      *int    "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From       *int    "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 	IsSystem   *bool   "name:\"is-system\" help:\"任意: システム用ストレージの表示有無で絞り込みます。\""
 	ResourceID *string "name:\"resource-id\" help:\"任意: リソース ID で絞り込みます。\""
-	factory    MetricsStorageAPIFactory
-	runtime    core.Runtime
 }
 
-func (c *MetricsStorageListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageListInput) Request() (*monitoringsuite.MetricsStorageListParams, error) {
 	request := &monitoringsuite.MetricsStorageListParams{}
-	if c.AccountID != nil {
-		request.AccountID = c.AccountID
+	if in.AccountID != nil {
+		request.AccountID = in.AccountID
 	}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.IsSystem != nil {
-		request.IsSystem = c.IsSystem
+	if in.IsSystem != nil {
+		request.IsSystem = in.IsSystem
 	}
-	if c.ResourceID != nil {
-		request.ResourceID = c.ResourceID
+	if in.ResourceID != nil {
+		request.ResourceID = in.ResourceID
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type MetricsStorageCreateCommand struct {
-	Request     *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Call は API を呼び出します。
+func (in MetricsStorageListInput) Call(ctx context.Context, api MetricsStorageAPI, request *monitoringsuite.MetricsStorageListParams) (any, error) {
+	return api.List(ctx, *request)
+}
+
+// MetricsStorageCreateInput は Create の入力です。
+type MetricsStorageCreateInput struct {
+	core.RequestFlag
 	Name        *string "name:\"name\" help:\"必須: メトリクスストレージ名。\""
 	Description *string "name:\"description\" help:\"任意: 説明。\""
-	factory     MetricsStorageAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *MetricsStorageCreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageCreateInput) Request() (*monitoringsuite.MetricsStorageCreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &monitoringsuite.MetricsStorageCreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type MetricsStorageReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"読み取るメトリクスストレージのリソース ID。list-metric-storages の出力にある ID。\""
-	factory MetricsStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in MetricsStorageCreateInput) Call(ctx context.Context, api MetricsStorageAPI, request *monitoringsuite.MetricsStorageCreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *MetricsStorageReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// MetricsStorageReadInput は Read の入力です。
+type MetricsStorageReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"読み取るメトリクスストレージのリソース ID。list-metric-storages の出力にある ID。\""
 }
 
-type MetricsStorageUpdateCommand struct {
-	ID          string  "arg:\"\" name:\"id\" help:\"更新するメトリクスストレージのリソース ID。\""
-	Request     *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in MetricsStorageReadInput) Call(ctx context.Context, api MetricsStorageAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// MetricsStorageUpdateInput は Update の入力です。
+type MetricsStorageUpdateInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"更新するメトリクスストレージのリソース ID。\""
+	core.RequestFlag
 	Name        *string "name:\"name\" help:\"任意: 更新後のメトリクスストレージ名。省略するとリクエストに含まれません。\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
-	factory     MetricsStorageAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *MetricsStorageUpdateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageUpdateInput) Request() (*monitoringsuite.MetricsStorageUpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &monitoringsuite.MetricsStorageUpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name != nil {
-			request.Name = c.Name
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type MetricsStorageDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除するメトリクスストレージのリソース ID。\""
-	factory MetricsStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in MetricsStorageUpdateInput) Call(ctx context.Context, api MetricsStorageAPI, request *monitoringsuite.MetricsStorageUpdateParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *MetricsStorageDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// MetricsStorageDeleteInput は Delete の入力です。
+type MetricsStorageDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除するメトリクスストレージのリソース ID。\""
 }
 
-type MetricsStorageReadDailyStatsCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in MetricsStorageDeleteInput) Call(ctx context.Context, api MetricsStorageAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
+}
+
+// MetricsStorageReadDailyStatsInput は ReadDailyStats の入力です。
+type MetricsStorageReadDailyStatsInput struct {
 	ID        string     "arg:\"\" name:\"id\" help:\"利用量を取得するメトリクスストレージのリソース ID。\""
 	StartDate *time.Time "name:\"start-date\" help:\"任意: 取得範囲の開始日。RFC3339 形式で指定します。\""
 	EndDate   *time.Time "name:\"end-date\" help:\"任意: 取得範囲の終了日。RFC3339 形式で指定します。\""
-	factory   MetricsStorageAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *MetricsStorageReadDailyStatsCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadDailyStats(context.Background(), c.ID, c.StartDate, c.EndDate)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageReadDailyStatsInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type MetricsStorageReadMonthlyStatsCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"利用量を取得するメトリクスストレージのリソース ID。\""
-	Year    int    "name:\"year\" help:\"必須: 取得する年。\""
-	factory MetricsStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in MetricsStorageReadDailyStatsInput) Call(ctx context.Context, api MetricsStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ReadDailyStats(ctx, in.ID, in.StartDate, in.EndDate)
 }
 
-func (c *MetricsStorageReadMonthlyStatsCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadMonthlyStats(context.Background(), c.ID, c.Year)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// MetricsStorageReadMonthlyStatsInput は ReadMonthlyStats の入力です。
+type MetricsStorageReadMonthlyStatsInput struct {
+	ID   string "arg:\"\" name:\"id\" help:\"利用量を取得するメトリクスストレージのリソース ID。\""
+	Year int    "name:\"year\" help:\"必須: 取得する年。\""
 }
 
-type MetricsStorageListKeysCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"アクセスキーを一覧表示するメトリクスストレージのリソース ID。\""
-	Count   *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From    *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory MetricsStorageAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageReadMonthlyStatsInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *MetricsStorageListKeysCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListKeys(context.Background(), c.ID, c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call は API を呼び出します。
+func (in MetricsStorageReadMonthlyStatsInput) Call(ctx context.Context, api MetricsStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ReadMonthlyStats(ctx, in.ID, in.Year)
 }
 
-type MetricsStorageCreateKeyCommand struct {
+// MetricsStorageListKeysInput は ListKeys の入力です。
+type MetricsStorageListKeysInput struct {
+	ID    string "arg:\"\" name:\"id\" help:\"アクセスキーを一覧表示するメトリクスストレージのリソース ID。\""
+	Count *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From  *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageListKeysInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in MetricsStorageListKeysInput) Call(ctx context.Context, api MetricsStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ListKeys(ctx, in.ID, in.Count, in.From)
+}
+
+// MetricsStorageCreateKeyInput は CreateKey の入力です。
+type MetricsStorageCreateKeyInput struct {
 	ID          string  "arg:\"\" name:\"id\" help:\"アクセスキーを発行するメトリクスストレージのリソース ID。\""
 	Description *string "name:\"description\" help:\"任意: アクセスキーの説明。\""
-	factory     MetricsStorageAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *MetricsStorageCreateKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.CreateKey(context.Background(), c.ID, c.Description)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageCreateKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type MetricsStorageReadKeyCommand struct {
-	ID      string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
-	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-metric-storage-keys の出力にある UID。\""
-	factory MetricsStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in MetricsStorageCreateKeyInput) Call(ctx context.Context, api MetricsStorageAPI, _ core.NoRequest) (any, error) {
+	return api.CreateKey(ctx, in.ID, in.Description)
 }
 
-func (c *MetricsStorageReadKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadKey(context.Background(), c.ID, c.KeyID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// MetricsStorageReadKeyInput は ReadKey の入力です。
+type MetricsStorageReadKeyInput struct {
+	ID    string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
+	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"読み取るアクセスキーの UID。list-metric-storage-keys の出力にある UID。\""
 }
 
-type MetricsStorageUpdateKeyCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageReadKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in MetricsStorageReadKeyInput) Call(ctx context.Context, api MetricsStorageAPI, _ core.NoRequest) (any, error) {
+	return api.ReadKey(ctx, in.ID, in.KeyID)
+}
+
+// MetricsStorageUpdateKeyInput は UpdateKey の入力です。
+type MetricsStorageUpdateKeyInput struct {
 	ID          string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
 	KeyID       uuid.UUID "arg:\"\" name:\"key-id\" help:\"更新するアクセスキーの UID。\""
 	Description *string   "name:\"description\" help:\"任意: アクセスキーの説明。省略するとリクエストに含まれません。\""
-	factory     MetricsStorageAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *MetricsStorageUpdateKeyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.UpdateKey(context.Background(), c.ID, c.KeyID, c.Description)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageUpdateKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type MetricsStorageDeleteKeyCommand struct {
-	ID      string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
-	KeyID   uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
-	factory MetricsStorageAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in MetricsStorageUpdateKeyInput) Call(ctx context.Context, api MetricsStorageAPI, _ core.NoRequest) (any, error) {
+	return api.UpdateKey(ctx, in.ID, in.KeyID, in.Description)
 }
 
-func (c *MetricsStorageDeleteKeyCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.DeleteKey(context.Background(), c.ID, c.KeyID)
+// MetricsStorageDeleteKeyInput は DeleteKey の入力です。
+type MetricsStorageDeleteKeyInput struct {
+	ID    string    "arg:\"\" name:\"id\" help:\"メトリクスストレージのリソース ID。\""
+	KeyID uuid.UUID "arg:\"\" name:\"key-id\" help:\"削除するアクセスキーの UID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MetricsStorageDeleteKeyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in MetricsStorageDeleteKeyInput) Call(ctx context.Context, api MetricsStorageAPI, _ core.NoRequest) (any, error) {
+	return nil, api.DeleteKey(ctx, in.ID, in.KeyID)
 }

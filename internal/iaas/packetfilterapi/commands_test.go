@@ -23,14 +23,14 @@ import (
 
 func TestTransformCreateRequestDecodesExpressions(t *testing.T) {
 	request := &CreateRequest{}
-	command := &CreateCommand{Expression: []string{`[{"Protocol":"tcp","DestinationPort":"443","Action":"allow"}]`}}
+	command := &CreateInput{Expression: []string{`[{"Protocol":"tcp","DestinationPort":"443","Action":"allow"}]`}}
 	require.NoError(t, TransformCreateRequest(command, request))
 	require.Len(t, request.Expression, 1)
 }
 
 func TestTransformUpdateRequestDecodesExpressions(t *testing.T) {
 	request := &UpdateRequest{}
-	command := &UpdateCommand{Expression: []string{`[{"Protocol":"udp","DestinationPort":"53","Action":"allow"}]`}}
+	command := &UpdateInput{Expression: []string{`[{"Protocol":"udp","DestinationPort":"53","Action":"allow"}]`}}
 	require.NoError(t, TransformUpdateRequest(command, request))
 	require.Len(t, request.Expression, 1)
 }

@@ -6,17 +6,17 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type AuthCommands struct {
-	ReadPasswordPolicy   AuthReadPasswordPolicyCommand   "cmd:\"\" name:\"read-organization-password-policy\" help:\"組織のパスワードポリシーを参照します。\""
-	UpdatePasswordPolicy AuthUpdatePasswordPolicyCommand "cmd:\"\" name:\"update-organization-password-policy\" help:\"組織のパスワードポリシーを更新します。--request ではすべての項目を含む JSON を指定します。フラグを使う場合も4項目すべてを指定してください。\""
-	ReadAuthConditions   AuthReadAuthConditionsCommand   "cmd:\"\" name:\"read-organization-auth-conditions\" help:\"組織の認証条件を参照します。\""
-	UpdateAuthConditions AuthUpdateAuthConditionsCommand "cmd:\"\" name:\"update-organization-auth-conditions\" help:\"組織の認証条件を更新します。現在の設定を read-organization-auth-conditions で確認し、すべての項目を含む JSON を指定してください。\""
-	ReadAuthContext      AuthReadAuthContextCommand      "cmd:\"\" name:\"read-auth-context\" help:\"現在の認証情報に対応する IAM 認証コンテキストを参照します。\""
+	ReadPasswordPolicy   core.Command[AuthAPI, core.NoRequest, AuthReadPasswordPolicyInput]       "cmd:\"\" name:\"read-organization-password-policy\" help:\"組織のパスワードポリシーを参照します。\""
+	UpdatePasswordPolicy core.Command[AuthAPI, *v1.PasswordPolicy, AuthUpdatePasswordPolicyInput] "cmd:\"\" name:\"update-organization-password-policy\" help:\"組織のパスワードポリシーを更新します。--request ではすべての項目を含む JSON を指定します。フラグを使う場合も4項目すべてを指定してください。\""
+	ReadAuthConditions   core.Command[AuthAPI, core.NoRequest, AuthReadAuthConditionsInput]       "cmd:\"\" name:\"read-organization-auth-conditions\" help:\"組織の認証条件を参照します。\""
+	UpdateAuthConditions core.Command[AuthAPI, *v1.AuthConditions, AuthUpdateAuthConditionsInput] "cmd:\"\" name:\"update-organization-auth-conditions\" help:\"組織の認証条件を更新します。現在の設定を read-organization-auth-conditions で確認し、すべての項目を含む JSON を指定してください。\""
+	ReadAuthContext      core.Command[AuthAPI, core.NoRequest, AuthReadAuthContextInput]          "cmd:\"\" name:\"read-auth-context\" help:\"現在の認証情報に対応する IAM 認証コンテキストを参照します。\""
 }
 
 type AuthAPI interface {
@@ -31,190 +31,134 @@ type AuthAPIFactory func() (AuthAPI, error)
 
 func NewAuthCommands(runtime core.Runtime, factory AuthAPIFactory) AuthCommands {
 	var commands AuthCommands
-	commands.ReadPasswordPolicy.runtime = runtime
-	commands.ReadPasswordPolicy.factory = factory
-	commands.UpdatePasswordPolicy.runtime = runtime
-	commands.UpdatePasswordPolicy.factory = factory
-	commands.ReadAuthConditions.runtime = runtime
-	commands.ReadAuthConditions.factory = factory
-	commands.UpdateAuthConditions.runtime = runtime
-	commands.UpdateAuthConditions.factory = factory
-	commands.ReadAuthContext.runtime = runtime
-	commands.ReadAuthContext.factory = factory
+	core.Bind(&commands.ReadPasswordPolicy, runtime, factory)
+	core.Bind(&commands.UpdatePasswordPolicy, runtime, factory)
+	core.Bind(&commands.ReadAuthConditions, runtime, factory)
+	core.Bind(&commands.UpdateAuthConditions, runtime, factory)
+	core.Bind(&commands.ReadAuthContext, runtime, factory)
 	return commands
 }
 
-type AuthReadPasswordPolicyCommand struct {
-	factory AuthAPIFactory
-	runtime core.Runtime
+// AuthReadPasswordPolicyInput は ReadPasswordPolicy の入力です。
+type AuthReadPasswordPolicyInput struct {
 }
 
-func (c *AuthReadPasswordPolicyCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadPasswordPolicy(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AuthReadPasswordPolicyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type AuthUpdatePasswordPolicyCommand struct {
-	Request          *string "help:\"パスワードポリシー全体の JSON。直接指定するか @path.json で読み込みます。組織全体の設定を変更するため、更新前に read-password-policy で確認してください。--request と個別フラグは併用できません。\""
-	MinLength        *int    "name:\"min-length\" help:\"必須: パスワードの最小文字数。\""
-	RequireUppercase *bool   "name:\"require-uppercase\" help:\"必須: 大文字を必須にします。\""
-	RequireLowercase *bool   "name:\"require-lowercase\" help:\"必須: 小文字を必須にします。\""
-	RequireSymbols   *bool   "name:\"require-symbols\" help:\"必須: 記号を必須にします。\""
-	factory          AuthAPIFactory
-	runtime          core.Runtime
+// Call は API を呼び出します。
+func (in AuthReadPasswordPolicyInput) Call(ctx context.Context, api AuthAPI, _ core.NoRequest) (any, error) {
+	return api.ReadPasswordPolicy(ctx)
 }
 
-func (c *AuthUpdatePasswordPolicyCommand) Run(ctx *kong.Context) error {
+// AuthUpdatePasswordPolicyInput は UpdatePasswordPolicy の入力です。
+type AuthUpdatePasswordPolicyInput struct {
+	core.CustomRequestFlag "set:\"request_help=パスワードポリシー全体の JSON。直接指定するか @path.json で読み込みます。組織全体の設定を変更するため、更新前に read-password-policy で確認してください。--request と個別フラグは併用できません。\""
+	MinLength              *int  "name:\"min-length\" help:\"必須: パスワードの最小文字数。\""
+	RequireUppercase       *bool "name:\"require-uppercase\" help:\"必須: 大文字を必須にします。\""
+	RequireLowercase       *bool "name:\"require-lowercase\" help:\"必須: 小文字を必須にします。\""
+	RequireSymbols         *bool "name:\"require-symbols\" help:\"必須: 記号を必須にします。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AuthUpdatePasswordPolicyInput) Request() (*v1.PasswordPolicy, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.MinLength != nil
-	flagsSet = flagsSet || c.RequireUppercase != nil
-	flagsSet = flagsSet || c.RequireLowercase != nil
-	flagsSet = flagsSet || c.RequireSymbols != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.MinLength != nil
+	flagsSet = flagsSet || in.RequireUppercase != nil
+	flagsSet = flagsSet || in.RequireLowercase != nil
+	flagsSet = flagsSet || in.RequireSymbols != nil
 	request := &v1.PasswordPolicy{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.MinLength == nil {
-			return fmt.Errorf("--min-length が必要です")
+		if in.MinLength == nil {
+			return nil, fmt.Errorf("--min-length が必要です")
 		}
-		if c.MinLength != nil {
-			request.MinLength = *c.MinLength
+		if in.MinLength != nil {
+			request.MinLength = *in.MinLength
 		}
-		if c.RequireUppercase == nil {
-			return fmt.Errorf("--require-uppercase が必要です")
+		if in.RequireUppercase == nil {
+			return nil, fmt.Errorf("--require-uppercase が必要です")
 		}
-		if c.RequireUppercase != nil {
-			request.RequireUppercase = *c.RequireUppercase
+		if in.RequireUppercase != nil {
+			request.RequireUppercase = *in.RequireUppercase
 		}
-		if c.RequireLowercase == nil {
-			return fmt.Errorf("--require-lowercase が必要です")
+		if in.RequireLowercase == nil {
+			return nil, fmt.Errorf("--require-lowercase が必要です")
 		}
-		if c.RequireLowercase != nil {
-			request.RequireLowercase = *c.RequireLowercase
+		if in.RequireLowercase != nil {
+			request.RequireLowercase = *in.RequireLowercase
 		}
-		if c.RequireSymbols == nil {
-			return fmt.Errorf("--require-symbols が必要です")
+		if in.RequireSymbols == nil {
+			return nil, fmt.Errorf("--require-symbols が必要です")
 		}
-		if c.RequireSymbols != nil {
-			request.RequireSymbols = *c.RequireSymbols
+		if in.RequireSymbols != nil {
+			request.RequireSymbols = *in.RequireSymbols
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.UpdatePasswordPolicy(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type AuthReadAuthConditionsCommand struct {
-	factory AuthAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in AuthUpdatePasswordPolicyInput) Call(ctx context.Context, api AuthAPI, request *v1.PasswordPolicy) (any, error) {
+	return api.UpdatePasswordPolicy(ctx, *request)
 }
 
-func (c *AuthReadAuthConditionsCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadAuthConditions(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// AuthReadAuthConditionsInput は ReadAuthConditions の入力です。
+type AuthReadAuthConditionsInput struct {
 }
 
-type AuthUpdateAuthConditionsCommand struct {
-	Request *string "help:\"認証条件全体の JSON。直接指定するか @path.json で読み込みます。組織全体のログイン条件を変更するため、更新前に read-organization-auth-conditions で確認してください。\""
-	factory AuthAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AuthReadAuthConditionsInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *AuthUpdateAuthConditionsCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in AuthReadAuthConditionsInput) Call(ctx context.Context, api AuthAPI, _ core.NoRequest) (any, error) {
+	return api.ReadAuthConditions(ctx)
+}
+
+// AuthUpdateAuthConditionsInput は UpdateAuthConditions の入力です。
+type AuthUpdateAuthConditionsInput struct {
+	core.CustomRequestFlag "set:\"request_help=認証条件全体の JSON。直接指定するか @path.json で読み込みます。組織全体のログイン条件を変更するため、更新前に read-organization-auth-conditions で確認してください。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AuthUpdateAuthConditionsInput) Request() (*v1.AuthConditions, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &v1.AuthConditions{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.UpdateAuthConditions(context.Background(), request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type AuthReadAuthContextCommand struct {
-	factory AuthAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in AuthUpdateAuthConditionsInput) Call(ctx context.Context, api AuthAPI, request *v1.AuthConditions) (any, error) {
+	return api.UpdateAuthConditions(ctx, request)
 }
 
-func (c *AuthReadAuthContextCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadAuthContext(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// AuthReadAuthContextInput は ReadAuthContext の入力です。
+type AuthReadAuthContextInput struct {
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AuthReadAuthContextInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in AuthReadAuthContextInput) Call(ctx context.Context, api AuthAPI, _ core.NoRequest) (any, error) {
+	return api.ReadAuthContext(ctx)
 }

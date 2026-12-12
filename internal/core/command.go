@@ -39,11 +39,23 @@ type Command[A, Req any, Op Operation[A, Req]] struct {
 	Input Op `embed:""`
 
 	runtime Runtime
-	factory func() (A, error)
+	factory func(Op) (A, error)
 }
+
+// NoRequest は、API へ渡すリクエストを持たない操作の Req です。
+type NoRequest struct{}
 
 // Bind は、コマンドに CLI の共通処理と API クライアントの構築関数を設定します。
 func Bind[A, Req any, Op Operation[A, Req]](command *Command[A, Req, Op], runtime Runtime, factory func() (A, error)) {
+	command.runtime = runtime
+	if factory != nil {
+		command.factory = func(Op) (A, error) { return factory() }
+	}
+}
+
+// BindWithInput は Bind と同じ設定をします。API クライアントの構築に入力の値を使う場合に使います。
+// 対象のキュー名のように、入力で API の接続先が決まる操作が該当します。
+func BindWithInput[A, Req any, Op Operation[A, Req]](command *Command[A, Req, Op], runtime Runtime, factory func(Op) (A, error)) {
 	command.runtime = runtime
 	command.factory = factory
 }
@@ -60,7 +72,7 @@ func (c *Command[A, Req, Op]) Run(ctx *kong.Context) error {
 	if c.factory == nil {
 		return fmt.Errorf("API クライアントが設定されていません")
 	}
-	api, err := c.factory()
+	api, err := c.factory(c.Input)
 	if err != nil {
 		return err
 	}

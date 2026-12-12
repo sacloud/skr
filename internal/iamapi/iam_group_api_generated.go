@@ -6,20 +6,20 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	group "github.com/sacloud/sacloud-sdk-go/api/iam/apis/group"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type GroupCommands struct {
-	List              GroupListCommand              "cmd:\"\" name:\"list-groups\" help:\"IAM グループを一覧表示します。--user-id で指定したユーザーが所属するグループに絞り込めます。\""
-	Create            GroupCreateCommand            "cmd:\"\" name:\"create-group\" help:\"IAM グループを作成します。作成後、update-memberships でユーザーを所属させてください。\""
-	Read              GroupReadCommand              "cmd:\"\" name:\"read-group\" help:\"ID を指定して IAM グループを読み取ります。\""
-	Update            GroupUpdateCommand            "cmd:\"\" name:\"update-group\" help:\"IAM グループの名前と説明を更新します。どちらも必須で、指定しない項目は空で上書きされます。\""
-	Delete            GroupDeleteCommand            "cmd:\"\" name:\"delete-group\" help:\"ID を指定して IAM グループを削除します。\""
-	ReadMemberships   GroupReadMembershipsCommand   "cmd:\"\" name:\"list-memberships\" help:\"グループに所属するユーザーを一覧表示します。\""
-	UpdateMemberships GroupUpdateMembershipsCommand "cmd:\"\" name:\"update-memberships\" help:\"グループの所属ユーザーを置き換えます。現在の所属は保持されず、指定した配列で上書きされます。list-memberships で現在の所属を確認できます。\""
+	List              GroupListCommand                                                  "cmd:\"\" name:\"list-groups\" help:\"IAM グループを一覧表示します。--user-id で指定したユーザーが所属するグループに絞り込めます。\""
+	Create            core.Command[GroupAPI, core.NoRequest, GroupCreateInput]          "cmd:\"\" name:\"create-group\" help:\"IAM グループを作成します。作成後、update-memberships でユーザーを所属させてください。\""
+	Read              core.Command[GroupAPI, core.NoRequest, GroupReadInput]            "cmd:\"\" name:\"read-group\" help:\"ID を指定して IAM グループを読み取ります。\""
+	Update            core.Command[GroupAPI, core.NoRequest, GroupUpdateInput]          "cmd:\"\" name:\"update-group\" help:\"IAM グループの名前と説明を更新します。どちらも必須で、指定しない項目は空で上書きされます。\""
+	Delete            core.Command[GroupAPI, core.NoRequest, GroupDeleteInput]          "cmd:\"\" name:\"delete-group\" help:\"ID を指定して IAM グループを削除します。\""
+	ReadMemberships   core.Command[GroupAPI, core.NoRequest, GroupReadMembershipsInput] "cmd:\"\" name:\"list-memberships\" help:\"グループに所属するユーザーを一覧表示します。\""
+	UpdateMemberships core.Command[GroupAPI, *[]int, GroupUpdateMembershipsInput]       "cmd:\"\" name:\"update-memberships\" help:\"グループの所属ユーザーを置き換えます。現在の所属は保持されず、指定した配列で上書きされます。list-memberships で現在の所属を確認できます。\""
 }
 
 type GroupAPI interface {
@@ -38,170 +38,114 @@ func NewGroupCommands(runtime core.Runtime, factory GroupAPIFactory) GroupComman
 	var commands GroupCommands
 	commands.List.runtime = runtime
 	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.ReadMemberships.runtime = runtime
-	commands.ReadMemberships.factory = factory
-	commands.UpdateMemberships.runtime = runtime
-	commands.UpdateMemberships.factory = factory
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.ReadMemberships, runtime, factory)
+	core.Bind(&commands.UpdateMemberships, runtime, factory)
 	return commands
 }
 
-type GroupCreateCommand struct {
+// GroupCreateInput は Create の入力です。
+type GroupCreateInput struct {
 	Name        string "name:\"name\" help:\"必須: グループ名。\" required:\"\""
 	Description string "name:\"description\" help:\"必須: グループの説明。空文字列も指定できます。\" required:\"\""
-	factory     GroupAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *GroupCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), c.Name, c.Description)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in GroupCreateInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type GroupReadCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"list の出力にあるグループ ID。\""
-	factory GroupAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in GroupCreateInput) Call(ctx context.Context, api GroupAPI, _ core.NoRequest) (any, error) {
+	return api.Create(ctx, in.Name, in.Description)
 }
 
-func (c *GroupReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// GroupReadInput は Read の入力です。
+type GroupReadInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"list の出力にあるグループ ID。\""
 }
 
-type GroupUpdateCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in GroupReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in GroupReadInput) Call(ctx context.Context, api GroupAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// GroupUpdateInput は Update の入力です。
+type GroupUpdateInput struct {
 	ID          int    "arg:\"\" name:\"id\" help:\"更新するグループ ID。\""
 	Name        string "name:\"name\" help:\"必須: グループ名。\" required:\"\""
 	Description string "name:\"description\" help:\"必須: グループの説明。空文字列も指定できます。\" required:\"\""
-	factory     GroupAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *GroupUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, c.Name, c.Description)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in GroupUpdateInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type GroupDeleteCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"削除するグループ ID。\""
-	factory GroupAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in GroupUpdateInput) Call(ctx context.Context, api GroupAPI, _ core.NoRequest) (any, error) {
+	return api.Update(ctx, in.ID, in.Name, in.Description)
 }
 
-func (c *GroupDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// GroupDeleteInput は Delete の入力です。
+type GroupDeleteInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"削除するグループ ID。\""
 }
 
-type GroupReadMembershipsCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in GroupDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in GroupDeleteInput) Call(ctx context.Context, api GroupAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
+}
+
+// GroupReadMembershipsInput は ReadMemberships の入力です。
+type GroupReadMembershipsInput struct {
 	GroupID int "arg:\"\" name:\"group-id\" help:\"所属ユーザーを確認するグループ ID。\""
-	factory GroupAPIFactory
-	runtime core.Runtime
 }
 
-func (c *GroupReadMembershipsCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadMemberships(context.Background(), c.GroupID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in GroupReadMembershipsInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type GroupUpdateMembershipsCommand struct {
-	GroupID int     "arg:\"\" name:\"group-id\" help:\"所属ユーザーを更新するグループ ID。\""
-	Request *string "help:\"ユーザー ID の JSON 配列を直接または @path.json で指定します。例: --request '[1,2,3]'\""
-	factory GroupAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in GroupReadMembershipsInput) Call(ctx context.Context, api GroupAPI, _ core.NoRequest) (any, error) {
+	return api.ReadMemberships(ctx, in.GroupID)
 }
 
-func (c *GroupUpdateMembershipsCommand) Run(ctx *kong.Context) error {
+// GroupUpdateMembershipsInput は UpdateMemberships の入力です。
+type GroupUpdateMembershipsInput struct {
+	GroupID                int "arg:\"\" name:\"group-id\" help:\"所属ユーザーを更新するグループ ID。\""
+	core.CustomRequestFlag "set:\"request_help=ユーザー ID の JSON 配列を直接または @path.json で指定します。例: --request '[1,2,3]'\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in GroupUpdateMembershipsInput) Request() (*[]int, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &[]int{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.UpdateMemberships(context.Background(), c.GroupID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in GroupUpdateMembershipsInput) Call(ctx context.Context, api GroupAPI, request *[]int) (any, error) {
+	return api.UpdateMemberships(ctx, in.GroupID, *request)
 }

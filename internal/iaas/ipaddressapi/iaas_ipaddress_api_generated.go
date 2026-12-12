@@ -6,16 +6,16 @@ package ipaddressapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/skr/internal/core"
 	zones "github.com/sacloud/skr/internal/iaas/zones"
 )
 
 type Commands struct {
-	List           ListCommand           "cmd:\"\" help:\"グローバル IP アドレスを指定したゾーンで一覧表示します。例: skr iaas-api ipaddress list --zone is1b\""
-	Read           ReadCommand           "cmd:\"\" help:\"指定したグローバル IP アドレスの情報を取得します。例: skr iaas-api ipaddress read --zone is1b --ip-address 192.0.2.1\""
-	UpdateHostName UpdateHostNameCommand "cmd:\"\" help:\"指定したグローバル IP アドレスの逆引きホスト名を変更します。成功時は出力しません。例: skr iaas-api ipaddress update-host-name --zone is1b --ip-address 192.0.2.1 --host-name www.example.com\""
+	List           core.Command[API, *ListRequest, ListInput]                     "cmd:\"\" help:\"グローバル IP アドレスを指定したゾーンで一覧表示します。例: skr iaas-api ipaddress list --zone is1b\""
+	Read           core.Command[API, *ReadRequest, ReadInput]                     "cmd:\"\" help:\"指定したグローバル IP アドレスの情報を取得します。例: skr iaas-api ipaddress read --zone is1b --ip-address 192.0.2.1\""
+	UpdateHostName core.Command[API, *UpdateHostNameRequest, UpdateHostNameInput] "cmd:\"\" help:\"指定したグローバル IP アドレスの逆引きホスト名を変更します。成功時は出力しません。例: skr iaas-api ipaddress update-host-name --zone is1b --ip-address 192.0.2.1 --host-name www.example.com\""
 }
 
 type API interface {
@@ -28,172 +28,140 @@ type APIFactory func() (API, error)
 
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.UpdateHostName.runtime = runtime
-	commands.UpdateHostName.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.UpdateHostName, runtime, factory)
 	return commands
 }
 
-type ListCommand struct {
-	Request *string "help:\"必須: Zone (ゾーン名)。--zone または ListRequest JSON を直接／@path.json で指定します。--request と個別フラグは併用できません。\""
-	Zone    *string "name:\"zone\" help:\"必須: 一覧を取得するゾーン名です。例: --zone is1b\""
-	factory APIFactory
-	runtime core.Runtime
+// ListInput は List の入力です。
+type ListInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)。--zone または ListRequest JSON を直接／@path.json で指定します。--request と個別フラグは併用できません。\""
+	Zone             *string "name:\"zone\" help:\"必須: 一覧を取得するゾーン名です。例: --zone is1b\""
 }
 
-func (c *ListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ListInput) Request() (*ListRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
 	request := &ListRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ReadCommand struct {
-	Request   *string "help:\"必須: Zone (ゾーン名) と IPAddress (対象の IP アドレス)。--zone と --ip-address、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
-	Zone      *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPAddress *string "name:\"ip-address\" help:\"必須: 参照するグローバル IP アドレスです。\""
-	factory   APIFactory
-	runtime   core.Runtime
+// Call は API を呼び出します。
+func (in ListInput) Call(ctx context.Context, api API, request *ListRequest) (any, error) {
+	return api.ListWithContext(ctx, request)
 }
 
-func (c *ReadCommand) Run(ctx *kong.Context) error {
+// ReadInput は Read の入力です。
+type ReadInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名) と IPAddress (対象の IP アドレス)。--zone と --ip-address、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
+	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPAddress        *string "name:\"ip-address\" help:\"必須: 参照するグローバル IP アドレスです。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ReadInput) Request() (*ReadRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.IPAddress != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.IPAddress != nil
 	request := &ReadRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.IPAddress == nil {
-			return fmt.Errorf("--ip-address が必要です")
+		if in.IPAddress == nil {
+			return nil, fmt.Errorf("--ip-address が必要です")
 		}
-		if c.IPAddress != nil {
-			request.IPAddress = *c.IPAddress
+		if in.IPAddress != nil {
+			request.IPAddress = *in.IPAddress
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type UpdateHostNameCommand struct {
-	Request   *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、IPAddress (対象の IP アドレス)。任意: HostName (--host-name、省略時は逆引きホスト名を空にします)、RetryMax と RetryInterval (JSON のみ、一時的な失敗時のリトライ回数と間隔)。--request と個別フラグは併用できません。\""
-	Zone      *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPAddress *string "name:\"ip-address\" help:\"必須: 逆引きホスト名を変更するグローバル IP アドレスです。\""
-	HostName  *string "name:\"host-name\" help:\"任意: 変更後の逆引きホスト名です。省略時は空にします。\""
-	factory   APIFactory
-	runtime   core.Runtime
+// Call は API を呼び出します。
+func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (any, error) {
+	return api.ReadWithContext(ctx, request)
 }
 
-func (c *UpdateHostNameCommand) Run(ctx *kong.Context) error {
+// UpdateHostNameInput は UpdateHostName の入力です。
+type UpdateHostNameInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPAddress (対象の IP アドレス)。任意: HostName (--host-name、省略時は逆引きホスト名を空にします)、RetryMax と RetryInterval (JSON のみ、一時的な失敗時のリトライ回数と間隔)。--request と個別フラグは併用できません。\""
+	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPAddress        *string "name:\"ip-address\" help:\"必須: 逆引きホスト名を変更するグローバル IP アドレスです。\""
+	HostName         *string "name:\"host-name\" help:\"任意: 変更後の逆引きホスト名です。省略時は空にします。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UpdateHostNameInput) Request() (*UpdateHostNameRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.IPAddress != nil
-	flagsSet = flagsSet || c.HostName != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.IPAddress != nil
+	flagsSet = flagsSet || in.HostName != nil
 	request := &UpdateHostNameRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.IPAddress == nil {
-			return fmt.Errorf("--ip-address が必要です")
+		if in.IPAddress == nil {
+			return nil, fmt.Errorf("--ip-address が必要です")
 		}
-		if c.IPAddress != nil {
-			request.IPAddress = *c.IPAddress
+		if in.IPAddress != nil {
+			request.IPAddress = *in.IPAddress
 		}
-		if c.HostName != nil {
-			request.HostName = *c.HostName
+		if in.HostName != nil {
+			request.HostName = *in.HostName
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.UpdateHostNameWithContext(context.Background(), request)
+	return request, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in UpdateHostNameInput) Call(ctx context.Context, api API, request *UpdateHostNameRequest) (any, error) {
+	return nil, api.UpdateHostNameWithContext(ctx, request)
 }

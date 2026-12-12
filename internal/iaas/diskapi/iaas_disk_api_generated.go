@@ -6,7 +6,7 @@ package diskapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	types "github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
@@ -14,11 +14,11 @@ import (
 )
 
 type Commands struct {
-	Find   FindCommand   "cmd:\"\" help:\"ディスクを指定したゾーンで検索して出力します。例: skr iaas-api disk find --zone is1b\""
-	Read   ReadCommand   "cmd:\"\" help:\"ディスクを読み取って出力します。例: skr iaas-api disk read --zone ZONE --id 123456789012\""
-	Create CreateCommand "cmd:\"\" help:\"ディスクを作成して出力します。基本項目はフラグ、複雑な値は --request JSON で指定します。例: skr iaas-api disk create --zone is1b --name DISK-NAME --disk-plan-id 4 --connection virtio --size-gb 20\""
-	Update UpdateCommand "cmd:\"\" help:\"ディスクを API リクエストで指定した値に更新して出力します。未指定項目は空の値として送信します。例: skr iaas-api disk update --zone ZONE --id 123456789012 --name UPDATED-DISK-NAME\""
-	Delete DeleteCommand "cmd:\"\" help:\"ディスクを削除します。サーバに接続中のディスクは削除できません。削除後は復旧できません。成功時は出力しません。例: skr iaas-api disk delete --zone ZONE --id 123456789012 --fail-if-not-found\""
+	Find   core.Command[API, *FindRequest, FindInput]     "cmd:\"\" help:\"ディスクを指定したゾーンで検索して出力します。例: skr iaas-api disk find --zone is1b\""
+	Read   core.Command[API, *ReadRequest, ReadInput]     "cmd:\"\" help:\"ディスクを読み取って出力します。例: skr iaas-api disk read --zone ZONE --id 123456789012\""
+	Create core.Command[API, *CreateRequest, CreateInput] "cmd:\"\" help:\"ディスクを作成して出力します。基本項目はフラグ、複雑な値は --request JSON で指定します。例: skr iaas-api disk create --zone is1b --name DISK-NAME --disk-plan-id 4 --connection virtio --size-gb 20\""
+	Update core.Command[API, *UpdateRequest, UpdateInput] "cmd:\"\" help:\"ディスクを API リクエストで指定した値に更新して出力します。未指定項目は空の値として送信します。例: skr iaas-api disk update --zone ZONE --id 123456789012 --name UPDATED-DISK-NAME\""
+	Delete core.Command[API, *DeleteRequest, DeleteInput] "cmd:\"\" help:\"ディスクを削除します。サーバに接続中のディスクは削除できません。削除後は復旧できません。成功時は出力しません。例: skr iaas-api disk delete --zone ZONE --id 123456789012 --fail-if-not-found\""
 }
 
 type API interface {
@@ -33,149 +33,121 @@ type APIFactory func() (API, error)
 
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.Find.runtime = runtime
-	commands.Find.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.Find, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type FindCommand struct {
-	Request *string   "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (単一ゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: skr iaas-api disk find --zone is1b --name example\""
-	Names   *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
-	Zone    *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
-	Tags    *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Count   *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From    *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
-	factory APIFactory
-	runtime core.Runtime
+// FindInput は Find の入力です。
+type FindInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: skr iaas-api disk find --zone is1b --name example\""
+	Names            *string   "name:\"name\" help:\"任意: 部分一致で検索する単一の名前。カンマを含めて1つの名前として扱います。API の名前検索条件に対応し、JSON では Names 配列で指定します。\""
+	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone is1b\""
+	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Count            *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From             *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
-func (c *FindCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FindInput) Request() (*FindRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Names != nil
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.Tags != nil
-	flagsSet = flagsSet || c.Count != nil
-	flagsSet = flagsSet || c.From != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Names != nil
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.Tags != nil
+	flagsSet = flagsSet || in.Count != nil
+	flagsSet = flagsSet || in.From != nil
 	request := &FindRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Names != nil {
-			request.Names = []string{*c.Names}
+		if in.Names != nil {
+			request.Names = []string{*in.Names}
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.Tags != nil {
-			value := types.Tags(*c.Tags)
+		if in.Tags != nil {
+			value := types.Tags(*in.Tags)
 			request.Tags = value
 		}
-		if c.Count != nil {
-			request.Count = *c.Count
+		if in.Count != nil {
+			request.Count = *in.Count
 		}
-		if c.From != nil {
-			request.From = *c.From
+		if in.From != nil {
+			request.From = *in.From
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.FindWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ReadCommand struct {
-	Request *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone    *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID      *int64  "name:\"id\" help:\"必須: ディスク ID (数値)。\""
-	factory APIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (any, error) {
+	return api.FindWithContext(ctx, request)
 }
 
-func (c *ReadCommand) Run(ctx *kong.Context) error {
+// ReadInput は Read の入力です。
+type ReadInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID               *int64  "name:\"id\" help:\"必須: ディスク ID (数値)。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ReadInput) Request() (*ReadRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.ID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.ID != nil
 	request := &ReadRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type CreateCommand struct {
-	Request                    *string   "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone、Name、DiskPlanID、Connection、SizeGB。個別フラグではこれらに加えて API のスカラー値と Tags を指定できます。DistantFrom (ID 配列) は JSON で指定します。Tags は JSON では文字列配列です。DiskPlanID、Connection、SizeGB は対象ゾーンで利用できる値を指定してください。OSType、EditParameter、NoWait は指定できません。コピー元アーカイブは SourceArchiveID で指定してください。例: --request @disk-create.json。JSON 例: {\\\"Zone\\\":\\\"ZONE\\\",\\\"Name\\\":\\\"DISK-NAME\\\",\\\"DiskPlanID\\\":4,\\\"Connection\\\":\\\"virtio\\\",\\\"SizeGB\\\":20,\\\"Tags\\\":[\\\"production\\\",\\\"web\\\"]}。\""
+// Call は API を呼び出します。
+func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (any, error) {
+	return api.ReadWithContext(ctx, request)
+}
+
+// CreateInput は Create の入力です。
+type CreateInput struct {
+	core.RequestFlag           "set:\"request_help=必須: Zone、Name、DiskPlanID、Connection、SizeGB。個別フラグではこれらに加えて API のスカラー値と Tags を指定できます。DistantFrom (ID 配列) は JSON で指定します。Tags は JSON では文字列配列です。DiskPlanID、Connection、SizeGB は対象ゾーンで利用できる値を指定してください。OSType、EditParameter、NoWait は指定できません。コピー元アーカイブは SourceArchiveID で指定してください。例: --request @disk-create.json。JSON 例: {\\\"Zone\\\":\\\"ZONE\\\",\\\"Name\\\":\\\"DISK-NAME\\\",\\\"DiskPlanID\\\":4,\\\"Connection\\\":\\\"virtio\\\",\\\"SizeGB\\\":20,\\\"Tags\\\":[\\\"production\\\",\\\"web\\\"]}。\""
 	Zone                       *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
 	Name                       *string   "name:\"name\" help:\"必須: ディスク名。\""
 	DiskPlanID                 *int64    "name:\"disk-plan-id\" help:\"必須: 対象ゾーンで利用できるディスクプラン ID (数値)。\""
@@ -190,264 +162,234 @@ type CreateCommand struct {
 	SourceDiskID               *int64    "name:\"source-disk-id\" help:\"任意: コピー元ディスクの ID (数値)。\""
 	SourceArchiveID            *int64    "name:\"source-archive-id\" help:\"任意: コピー元アーカイブの ID (数値)。\""
 	ServerID                   *int64    "name:\"server-id\" help:\"任意: 接続先サーバの ID (数値)。\""
-	factory                    APIFactory
-	runtime                    core.Runtime
 }
 
-func (c *CreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in CreateInput) Request() (*CreateRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.DiskPlanID != nil
-	flagsSet = flagsSet || c.Connection != nil
-	flagsSet = flagsSet || c.SizeGB != nil
-	flagsSet = flagsSet || c.Tags != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.IconID != nil
-	flagsSet = flagsSet || c.EncryptionAlgorithm != nil
-	flagsSet = flagsSet || c.KMSKeyID != nil
-	flagsSet = flagsSet || c.DedicatedStorageContractID != nil
-	flagsSet = flagsSet || c.SourceDiskID != nil
-	flagsSet = flagsSet || c.SourceArchiveID != nil
-	flagsSet = flagsSet || c.ServerID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.DiskPlanID != nil
+	flagsSet = flagsSet || in.Connection != nil
+	flagsSet = flagsSet || in.SizeGB != nil
+	flagsSet = flagsSet || in.Tags != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.IconID != nil
+	flagsSet = flagsSet || in.EncryptionAlgorithm != nil
+	flagsSet = flagsSet || in.KMSKeyID != nil
+	flagsSet = flagsSet || in.DedicatedStorageContractID != nil
+	flagsSet = flagsSet || in.SourceDiskID != nil
+	flagsSet = flagsSet || in.SourceArchiveID != nil
+	flagsSet = flagsSet || in.ServerID != nil
 	request := &CreateRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.DiskPlanID == nil {
-			return fmt.Errorf("--disk-plan-id が必要です")
+		if in.DiskPlanID == nil {
+			return nil, fmt.Errorf("--disk-plan-id が必要です")
 		}
-		if c.DiskPlanID != nil {
-			value := types.ID(*c.DiskPlanID)
+		if in.DiskPlanID != nil {
+			value := types.ID(*in.DiskPlanID)
 			request.DiskPlanID = value
 		}
-		if c.Connection == nil {
-			return fmt.Errorf("--connection が必要です")
+		if in.Connection == nil {
+			return nil, fmt.Errorf("--connection が必要です")
 		}
-		if c.Connection != nil {
-			value := types.EDiskConnection(*c.Connection)
+		if in.Connection != nil {
+			value := types.EDiskConnection(*in.Connection)
 			request.Connection = value
 		}
-		if c.SizeGB == nil {
-			return fmt.Errorf("--size-gb が必要です")
+		if in.SizeGB == nil {
+			return nil, fmt.Errorf("--size-gb が必要です")
 		}
-		if c.SizeGB != nil {
-			request.SizeGB = *c.SizeGB
+		if in.SizeGB != nil {
+			request.SizeGB = *in.SizeGB
 		}
-		if c.Tags != nil {
-			value := types.Tags(*c.Tags)
+		if in.Tags != nil {
+			value := types.Tags(*in.Tags)
 			request.Tags = value
 		}
-		if c.Description != nil {
-			request.Description = *c.Description
+		if in.Description != nil {
+			request.Description = *in.Description
 		}
-		if c.IconID != nil {
-			value := types.ID(*c.IconID)
+		if in.IconID != nil {
+			value := types.ID(*in.IconID)
 			request.IconID = value
 		}
-		if c.EncryptionAlgorithm != nil {
-			value := types.EDiskEncryptionAlgorithm(*c.EncryptionAlgorithm)
+		if in.EncryptionAlgorithm != nil {
+			value := types.EDiskEncryptionAlgorithm(*in.EncryptionAlgorithm)
 			request.EncryptionAlgorithm = value
 		}
-		if c.KMSKeyID != nil {
-			value := types.ID(*c.KMSKeyID)
+		if in.KMSKeyID != nil {
+			value := types.ID(*in.KMSKeyID)
 			request.KMSKeyID = value
 		}
-		if c.DedicatedStorageContractID != nil {
-			value := types.ID(*c.DedicatedStorageContractID)
+		if in.DedicatedStorageContractID != nil {
+			value := types.ID(*in.DedicatedStorageContractID)
 			request.DedicatedStorageContractID = value
 		}
-		if c.SourceDiskID != nil {
-			value := types.ID(*c.SourceDiskID)
+		if in.SourceDiskID != nil {
+			value := types.ID(*in.SourceDiskID)
 			request.SourceDiskID = value
 		}
-		if c.SourceArchiveID != nil {
-			value := types.ID(*c.SourceArchiveID)
+		if in.SourceArchiveID != nil {
+			value := types.ID(*in.SourceArchiveID)
 			request.SourceArchiveID = value
 		}
-		if c.ServerID != nil {
-			value := types.ID(*c.ServerID)
+		if in.ServerID != nil {
+			value := types.ID(*in.ServerID)
 			request.ServerID = value
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.CreateWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type UpdateCommand struct {
-	Request     *string   "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone、ID。Name、Description、Tags、IconID、Connection は個別フラグまたは JSON で指定します。省略した項目は API の更新リクエストどおりに扱われます。EditParameter と NoWait は指定できません。JSON 例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"UPDATED-DISK-NAME\\\"}'。Zone と ID は実際の値に置き換えます。\""
-	Zone        *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID          *int64    "name:\"id\" help:\"必須: 更新対象のディスク ID (数値)。\""
-	Name        *string   "name:\"name\" help:\"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。\""
-	Description *string   "name:\"description\" help:\"任意: 新しい説明 (最大512文字)。未指定時は空の値を API リクエストへ送信します。\""
-	Tags        *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。\" sep:\",\""
-	IconID      *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。未指定時は 0 を API リクエストへ送信します。\""
-	Connection  *string   "name:\"connection\" help:\"任意: 接続インターフェース。virtio または ide を指定します。未指定時は空の値を API リクエストへ送信します。\""
-	factory     APIFactory
-	runtime     core.Runtime
+// Call は API を呼び出します。
+func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest) (any, error) {
+	return api.CreateWithContext(ctx, request)
 }
 
-func (c *UpdateCommand) Run(ctx *kong.Context) error {
+// UpdateInput は Update の入力です。
+type UpdateInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone、ID。Name、Description、Tags、IconID、Connection は個別フラグまたは JSON で指定します。省略した項目は API の更新リクエストどおりに扱われます。EditParameter と NoWait は指定できません。JSON 例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"Name\\\":\\\"UPDATED-DISK-NAME\\\"}'。Zone と ID は実際の値に置き換えます。\""
+	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID               *int64    "name:\"id\" help:\"必須: 更新対象のディスク ID (数値)。\""
+	Name             *string   "name:\"name\" help:\"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。\""
+	Description      *string   "name:\"description\" help:\"任意: 新しい説明 (最大512文字)。未指定時は空の値を API リクエストへ送信します。\""
+	Tags             *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。\" sep:\",\""
+	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。未指定時は 0 を API リクエストへ送信します。\""
+	Connection       *string   "name:\"connection\" help:\"任意: 接続インターフェース。virtio または ide を指定します。未指定時は空の値を API リクエストへ送信します。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UpdateInput) Request() (*UpdateRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.ID != nil
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.Tags != nil
-	flagsSet = flagsSet || c.IconID != nil
-	flagsSet = flagsSet || c.Connection != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.ID != nil
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.Tags != nil
+	flagsSet = flagsSet || in.IconID != nil
+	flagsSet = flagsSet || in.Connection != nil
 	request := &UpdateRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
-		if c.Name != nil {
-			request.Name = c.Name
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
-		if c.Tags != nil {
-			value := types.Tags(*c.Tags)
+		if in.Tags != nil {
+			value := types.Tags(*in.Tags)
 			request.Tags = &value
 		}
-		if c.IconID != nil {
-			value := types.ID(*c.IconID)
+		if in.IconID != nil {
+			value := types.ID(*in.IconID)
 			request.IconID = &value
 		}
-		if c.Connection != nil {
-			value := types.EDiskConnection(*c.Connection)
+		if in.Connection != nil {
+			value := types.EDiskConnection(*in.Connection)
 			request.Connection = &value
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.UpdateWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type DeleteCommand struct {
-	Request        *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。FailIfNotFound は任意です。サーバ接続中のディスクは削除できません。削除後は復旧できないため、対象 ID と接続状態を確認してください。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
-	Zone           *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID             *int64  "name:\"id\" help:\"必須: 削除対象のディスク ID (数値)。\""
-	FailIfNotFound *bool   "name:\"fail-if-not-found\" help:\"任意: 対象ディスクが見つからない場合にエラーにします。\""
-	factory        APIFactory
-	runtime        core.Runtime
+// Call は API を呼び出します。
+func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest) (any, error) {
+	return api.UpdateWithContext(ctx, request)
 }
 
-func (c *DeleteCommand) Run(ctx *kong.Context) error {
+// DeleteInput は Delete の入力です。
+type DeleteInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。FailIfNotFound は任意です。サーバ接続中のディスクは削除できません。削除後は復旧できないため、対象 ID と接続状態を確認してください。例: --request='{\\\"Zone\\\":\\\"ZONE\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
+	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID               *int64  "name:\"id\" help:\"必須: 削除対象のディスク ID (数値)。\""
+	FailIfNotFound   *bool   "name:\"fail-if-not-found\" help:\"任意: 対象ディスクが見つからない場合にエラーにします。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in DeleteInput) Request() (*DeleteRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.ID != nil
-	flagsSet = flagsSet || c.FailIfNotFound != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.ID != nil
+	flagsSet = flagsSet || in.FailIfNotFound != nil
 	request := &DeleteRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
-		if c.FailIfNotFound != nil {
-			request.FailIfNotFound = *c.FailIfNotFound
+		if in.FailIfNotFound != nil {
+			request.FailIfNotFound = *in.FailIfNotFound
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.DeleteWithContext(context.Background(), request)
+	return request, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in DeleteInput) Call(ctx context.Context, api API, request *DeleteRequest) (any, error) {
+	return nil, api.DeleteWithContext(ctx, request)
 }

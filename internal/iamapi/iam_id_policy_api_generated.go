@@ -6,14 +6,14 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type IDPolicyCommands struct {
-	ReadOrganization   IDPolicyReadOrganizationCommand   "cmd:\"\" name:\"read-organization-id-policy\" help:\"組織の ID ポリシーを参照します。\""
-	UpdateOrganization IDPolicyUpdateOrganizationCommand "cmd:\"\" name:\"update-organization-id-policy\" help:\"組織の ID ポリシー全体を置き換えます。変更前に read-organization で現在の設定を保存してください。\""
+	ReadOrganization   core.Command[IDPolicyAPI, core.NoRequest, IDPolicyReadOrganizationInput]   "cmd:\"\" name:\"read-organization-id-policy\" help:\"組織の ID ポリシーを参照します。\""
+	UpdateOrganization core.Command[IDPolicyAPI, *[]v1.IdPolicy, IDPolicyUpdateOrganizationInput] "cmd:\"\" name:\"update-organization-id-policy\" help:\"組織の ID ポリシー全体を置き換えます。変更前に read-organization で現在の設定を保存してください。\""
 }
 
 type IDPolicyAPI interface {
@@ -25,68 +25,45 @@ type IDPolicyAPIFactory func() (IDPolicyAPI, error)
 
 func NewIDPolicyCommands(runtime core.Runtime, factory IDPolicyAPIFactory) IDPolicyCommands {
 	var commands IDPolicyCommands
-	commands.ReadOrganization.runtime = runtime
-	commands.ReadOrganization.factory = factory
-	commands.UpdateOrganization.runtime = runtime
-	commands.UpdateOrganization.factory = factory
+	core.Bind(&commands.ReadOrganization, runtime, factory)
+	core.Bind(&commands.UpdateOrganization, runtime, factory)
 	return commands
 }
 
-type IDPolicyReadOrganizationCommand struct {
-	factory IDPolicyAPIFactory
-	runtime core.Runtime
+// IDPolicyReadOrganizationInput は ReadOrganization の入力です。
+type IDPolicyReadOrganizationInput struct {
 }
 
-func (c *IDPolicyReadOrganizationCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadOrganizationIdPolicy(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in IDPolicyReadOrganizationInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type IDPolicyUpdateOrganizationCommand struct {
-	Request *string "help:\"組織の ID ポリシー全体を表す JSON 配列。直接指定するか @path.json で読み込みます。既存設定全体を置き換えるため、更新前に read-organization で確認してください。\""
-	factory IDPolicyAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in IDPolicyReadOrganizationInput) Call(ctx context.Context, api IDPolicyAPI, _ core.NoRequest) (any, error) {
+	return api.ReadOrganizationIdPolicy(ctx)
 }
 
-func (c *IDPolicyUpdateOrganizationCommand) Run(ctx *kong.Context) error {
+// IDPolicyUpdateOrganizationInput は UpdateOrganization の入力です。
+type IDPolicyUpdateOrganizationInput struct {
+	core.CustomRequestFlag "set:\"request_help=組織の ID ポリシー全体を表す JSON 配列。直接指定するか @path.json で読み込みます。既存設定全体を置き換えるため、更新前に read-organization で確認してください。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in IDPolicyUpdateOrganizationInput) Request() (*[]v1.IdPolicy, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &[]v1.IdPolicy{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.UpdateOrganizationIdPolicy(context.Background(), *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in IDPolicyUpdateOrganizationInput) Call(ctx context.Context, api IDPolicyAPI, request *[]v1.IdPolicy) (any, error) {
+	return api.UpdateOrganizationIdPolicy(ctx, *request)
 }

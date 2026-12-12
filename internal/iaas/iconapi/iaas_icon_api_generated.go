@@ -6,18 +6,18 @@ package iconapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	types "github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type Commands struct {
-	Find   FindCommand   "cmd:\"\" help:\"アイコンを検索して出力します。Names、Tags、Scope、Sort は --request JSON で指定できます。条件を省略すると一覧を取得します。例: skr iaas-api icon find --request @icon-find.json\""
-	Read   ReadCommand   "cmd:\"\" help:\"ID を指定してアイコンを読み取って出力します。例: skr iaas-api icon read --id 123456789012\""
-	Create CreateCommand "cmd:\"\" help:\"画像ファイルからアイコンを作成して出力します。例: skr iaas-api icon create --name example --image-file ./icon.png\""
-	Update UpdateCommand "cmd:\"\" help:\"アイコンを API リクエストの内容で更新して出力します。未指定項目は空の値として送信します。例: skr iaas-api icon update --id 123456789012 --name updated\""
-	Delete DeleteCommand "cmd:\"\" help:\"アイコンを削除します。成功時は出力しません。例: skr iaas-api icon delete --id 123456789012\""
+	Find   FindCommand                                    "cmd:\"\" help:\"アイコンを検索して出力します。Names、Tags、Scope、Sort は --request JSON で指定できます。条件を省略すると一覧を取得します。例: skr iaas-api icon find --request @icon-find.json\""
+	Read   core.Command[API, *ReadRequest, ReadInput]     "cmd:\"\" help:\"ID を指定してアイコンを読み取って出力します。例: skr iaas-api icon read --id 123456789012\""
+	Create CreateCommand                                  "cmd:\"\" help:\"画像ファイルからアイコンを作成して出力します。例: skr iaas-api icon create --name example --image-file ./icon.png\""
+	Update UpdateCommand                                  "cmd:\"\" help:\"アイコンを API リクエストの内容で更新して出力します。未指定項目は空の値として送信します。例: skr iaas-api icon update --id 123456789012 --name updated\""
+	Delete core.Command[API, *DeleteRequest, DeleteInput] "cmd:\"\" help:\"アイコンを削除します。成功時は出力しません。例: skr iaas-api icon delete --id 123456789012\""
 }
 
 type API interface {
@@ -34,105 +34,86 @@ func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
 	commands.Find.runtime = runtime
 	commands.Find.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
+	core.Bind(&commands.Read, runtime, factory)
 	commands.Create.runtime = runtime
 	commands.Create.factory = factory
 	commands.Update.runtime = runtime
 	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type ReadCommand struct {
-	Request *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: ID (数値)。例: --request='{\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	ID      *int64  "name:\"id\" help:\"必須: 読み取るアイコンの ID (数値)。\""
-	factory APIFactory
-	runtime core.Runtime
+// ReadInput は Read の入力です。
+type ReadInput struct {
+	core.RequestFlag "set:\"request_help=必須: ID (数値)。例: --request='{\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	ID               *int64 "name:\"id\" help:\"必須: 読み取るアイコンの ID (数値)。\""
 }
 
-func (c *ReadCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ReadInput) Request() (*ReadRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.ID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.ID != nil
 	request := &ReadRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type DeleteCommand struct {
-	Request        *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: ID (数値)。FailIfNotFound は任意です。例: --request='{\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
-	ID             *int64  "name:\"id\" help:\"必須: 削除するアイコンの ID (数値)。\""
-	FailIfNotFound *bool   "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします。\""
-	factory        APIFactory
-	runtime        core.Runtime
+// Call は API を呼び出します。
+func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (any, error) {
+	return api.ReadWithContext(ctx, request)
 }
 
-func (c *DeleteCommand) Run(ctx *kong.Context) error {
+// DeleteInput は Delete の入力です。
+type DeleteInput struct {
+	core.RequestFlag "set:\"request_help=必須: ID (数値)。FailIfNotFound は任意です。例: --request='{\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
+	ID               *int64 "name:\"id\" help:\"必須: 削除するアイコンの ID (数値)。\""
+	FailIfNotFound   *bool  "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in DeleteInput) Request() (*DeleteRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.ID != nil
-	flagsSet = flagsSet || c.FailIfNotFound != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.ID != nil
+	flagsSet = flagsSet || in.FailIfNotFound != nil
 	request := &DeleteRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
-		if c.FailIfNotFound != nil {
-			request.FailIfNotFound = *c.FailIfNotFound
+		if in.FailIfNotFound != nil {
+			request.FailIfNotFound = *in.FailIfNotFound
 		}
 	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.DeleteWithContext(context.Background(), request)
+	return request, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in DeleteInput) Call(ctx context.Context, api API, request *DeleteRequest) (any, error) {
+	return nil, api.DeleteWithContext(ctx, request)
 }

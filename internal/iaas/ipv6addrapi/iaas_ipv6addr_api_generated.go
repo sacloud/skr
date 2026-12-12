@@ -6,18 +6,18 @@ package ipv6addrapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/skr/internal/core"
 	zones "github.com/sacloud/skr/internal/iaas/zones"
 )
 
 type Commands struct {
-	Find   FindCommand   "cmd:\"\" help:\"IPv6 アドレスを指定したゾーンで検索して出力します。例: skr iaas-api ipv6addr find --zone is1b\""
-	Create CreateCommand "cmd:\"\" help:\"IPv6 プレフィクス内のアドレスに逆引きホスト名を登録して出力します。例: skr iaas-api ipv6addr create --zone is1b --ipv6-addr 2001:db8::1 --host-name www.example.com\""
-	Read   ReadCommand   "cmd:\"\" help:\"指定した IPv6 アドレスの情報を取得します。例: skr iaas-api ipv6addr read --zone is1b --ipv6-addr 2001:db8::1\""
-	Update UpdateCommand "cmd:\"\" help:\"指定した IPv6 アドレスの逆引きホスト名を変更して出力します。例: skr iaas-api ipv6addr update --zone is1b --ipv6-addr 2001:db8::1 --host-name www.example.com\""
-	Delete DeleteCommand "cmd:\"\" help:\"指定した IPv6 アドレスの逆引きホスト名の登録を解除します。成功時は出力しません。例: skr iaas-api ipv6addr delete --zone is1b --ipv6-addr 2001:db8::1\""
+	Find   core.Command[API, *FindRequest, FindInput]     "cmd:\"\" help:\"IPv6 アドレスを指定したゾーンで検索して出力します。例: skr iaas-api ipv6addr find --zone is1b\""
+	Create core.Command[API, *CreateRequest, CreateInput] "cmd:\"\" help:\"IPv6 プレフィクス内のアドレスに逆引きホスト名を登録して出力します。例: skr iaas-api ipv6addr create --zone is1b --ipv6-addr 2001:db8::1 --host-name www.example.com\""
+	Read   core.Command[API, *ReadRequest, ReadInput]     "cmd:\"\" help:\"指定した IPv6 アドレスの情報を取得します。例: skr iaas-api ipv6addr read --zone is1b --ipv6-addr 2001:db8::1\""
+	Update core.Command[API, *UpdateRequest, UpdateInput] "cmd:\"\" help:\"指定した IPv6 アドレスの逆引きホスト名を変更して出力します。例: skr iaas-api ipv6addr update --zone is1b --ipv6-addr 2001:db8::1 --host-name www.example.com\""
+	Delete core.Command[API, *DeleteRequest, DeleteInput] "cmd:\"\" help:\"指定した IPv6 アドレスの逆引きホスト名の登録を解除します。成功時は出力しません。例: skr iaas-api ipv6addr delete --zone is1b --ipv6-addr 2001:db8::1\""
 }
 
 type API interface {
@@ -32,311 +32,253 @@ type APIFactory func() (API, error)
 
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.Find.runtime = runtime
-	commands.Find.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.Find, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type FindCommand struct {
-	Request *string "help:\"任意: FindRequest JSON を直接または @path.json で指定します。Sort、および接続先スイッチやホスト名での絞り込み (SwitchIDs、HostNames、IPv6Addresses) は JSON、Count と From は個別フラグで指定できます。省略時はゾーン内の IPv6 アドレスを一覧します。--request と個別フラグは併用できません。\""
-	Zone    *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
-	Count   *int    "name:\"count\" help:\"任意: 取得件数です。\""
-	From    *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
-	factory APIFactory
-	runtime core.Runtime
+// FindInput は Find の入力です。
+type FindInput struct {
+	core.RequestFlag "set:\"request_help=任意: FindRequest JSON を直接または @path.json で指定します。Sort、および接続先スイッチやホスト名での絞り込み (SwitchIDs、HostNames、IPv6Addresses) は JSON、Count と From は個別フラグで指定できます。省略時はゾーン内の IPv6 アドレスを一覧します。--request と個別フラグは併用できません。\""
+	Zone             *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
+	Count            *int    "name:\"count\" help:\"任意: 取得件数です。\""
+	From             *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
 }
 
-func (c *FindCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FindInput) Request() (*FindRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.Count != nil
-	flagsSet = flagsSet || c.From != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.Count != nil
+	flagsSet = flagsSet || in.From != nil
 	request := &FindRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.Count != nil {
-			request.Count = *c.Count
+		if in.Count != nil {
+			request.Count = *in.Count
 		}
-		if c.From != nil {
-			request.From = *c.From
+		if in.From != nil {
+			request.From = *in.From
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.FindWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type CreateCommand struct {
-	Request  *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、IPv6Addr (登録する IPv6 アドレス)、HostName (逆引きホスト名)。--request と個別フラグは併用できません。\""
-	Zone     *string "name:\"zone\" help:\"必須: 作成先のゾーン名です。\""
-	IPv6Addr *string "name:\"ipv6-addr\" help:\"必須: 登録する IPv6 アドレスです。有効化済みの IPv6 ネットワークのプレフィクス内を指定します。\""
-	HostName *string "name:\"host-name\" help:\"必須: 逆引きホスト名です。\""
-	factory  APIFactory
-	runtime  core.Runtime
+// Call は API を呼び出します。
+func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (any, error) {
+	return api.FindWithContext(ctx, request)
 }
 
-func (c *CreateCommand) Run(ctx *kong.Context) error {
+// CreateInput は Create の入力です。
+type CreateInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPv6Addr (登録する IPv6 アドレス)、HostName (逆引きホスト名)。--request と個別フラグは併用できません。\""
+	Zone             *string "name:\"zone\" help:\"必須: 作成先のゾーン名です。\""
+	IPv6Addr         *string "name:\"ipv6-addr\" help:\"必須: 登録する IPv6 アドレスです。有効化済みの IPv6 ネットワークのプレフィクス内を指定します。\""
+	HostName         *string "name:\"host-name\" help:\"必須: 逆引きホスト名です。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in CreateInput) Request() (*CreateRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.IPv6Addr != nil
-	flagsSet = flagsSet || c.HostName != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.IPv6Addr != nil
+	flagsSet = flagsSet || in.HostName != nil
 	request := &CreateRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.IPv6Addr == nil {
-			return fmt.Errorf("--ipv6-addr が必要です")
+		if in.IPv6Addr == nil {
+			return nil, fmt.Errorf("--ipv6-addr が必要です")
 		}
-		if c.IPv6Addr != nil {
-			request.IPv6Addr = *c.IPv6Addr
+		if in.IPv6Addr != nil {
+			request.IPv6Addr = *in.IPv6Addr
 		}
-		if c.HostName == nil {
-			return fmt.Errorf("--host-name が必要です")
+		if in.HostName == nil {
+			return nil, fmt.Errorf("--host-name が必要です")
 		}
-		if c.HostName != nil {
-			request.HostName = *c.HostName
+		if in.HostName != nil {
+			request.HostName = *in.HostName
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.CreateWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ReadCommand struct {
-	Request  *string "help:\"必須: Zone (ゾーン名) と IPv6Addr (対象の IPv6 アドレス)。--zone と --ipv6-addr、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
-	Zone     *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPv6Addr *string "name:\"ipv6-addr\" help:\"必須: 参照する IPv6 アドレスです。\""
-	factory  APIFactory
-	runtime  core.Runtime
+// Call は API を呼び出します。
+func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest) (any, error) {
+	return api.CreateWithContext(ctx, request)
 }
 
-func (c *ReadCommand) Run(ctx *kong.Context) error {
+// ReadInput は Read の入力です。
+type ReadInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名) と IPv6Addr (対象の IPv6 アドレス)。--zone と --ipv6-addr、または ReadRequest JSON を直接／@path.json で指定します。個別フラグと --request は併用できません。\""
+	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPv6Addr         *string "name:\"ipv6-addr\" help:\"必須: 参照する IPv6 アドレスです。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ReadInput) Request() (*ReadRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.IPv6Addr != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.IPv6Addr != nil
 	request := &ReadRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.IPv6Addr == nil {
-			return fmt.Errorf("--ipv6-addr が必要です")
+		if in.IPv6Addr == nil {
+			return nil, fmt.Errorf("--ipv6-addr が必要です")
 		}
-		if c.IPv6Addr != nil {
-			request.IPv6Addr = *c.IPv6Addr
+		if in.IPv6Addr != nil {
+			request.IPv6Addr = *in.IPv6Addr
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type UpdateCommand struct {
-	Request  *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、IPv6Addr (対象の IPv6 アドレス)、HostName (変更後の逆引きホスト名)。--request と個別フラグは併用できません。\""
-	Zone     *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPv6Addr *string "name:\"ipv6-addr\" help:\"必須: 変更する IPv6 アドレスです。\""
-	HostName *string "name:\"host-name\" help:\"必須: 変更後の逆引きホスト名です。\""
-	factory  APIFactory
-	runtime  core.Runtime
+// Call は API を呼び出します。
+func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (any, error) {
+	return api.ReadWithContext(ctx, request)
 }
 
-func (c *UpdateCommand) Run(ctx *kong.Context) error {
+// UpdateInput は Update の入力です。
+type UpdateInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPv6Addr (対象の IPv6 アドレス)、HostName (変更後の逆引きホスト名)。--request と個別フラグは併用できません。\""
+	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPv6Addr         *string "name:\"ipv6-addr\" help:\"必須: 変更する IPv6 アドレスです。\""
+	HostName         *string "name:\"host-name\" help:\"必須: 変更後の逆引きホスト名です。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UpdateInput) Request() (*UpdateRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.IPv6Addr != nil
-	flagsSet = flagsSet || c.HostName != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.IPv6Addr != nil
+	flagsSet = flagsSet || in.HostName != nil
 	request := &UpdateRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.IPv6Addr == nil {
-			return fmt.Errorf("--ipv6-addr が必要です")
+		if in.IPv6Addr == nil {
+			return nil, fmt.Errorf("--ipv6-addr が必要です")
 		}
-		if c.IPv6Addr != nil {
-			request.IPv6Addr = *c.IPv6Addr
+		if in.IPv6Addr != nil {
+			request.IPv6Addr = *in.IPv6Addr
 		}
-		if c.HostName == nil {
-			return fmt.Errorf("--host-name が必要です")
+		if in.HostName == nil {
+			return nil, fmt.Errorf("--host-name が必要です")
 		}
-		if c.HostName != nil {
-			request.HostName = *c.HostName
+		if in.HostName != nil {
+			request.HostName = *in.HostName
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.UpdateWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type DeleteCommand struct {
-	Request  *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、IPv6Addr (解除する IPv6 アドレス)。任意: FailIfNotFound (真偽値、対象が見つからない場合にエラーにします)。--request と個別フラグは併用できません。\""
-	Zone     *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
-	IPv6Addr *string "name:\"ipv6-addr\" help:\"必須: 解除する IPv6 アドレスです。\""
-	factory  APIFactory
-	runtime  core.Runtime
+// Call は API を呼び出します。
+func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest) (any, error) {
+	return api.UpdateWithContext(ctx, request)
 }
 
-func (c *DeleteCommand) Run(ctx *kong.Context) error {
+// DeleteInput は Delete の入力です。
+type DeleteInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、IPv6Addr (解除する IPv6 アドレス)。任意: FailIfNotFound (真偽値、対象が見つからない場合にエラーにします)。--request と個別フラグは併用できません。\""
+	Zone             *string "name:\"zone\" help:\"必須: 対象のゾーン名です。\""
+	IPv6Addr         *string "name:\"ipv6-addr\" help:\"必須: 解除する IPv6 アドレスです。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in DeleteInput) Request() (*DeleteRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.IPv6Addr != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.IPv6Addr != nil
 	request := &DeleteRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.IPv6Addr == nil {
-			return fmt.Errorf("--ipv6-addr が必要です")
+		if in.IPv6Addr == nil {
+			return nil, fmt.Errorf("--ipv6-addr が必要です")
 		}
-		if c.IPv6Addr != nil {
-			request.IPv6Addr = *c.IPv6Addr
+		if in.IPv6Addr != nil {
+			request.IPv6Addr = *in.IPv6Addr
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.DeleteWithContext(context.Background(), request)
+	return request, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in DeleteInput) Call(ctx context.Context, api API, request *DeleteRequest) (any, error) {
+	return nil, api.DeleteWithContext(ctx, request)
 }

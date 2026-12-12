@@ -5,15 +5,14 @@ package monitoringsuiteapi
 
 import (
 	"context"
-	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type PublisherCommands struct {
-	List PublisherListCommand "cmd:\"\" name:\"list-publishers\" help:\"Publisher を一覧表示します。Publisher はモニタリングスイートにデータを転送する送信元の種類です。\""
-	Read PublisherReadCommand "cmd:\"\" name:\"read-publisher\" help:\"Publisher コードを指定して Publisher を読み取ります。\""
+	List core.Command[PublisherAPI, core.NoRequest, PublisherListInput] "cmd:\"\" name:\"list-publishers\" help:\"Publisher を一覧表示します。Publisher はモニタリングスイートにデータを転送する送信元の種類です。\""
+	Read core.Command[PublisherAPI, core.NoRequest, PublisherReadInput] "cmd:\"\" name:\"read-publisher\" help:\"Publisher コードを指定して Publisher を読み取ります。\""
 }
 
 type PublisherAPI interface {
@@ -25,58 +24,38 @@ type PublisherAPIFactory func() (PublisherAPI, error)
 
 func NewPublisherCommands(runtime core.Runtime, factory PublisherAPIFactory) PublisherCommands {
 	var commands PublisherCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
 	return commands
 }
 
-type PublisherListCommand struct {
-	Count   *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From    *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory PublisherAPIFactory
-	runtime core.Runtime
+// PublisherListInput は List の入力です。
+type PublisherListInput struct {
+	Count *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
 }
 
-func (c *PublisherListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PublisherListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type PublisherReadCommand struct {
-	Code    string "arg:\"\" name:\"code\" help:\"読み取る Publisher のコード。list-publishers の出力にある Code。\""
-	factory PublisherAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in PublisherListInput) Call(ctx context.Context, api PublisherAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx, in.Count, in.From)
 }
 
-func (c *PublisherReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.Code)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// PublisherReadInput は Read の入力です。
+type PublisherReadInput struct {
+	Code string "arg:\"\" name:\"code\" help:\"読み取る Publisher のコード。list-publishers の出力にある Code。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PublisherReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in PublisherReadInput) Call(ctx context.Context, api PublisherAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.Code)
 }

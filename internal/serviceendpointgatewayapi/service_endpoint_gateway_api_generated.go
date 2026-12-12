@@ -6,23 +6,23 @@ package serviceendpointgatewayapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/service-endpoint-gateway/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type ApplianceCommands struct {
-	List            ApplianceListCommand            "cmd:\"\" name:\"list-service-endpoint-gateways\" help:\"サービスエンドポイントゲートウェイを一覧表示します。\""
-	Read            ApplianceReadCommand            "cmd:\"\" name:\"read-service-endpoint-gateway\" help:\"ID を指定してサービスエンドポイントゲートウェイを読み取ります。\""
-	Create          ApplianceCreateCommand          "cmd:\"\" name:\"create-service-endpoint-gateway\" help:\"スイッチにサービスエンドポイントゲートウェイを作成します。サービスエンドポイントゲートウェイはスイッチ単体でのみ利用でき、ルータ＋スイッチでは作成できません。1 つのスイッチに対して複数のサービスエンドポイントゲートウェイを作成することはできません。作成には接続先スイッチ ID とゲートウェイに割り当てるサブネットマスク長が必要です。--request は Appliance.Remark に Switch.ID、Network.NetworkMaskLen、Servers[].IPAddress を指定する JSON を受け付け、Class と Plan は自動設定されます。--request と個別フラグは併用できません。\""
-	Update          ApplianceUpdateCommand          "cmd:\"\" name:\"update-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの接続先マネージドサービス設定を更新します。Settings は全体置換です。既存の設定を維持したい項目は JSON に再指定してください。EnabledServices には接続先マネージドサービスを Type と Config で指定します (Type: ObjectStorage、ContainerRegistry、MonitoringSuite、AppRunDedicatedControlPlane など)。MonitoringSuite と DNSForwarding の Enabled は True または False です。設定の反映は apply-service-endpoint-gateway-config で行います。\""
-	Apply           ApplianceApplyCommand           "cmd:\"\" name:\"apply-service-endpoint-gateway-config\" help:\"update で変更した設定をサービスエンドポイントゲートウェイへ反映します。接続先マネージドサービスの変更時、ゲートウェイ経由の通信が一時的に中断することがあります。\""
-	Delete          ApplianceDeleteCommand          "cmd:\"\" name:\"delete-service-endpoint-gateway\" help:\"ID を指定してサービスエンドポイントゲートウェイを削除します。削除前に対象 ID を確認してください。\""
-	ReadInterface   ApplianceReadInterfaceCommand   "cmd:\"\" name:\"read-service-endpoint-gateway-interface\" help:\"サービスエンドポイントゲートウェイのインターフェース情報を取得します。ゲートウェイの IPv4 アドレスは、利用するサーバーの DNS 設定に使います。\""
-	ReadPowerStatus ApplianceReadPowerStatusCommand "cmd:\"\" name:\"read-service-endpoint-gateway-power-status\" help:\"サービスエンドポイントゲートウェイの電源状態を取得します。\""
-	PowerOn         AppliancePowerOnCommand         "cmd:\"\" name:\"power-on-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの電源を投入します。作成直後は起動処理が行われていることがあります。\""
-	Shutdown        ApplianceShutdownCommand        "cmd:\"\" name:\"power-off-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの電源を停止します。ゲートウェイ経由の通信が停止します。\""
-	Reset           ApplianceResetCommand           "cmd:\"\" name:\"reset-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの電源を再起動します。ゲートウェイ経由の通信が一時的に中断します。\""
+	List            core.Command[ApplianceAPI, core.NoRequest, ApplianceListInput]                                           "cmd:\"\" name:\"list-service-endpoint-gateways\" help:\"サービスエンドポイントゲートウェイを一覧表示します。\""
+	Read            core.Command[ApplianceAPI, core.NoRequest, ApplianceReadInput]                                           "cmd:\"\" name:\"read-service-endpoint-gateway\" help:\"ID を指定してサービスエンドポイントゲートウェイを読み取ります。\""
+	Create          ApplianceCreateCommand                                                                                   "cmd:\"\" name:\"create-service-endpoint-gateway\" help:\"スイッチにサービスエンドポイントゲートウェイを作成します。サービスエンドポイントゲートウェイはスイッチ単体でのみ利用でき、ルータ＋スイッチでは作成できません。1 つのスイッチに対して複数のサービスエンドポイントゲートウェイを作成することはできません。作成には接続先スイッチ ID とゲートウェイに割り当てるサブネットマスク長が必要です。--request は Appliance.Remark に Switch.ID、Network.NetworkMaskLen、Servers[].IPAddress を指定する JSON を受け付け、Class と Plan は自動設定されます。--request と個別フラグは併用できません。\""
+	Update          core.Command[ApplianceAPI, *v1.ModelsApplianceUpdateServiceEndpointGatewayRequest, ApplianceUpdateInput] "cmd:\"\" name:\"update-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの接続先マネージドサービス設定を更新します。Settings は全体置換です。既存の設定を維持したい項目は JSON に再指定してください。EnabledServices には接続先マネージドサービスを Type と Config で指定します (Type: ObjectStorage、ContainerRegistry、MonitoringSuite、AppRunDedicatedControlPlane など)。MonitoringSuite と DNSForwarding の Enabled は True または False です。設定の反映は apply-service-endpoint-gateway-config で行います。\""
+	Apply           core.Command[ApplianceAPI, core.NoRequest, ApplianceApplyInput]                                          "cmd:\"\" name:\"apply-service-endpoint-gateway-config\" help:\"update で変更した設定をサービスエンドポイントゲートウェイへ反映します。接続先マネージドサービスの変更時、ゲートウェイ経由の通信が一時的に中断することがあります。\""
+	Delete          core.Command[ApplianceAPI, core.NoRequest, ApplianceDeleteInput]                                         "cmd:\"\" name:\"delete-service-endpoint-gateway\" help:\"ID を指定してサービスエンドポイントゲートウェイを削除します。削除前に対象 ID を確認してください。\""
+	ReadInterface   core.Command[ApplianceAPI, core.NoRequest, ApplianceReadInterfaceInput]                                  "cmd:\"\" name:\"read-service-endpoint-gateway-interface\" help:\"サービスエンドポイントゲートウェイのインターフェース情報を取得します。ゲートウェイの IPv4 アドレスは、利用するサーバーの DNS 設定に使います。\""
+	ReadPowerStatus core.Command[ApplianceAPI, core.NoRequest, ApplianceReadPowerStatusInput]                                "cmd:\"\" name:\"read-service-endpoint-gateway-power-status\" help:\"サービスエンドポイントゲートウェイの電源状態を取得します。\""
+	PowerOn         core.Command[ApplianceAPI, core.NoRequest, AppliancePowerOnInput]                                        "cmd:\"\" name:\"power-on-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの電源を投入します。作成直後は起動処理が行われていることがあります。\""
+	Shutdown        core.Command[ApplianceAPI, core.NoRequest, ApplianceShutdownInput]                                       "cmd:\"\" name:\"power-off-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの電源を停止します。ゲートウェイ経由の通信が停止します。\""
+	Reset           core.Command[ApplianceAPI, core.NoRequest, ApplianceResetInput]                                          "cmd:\"\" name:\"reset-service-endpoint-gateway\" help:\"サービスエンドポイントゲートウェイの電源を再起動します。ゲートウェイ経由の通信が一時的に中断します。\""
 }
 
 type ApplianceAPI interface {
@@ -43,252 +43,177 @@ type ApplianceAPIFactory func() (ApplianceAPI, error)
 
 func NewApplianceCommands(runtime core.Runtime, factory ApplianceAPIFactory) ApplianceCommands {
 	var commands ApplianceCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
 	commands.Create.runtime = runtime
 	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Apply.runtime = runtime
-	commands.Apply.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.ReadInterface.runtime = runtime
-	commands.ReadInterface.factory = factory
-	commands.ReadPowerStatus.runtime = runtime
-	commands.ReadPowerStatus.factory = factory
-	commands.PowerOn.runtime = runtime
-	commands.PowerOn.factory = factory
-	commands.Shutdown.runtime = runtime
-	commands.Shutdown.factory = factory
-	commands.Reset.runtime = runtime
-	commands.Reset.factory = factory
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Apply, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.ReadInterface, runtime, factory)
+	core.Bind(&commands.ReadPowerStatus, runtime, factory)
+	core.Bind(&commands.PowerOn, runtime, factory)
+	core.Bind(&commands.Shutdown, runtime, factory)
+	core.Bind(&commands.Reset, runtime, factory)
 	return commands
 }
 
-type ApplianceListCommand struct {
-	factory ApplianceAPIFactory
-	runtime core.Runtime
+// ApplianceListInput は List の入力です。
+type ApplianceListInput struct {
 }
 
-func (c *ApplianceListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplianceListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type ApplianceReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"list-service-endpoint-gateways の出力にあるサービスエンドポイントゲートウェイのリソース ID。\""
-	factory ApplianceAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ApplianceListInput) Call(ctx context.Context, api ApplianceAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx)
 }
 
-func (c *ApplianceReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// ApplianceReadInput は Read の入力です。
+type ApplianceReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"list-service-endpoint-gateways の出力にあるサービスエンドポイントゲートウェイのリソース ID。\""
 }
 
-type ApplianceUpdateCommand struct {
-	ID      string  "arg:\"\" name:\"id\" help:\"更新するサービスエンドポイントゲートウェイのリソース ID。\""
-	Request *string "help:\"Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api update-service-endpoint-gateway ID --request '{\\\"Appliance\\\":{\\\"Settings\\\":{\\\"ServiceEndpointGateway\\\":{\\\"EnabledServices\\\":[{\\\"Type\\\":\\\"ObjectStorage\\\",\\\"Config\\\":{\\\"Endpoints\\\":[\\\"s3.isk01.sakurastorage.jp\\\"]}]}}}}}'\""
-	factory ApplianceAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplianceReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ApplianceUpdateCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in ApplianceReadInput) Call(ctx context.Context, api ApplianceAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// ApplianceUpdateInput は Update の入力です。
+type ApplianceUpdateInput struct {
+	ID               string "arg:\"\" name:\"id\" help:\"更新するサービスエンドポイントゲートウェイのリソース ID。\""
+	core.RequestFlag "set:\"request_help=Appliance.Settings を含むリクエスト JSON。ServiceEndpointGateway 配下に EnabledServices (Type と Config.Endpoints)、MonitoringSuite (Enabled)、DNSForwarding (Enabled、PrivateHostedZone、UpstreamDNS1、UpstreamDNS2) を指定します。Settings は全体置換です。直接 JSON または @path.json。例: skr service-endpoint-gateway-api update-service-endpoint-gateway ID --request '{\\\"Appliance\\\":{\\\"Settings\\\":{\\\"ServiceEndpointGateway\\\":{\\\"EnabledServices\\\":[{\\\"Type\\\":\\\"ObjectStorage\\\",\\\"Config\\\":{\\\"Endpoints\\\":[\\\"s3.isk01.sakurastorage.jp\\\"]}]}}}}}'\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplianceUpdateInput) Request() (*v1.ModelsApplianceUpdateServiceEndpointGatewayRequest, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &v1.ModelsApplianceUpdateServiceEndpointGatewayRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ApplianceApplyCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"設定を反映するサービスエンドポイントゲートウェイのリソース ID。\""
-	factory ApplianceAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ApplianceUpdateInput) Call(ctx context.Context, api ApplianceAPI, request *v1.ModelsApplianceUpdateServiceEndpointGatewayRequest) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *ApplianceApplyCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Apply(context.Background(), c.ID)
+// ApplianceApplyInput は Apply の入力です。
+type ApplianceApplyInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"設定を反映するサービスエンドポイントゲートウェイのリソース ID。\""
 }
 
-type ApplianceDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除するサービスエンドポイントゲートウェイのリソース ID。\""
-	factory ApplianceAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplianceApplyInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ApplianceDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// Call は API を呼び出します。結果は出力しません。
+func (in ApplianceApplyInput) Call(ctx context.Context, api ApplianceAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Apply(ctx, in.ID)
 }
 
-type ApplianceReadInterfaceCommand struct {
+// ApplianceDeleteInput は Delete の入力です。
+type ApplianceDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除するサービスエンドポイントゲートウェイのリソース ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplianceDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in ApplianceDeleteInput) Call(ctx context.Context, api ApplianceAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
+}
+
+// ApplianceReadInterfaceInput は ReadInterface の入力です。
+type ApplianceReadInterfaceInput struct {
 	ApplianceID string "arg:\"\" name:\"appliance-id\" help:\"サービスエンドポイントゲートウェイのリソース ID。\""
 	InterfaceID string "arg:\"\" name:\"interface-id\" help:\"参照するインターフェースのスイッチ ID。read-service-endpoint-gateway の Interfaces にある Switch で確認できます。\""
-	factory     ApplianceAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *ApplianceReadInterfaceCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadInterface(context.Background(), c.ApplianceID, c.InterfaceID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplianceReadInterfaceInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type ApplianceReadPowerStatusCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"サービスエンドポイントゲートウェイのリソース ID。\""
-	factory ApplianceAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ApplianceReadInterfaceInput) Call(ctx context.Context, api ApplianceAPI, _ core.NoRequest) (any, error) {
+	return api.ReadInterface(ctx, in.ApplianceID, in.InterfaceID)
 }
 
-func (c *ApplianceReadPowerStatusCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadPowerStatus(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// ApplianceReadPowerStatusInput は ReadPowerStatus の入力です。
+type ApplianceReadPowerStatusInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"サービスエンドポイントゲートウェイのリソース ID。\""
 }
 
-type AppliancePowerOnCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"電源を投入するサービスエンドポイントゲートウェイのリソース ID。\""
-	factory ApplianceAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplianceReadPowerStatusInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *AppliancePowerOnCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.PowerOn(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call は API を呼び出します。
+func (in ApplianceReadPowerStatusInput) Call(ctx context.Context, api ApplianceAPI, _ core.NoRequest) (any, error) {
+	return api.ReadPowerStatus(ctx, in.ID)
 }
 
-type ApplianceShutdownCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"電源を停止するサービスエンドポイントゲートウェイのリソース ID。\""
-	factory ApplianceAPIFactory
-	runtime core.Runtime
+// AppliancePowerOnInput は PowerOn の入力です。
+type AppliancePowerOnInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"電源を投入するサービスエンドポイントゲートウェイのリソース ID。\""
 }
 
-func (c *ApplianceShutdownCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Shutdown(context.Background(), c.ID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AppliancePowerOnInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type ApplianceResetCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"再起動するサービスエンドポイントゲートウェイのリソース ID。\""
-	factory ApplianceAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in AppliancePowerOnInput) Call(ctx context.Context, api ApplianceAPI, _ core.NoRequest) (any, error) {
+	return api.PowerOn(ctx, in.ID)
 }
 
-func (c *ApplianceResetCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Reset(context.Background(), c.ID)
+// ApplianceShutdownInput は Shutdown の入力です。
+type ApplianceShutdownInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"電源を停止するサービスエンドポイントゲートウェイのリソース ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplianceShutdownInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in ApplianceShutdownInput) Call(ctx context.Context, api ApplianceAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Shutdown(ctx, in.ID)
+}
+
+// ApplianceResetInput は Reset の入力です。
+type ApplianceResetInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"再起動するサービスエンドポイントゲートウェイのリソース ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ApplianceResetInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in ApplianceResetInput) Call(ctx context.Context, api ApplianceAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Reset(ctx, in.ID)
 }

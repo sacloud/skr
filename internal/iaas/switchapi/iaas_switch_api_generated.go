@@ -6,7 +6,7 @@ package switchapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	types "github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
@@ -14,11 +14,11 @@ import (
 )
 
 type Commands struct {
-	Find   FindCommand   "cmd:\"\" help:\"スイッチを指定したゾーンで検索して出力します。例: skr iaas-api switch find --zone tk1v\""
-	Read   ReadCommand   "cmd:\"\" help:\"スイッチを読み取って出力します。例: skr iaas-api switch read --zone ZONE --id 123456789012\""
-	Create CreateCommand "cmd:\"\" help:\"スイッチを作成して出力します。例: skr iaas-api switch create --zone ZONE --name example\""
-	Update UpdateCommand "cmd:\"\" help:\"指定項目だけを更新して出力します。例: skr iaas-api switch update --zone ZONE --id 123456789012 --name updated\""
-	Delete DeleteCommand "cmd:\"\" help:\"スイッチを削除します。成功時は出力しません。例: skr iaas-api switch delete --zone ZONE --id 123456789012\""
+	Find   core.Command[API, *FindRequest, FindInput]     "cmd:\"\" help:\"スイッチを指定したゾーンで検索して出力します。例: skr iaas-api switch find --zone tk1v\""
+	Read   core.Command[API, *ReadRequest, ReadInput]     "cmd:\"\" help:\"スイッチを読み取って出力します。例: skr iaas-api switch read --zone ZONE --id 123456789012\""
+	Create core.Command[API, *CreateRequest, CreateInput] "cmd:\"\" help:\"スイッチを作成して出力します。例: skr iaas-api switch create --zone ZONE --name example\""
+	Update core.Command[API, *UpdateRequest, UpdateInput] "cmd:\"\" help:\"指定項目だけを更新して出力します。例: skr iaas-api switch update --zone ZONE --id 123456789012 --name updated\""
+	Delete core.Command[API, *DeleteRequest, DeleteInput] "cmd:\"\" help:\"スイッチを削除します。成功時は出力しません。例: skr iaas-api switch delete --zone ZONE --id 123456789012\""
 }
 
 type API interface {
@@ -33,383 +33,325 @@ type APIFactory func() (API, error)
 
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.Find.runtime = runtime
-	commands.Find.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.Find, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type FindCommand struct {
-	Request *string   "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (単一のゾーン名)。任意: Tags は --tags でカンマ区切り、または JSON 配列で指定できます。Count と From は個別フラグ、Names (名前の文字列配列) と Sort は JSON で指定します。Sort は昇順が \\\"Name\\\"、降順が \\\"-Name\\\" の文字列配列です (例: [\\\"-CreatedAt\\\"])。有効なキーは対象 API の仕様で確認してください。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"Names\\\":[\\\"example\\\"]}'。フラグ例: skr iaas-api switch find --zone tk1v --tags production,web\""
-	Zone    *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
-	Tags    *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Count   *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
-	From    *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
-	factory APIFactory
-	runtime core.Runtime
+// FindInput は Find の入力です。
+type FindInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (単一のゾーン名)。任意: Tags は --tags でカンマ区切り、または JSON 配列で指定できます。Count と From は個別フラグ、Names (名前の文字列配列) と Sort は JSON で指定します。Sort は昇順が \\\"Name\\\"、降順が \\\"-Name\\\" の文字列配列です (例: [\\\"-CreatedAt\\\"])。有効なキーは対象 API の仕様で確認してください。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"Names\\\":[\\\"example\\\"]}'。フラグ例: skr iaas-api switch find --zone tk1v --tags production,web\""
+	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。例: --zone tk1v\""
+	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Count            *int      "name:\"count\" help:\"任意: 取得件数 (整数)。\""
+	From             *int      "name:\"from\" help:\"任意: 取得開始位置 (整数)。\""
 }
 
-func (c *FindCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FindInput) Request() (*FindRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.Tags != nil
-	flagsSet = flagsSet || c.Count != nil
-	flagsSet = flagsSet || c.From != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.Tags != nil
+	flagsSet = flagsSet || in.Count != nil
+	flagsSet = flagsSet || in.From != nil
 	request := &FindRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.Tags != nil {
-			value := types.Tags(*c.Tags)
+		if in.Tags != nil {
+			value := types.Tags(*in.Tags)
 			request.Tags = value
 		}
-		if c.Count != nil {
-			request.Count = *c.Count
+		if in.Count != nil {
+			request.Count = *in.Count
 		}
-		if c.From != nil {
-			request.From = *c.From
+		if in.From != nil {
+			request.From = *in.From
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.FindWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ReadCommand struct {
-	Request *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
-	Zone    *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID      *int64  "name:\"id\" help:\"必須: 作成結果の ID (数値)。\""
-	factory APIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (any, error) {
+	return api.FindWithContext(ctx, request)
 }
 
-func (c *ReadCommand) Run(ctx *kong.Context) error {
+// ReadInput は Read の入力です。
+type ReadInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012}'。ID は実際の値に置き換えます。\""
+	Zone             *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID               *int64  "name:\"id\" help:\"必須: 作成結果の ID (数値)。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ReadInput) Request() (*ReadRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.ID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.ID != nil
 	request := &ReadRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type CreateCommand struct {
-	Request        *string   "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、Name (名前)。任意: Description (説明、最大512文字)、Tags (--tags でカンマ区切り、JSON 経路では文字列配列)、IconID (数値)、NetworkMaskLen (整数)、DefaultRoute (文字列)。JSON 例: {\\\"Zone\\\":\\\"tk1v\\\",\\\"Name\\\":\\\"example\\\",\\\"Tags\\\":[\\\"test\\\"]}。フラグ例: skr iaas-api switch create --zone tk1v --name example --tags production,web\""
-	Zone           *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
-	Name           *string   "name:\"name\" help:\"必須: スイッチの名前。\""
-	Tags           *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
-	Description    *string   "name:\"description\" help:\"任意: 説明 (最大512文字)。\""
-	IconID         *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
-	NetworkMaskLen *int      "name:\"network-mask-len\" help:\"任意: ネットワークマスク長 (整数)。\""
-	DefaultRoute   *string   "name:\"default-route\" help:\"任意: デフォルトルート (文字列)。\""
-	factory        APIFactory
-	runtime        core.Runtime
+// Call は API を呼び出します。
+func (in ReadInput) Call(ctx context.Context, api API, request *ReadRequest) (any, error) {
+	return api.ReadWithContext(ctx, request)
 }
 
-func (c *CreateCommand) Run(ctx *kong.Context) error {
+// CreateInput は Create の入力です。
+type CreateInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、Name (名前)。任意: Description (説明、最大512文字)、Tags (--tags でカンマ区切り、JSON 経路では文字列配列)、IconID (数値)、NetworkMaskLen (整数)、DefaultRoute (文字列)。JSON 例: {\\\"Zone\\\":\\\"tk1v\\\",\\\"Name\\\":\\\"example\\\",\\\"Tags\\\":[\\\"test\\\"]}。フラグ例: skr iaas-api switch create --zone tk1v --name example --tags production,web\""
+	Zone             *string   "name:\"zone\" help:\"必須: 作成先のゾーン名。\""
+	Name             *string   "name:\"name\" help:\"必須: スイッチの名前。\""
+	Tags             *[]string "name:\"tags\" help:\"任意: タグの配列。カンマ区切りで指定します。API の Tags フィールドに対応します。\" sep:\",\""
+	Description      *string   "name:\"description\" help:\"任意: 説明 (最大512文字)。\""
+	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
+	NetworkMaskLen   *int      "name:\"network-mask-len\" help:\"任意: ネットワークマスク長 (整数)。\""
+	DefaultRoute     *string   "name:\"default-route\" help:\"任意: デフォルトルート (文字列)。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in CreateInput) Request() (*CreateRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Tags != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.IconID != nil
-	flagsSet = flagsSet || c.NetworkMaskLen != nil
-	flagsSet = flagsSet || c.DefaultRoute != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Tags != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.IconID != nil
+	flagsSet = flagsSet || in.NetworkMaskLen != nil
+	flagsSet = flagsSet || in.DefaultRoute != nil
 	request := &CreateRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Tags != nil {
-			value := types.Tags(*c.Tags)
+		if in.Tags != nil {
+			value := types.Tags(*in.Tags)
 			request.Tags = value
 		}
-		if c.Description != nil {
-			request.Description = *c.Description
+		if in.Description != nil {
+			request.Description = *in.Description
 		}
-		if c.IconID != nil {
-			value := types.ID(*c.IconID)
+		if in.IconID != nil {
+			value := types.ID(*in.IconID)
 			request.IconID = value
 		}
-		if c.NetworkMaskLen != nil {
-			request.NetworkMaskLen = *c.NetworkMaskLen
+		if in.NetworkMaskLen != nil {
+			request.NetworkMaskLen = *in.NetworkMaskLen
 		}
-		if c.DefaultRoute != nil {
-			request.DefaultRoute = *c.DefaultRoute
+		if in.DefaultRoute != nil {
+			request.DefaultRoute = *in.DefaultRoute
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.CreateWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type UpdateCommand struct {
-	Request        *string   "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: Name (名前)、Description (説明、最大512文字)、Tags (--tags でカンマ区切り、JSON 経路では文字列配列)、IconID (数値)、NetworkMaskLen (整数)、DefaultRoute (文字列)。省略した項目は変更しません。JSON 例: {\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"Tags\\\":[\\\"test\\\"]}。フラグ例: skr iaas-api switch update --zone tk1v --id 123456789012 --tags production,web。ID は実際の値に置き換えます。\""
-	Zone           *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
-	ID             *int64    "name:\"id\" help:\"必須: 更新対象の ID (数値)。\""
-	Tags           *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定なら変更しません。\" sep:\",\""
-	Name           *string   "name:\"name\" help:\"任意: 新しい名前。未指定なら変更しません。\""
-	Description    *string   "name:\"description\" help:\"任意: 新しい説明 (最大512文字)。空文字列も指定できます。\""
-	IconID         *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
-	NetworkMaskLen *int      "name:\"network-mask-len\" help:\"任意: ネットワークマスク長 (整数)。0 も明示できます。\""
-	DefaultRoute   *string   "name:\"default-route\" help:\"任意: デフォルトルート (文字列)。空文字列も指定できます。\""
-	factory        APIFactory
-	runtime        core.Runtime
+// Call は API を呼び出します。
+func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest) (any, error) {
+	return api.CreateWithContext(ctx, request)
 }
 
-func (c *UpdateCommand) Run(ctx *kong.Context) error {
+// UpdateInput は Update の入力です。
+type UpdateInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: Name (名前)、Description (説明、最大512文字)、Tags (--tags でカンマ区切り、JSON 経路では文字列配列)、IconID (数値)、NetworkMaskLen (整数)、DefaultRoute (文字列)。省略した項目は変更しません。JSON 例: {\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"Tags\\\":[\\\"test\\\"]}。フラグ例: skr iaas-api switch update --zone tk1v --id 123456789012 --tags production,web。ID は実際の値に置き換えます。\""
+	Zone             *string   "name:\"zone\" help:\"必須: 対象ゾーン名。\""
+	ID               *int64    "name:\"id\" help:\"必須: 更新対象の ID (数値)。\""
+	Tags             *[]string "name:\"tags\" help:\"任意: 更新後のタグ配列。カンマ区切りで指定します。未指定なら変更しません。\" sep:\",\""
+	Name             *string   "name:\"name\" help:\"任意: 新しい名前。未指定なら変更しません。\""
+	Description      *string   "name:\"description\" help:\"任意: 新しい説明 (最大512文字)。空文字列も指定できます。\""
+	IconID           *int64    "name:\"icon-id\" help:\"任意: アイコンの ID (数値)。\""
+	NetworkMaskLen   *int      "name:\"network-mask-len\" help:\"任意: ネットワークマスク長 (整数)。0 も明示できます。\""
+	DefaultRoute     *string   "name:\"default-route\" help:\"任意: デフォルトルート (文字列)。空文字列も指定できます。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UpdateInput) Request() (*UpdateRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.ID != nil
-	flagsSet = flagsSet || c.Tags != nil
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.IconID != nil
-	flagsSet = flagsSet || c.NetworkMaskLen != nil
-	flagsSet = flagsSet || c.DefaultRoute != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.ID != nil
+	flagsSet = flagsSet || in.Tags != nil
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.IconID != nil
+	flagsSet = flagsSet || in.NetworkMaskLen != nil
+	flagsSet = flagsSet || in.DefaultRoute != nil
 	request := &UpdateRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
-		if c.Tags != nil {
-			value := types.Tags(*c.Tags)
+		if in.Tags != nil {
+			value := types.Tags(*in.Tags)
 			request.Tags = &value
 		}
-		if c.Name != nil {
-			request.Name = c.Name
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
-		if c.IconID != nil {
-			value := types.ID(*c.IconID)
+		if in.IconID != nil {
+			value := types.ID(*in.IconID)
 			request.IconID = &value
 		}
-		if c.NetworkMaskLen != nil {
-			request.NetworkMaskLen = c.NetworkMaskLen
+		if in.NetworkMaskLen != nil {
+			request.NetworkMaskLen = in.NetworkMaskLen
 		}
-		if c.DefaultRoute != nil {
-			request.DefaultRoute = c.DefaultRoute
+		if in.DefaultRoute != nil {
+			request.DefaultRoute = in.DefaultRoute
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.UpdateWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type DeleteCommand struct {
-	Request               *string "help:\"個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、WaitForRelease (真偽値)、WaitForReleaseTimeout (秒の整数)、WaitForReleaseTick (秒の整数)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
+// Call は API を呼び出します。
+func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest) (any, error) {
+	return api.UpdateWithContext(ctx, request)
+}
+
+// DeleteInput は Delete の入力です。
+type DeleteInput struct {
+	core.RequestFlag      "set:\"request_help=必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、WaitForRelease (真偽値)、WaitForReleaseTimeout (秒の整数)、WaitForReleaseTick (秒の整数)。例: --request='{\\\"Zone\\\":\\\"tk1v\\\",\\\"ID\\\":123456789012,\\\"FailIfNotFound\\\":true}'。ID は実際の値に置き換えます。\""
 	Zone                  *string "name:\"zone\" help:\"必須: 対象ゾーン名。\""
 	ID                    *int64  "name:\"id\" help:\"必須: 削除対象の ID (数値)。\""
 	FailIfNotFound        *bool   "name:\"fail-if-not-found\" help:\"任意: 対象が見つからない場合にエラーにします (真偽値)。\""
 	WaitForRelease        *bool   "name:\"wait-for-release\" help:\"任意: 他リソースから参照されている間は削除を待ちます (真偽値)。\""
 	WaitForReleaseTimeout *int    "name:\"wait-for-release-timeout\" help:\"任意: 待機のタイムアウト (秒の整数、既定3600秒)。\""
 	WaitForReleaseTick    *int    "name:\"wait-for-release-tick\" help:\"任意: 待機時の確認間隔 (秒の整数、既定5秒)。\""
-	factory               APIFactory
-	runtime               core.Runtime
 }
 
-func (c *DeleteCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in DeleteInput) Request() (*DeleteRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.ID != nil
-	flagsSet = flagsSet || c.FailIfNotFound != nil
-	flagsSet = flagsSet || c.WaitForRelease != nil
-	flagsSet = flagsSet || c.WaitForReleaseTimeout != nil
-	flagsSet = flagsSet || c.WaitForReleaseTick != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.ID != nil
+	flagsSet = flagsSet || in.FailIfNotFound != nil
+	flagsSet = flagsSet || in.WaitForRelease != nil
+	flagsSet = flagsSet || in.WaitForReleaseTimeout != nil
+	flagsSet = flagsSet || in.WaitForReleaseTick != nil
 	request := &DeleteRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です")
+		if in.ID == nil {
+			return nil, fmt.Errorf("--id が必要です")
 		}
-		if c.ID != nil {
-			value := types.ID(*c.ID)
+		if in.ID != nil {
+			value := types.ID(*in.ID)
 			request.ID = value
 		}
-		if c.FailIfNotFound != nil {
-			request.FailIfNotFound = *c.FailIfNotFound
+		if in.FailIfNotFound != nil {
+			request.FailIfNotFound = *in.FailIfNotFound
 		}
-		if c.WaitForRelease != nil {
-			request.WaitForRelease = *c.WaitForRelease
+		if in.WaitForRelease != nil {
+			request.WaitForRelease = *in.WaitForRelease
 		}
-		if c.WaitForReleaseTimeout != nil {
-			request.WaitForReleaseTimeout = *c.WaitForReleaseTimeout
+		if in.WaitForReleaseTimeout != nil {
+			request.WaitForReleaseTimeout = *in.WaitForReleaseTimeout
 		}
-		if c.WaitForReleaseTick != nil {
-			request.WaitForReleaseTick = *c.WaitForReleaseTick
+		if in.WaitForReleaseTick != nil {
+			request.WaitForReleaseTick = *in.WaitForReleaseTick
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.DeleteWithContext(context.Background(), request)
+	return request, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in DeleteInput) Call(ctx context.Context, api API, request *DeleteRequest) (any, error) {
+	return nil, api.DeleteWithContext(ctx, request)
 }

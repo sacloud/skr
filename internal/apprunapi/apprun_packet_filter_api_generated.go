@@ -6,14 +6,14 @@ package apprunapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type PacketFilterCommands struct {
-	Read   PacketFilterReadCommand   "cmd:\"\" name:\"read-application-packet-filter\" help:\"アプリケーションのパケットフィルターを取得します。\""
-	Update PacketFilterUpdateCommand "cmd:\"\" name:\"patch-application-packet-filter\" help:\"パケットフィルターの有効状態と IPv4 アドレス設定を更新します。\""
+	Read   core.Command[PacketFilterAPI, core.NoRequest, PacketFilterReadInput]              "cmd:\"\" name:\"read-application-packet-filter\" help:\"アプリケーションのパケットフィルターを取得します。\""
+	Update core.Command[PacketFilterAPI, *v1.PatchPacketFilterBody, PacketFilterUpdateInput] "cmd:\"\" name:\"patch-application-packet-filter\" help:\"パケットフィルターの有効状態と IPv4 アドレス設定を更新します。\""
 }
 
 type PacketFilterAPI interface {
@@ -25,70 +25,47 @@ type PacketFilterAPIFactory func() (PacketFilterAPI, error)
 
 func NewPacketFilterCommands(runtime core.Runtime, factory PacketFilterAPIFactory) PacketFilterCommands {
 	var commands PacketFilterCommands
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
 	return commands
 }
 
-type PacketFilterReadCommand struct {
+// PacketFilterReadInput は Read の入力です。
+type PacketFilterReadInput struct {
 	ApplicationID string "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
-	factory       PacketFilterAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *PacketFilterReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ApplicationID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PacketFilterReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type PacketFilterUpdateCommand struct {
-	ApplicationID string  "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
-	Request       *string "help:\"PatchPacketFilterBody JSON。is_enabled と settings（from_ip、from_ip_prefix_length）の形式です。直接指定、@path.json、または -（標準入力）に対応します。\""
-	factory       PacketFilterAPIFactory
-	runtime       core.Runtime
+// Call は API を呼び出します。
+func (in PacketFilterReadInput) Call(ctx context.Context, api PacketFilterAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ApplicationID)
 }
 
-func (c *PacketFilterUpdateCommand) Run(ctx *kong.Context) error {
+// PacketFilterUpdateInput は Update の入力です。
+type PacketFilterUpdateInput struct {
+	ApplicationID          string "arg:\"\" name:\"application-id\" help:\"対象アプリケーション ID。\""
+	core.CustomRequestFlag "set:\"request_help=PatchPacketFilterBody JSON。is_enabled と settings（from_ip、from_ip_prefix_length）の形式です。直接指定、@path.json、または -（標準入力）に対応します。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PacketFilterUpdateInput) Request() (*v1.PatchPacketFilterBody, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &v1.PatchPacketFilterBody{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Update(context.Background(), c.ApplicationID, request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in PacketFilterUpdateInput) Call(ctx context.Context, api PacketFilterAPI, request *v1.PatchPacketFilterBody) (any, error) {
+	return api.Update(ctx, in.ApplicationID, request)
 }

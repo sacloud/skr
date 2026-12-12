@@ -6,18 +6,18 @@ package eventbusapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type CommonServiceItemCommands struct {
-	List         CommonServiceItemListCommand         "cmd:\"\" name:\"list-common-service-items\" help:\"CommonServiceItem を一覧表示します。--provider-class で指定した種別に絞り込みます。実行設定 (eventbusprocessconfiguration) は先に作成してください。作成後、schedule または trigger からこの実行設定 ID を参照します。\""
-	Read         CommonServiceItemReadCommand         "cmd:\"\" name:\"read-common-service-item\" help:\"ID を指定して CommonServiceItem を読み取ります。ID は list-common-service-items の出力で確認できます。\""
-	Create       CommonServiceItemCreateCommand       "cmd:\"\" name:\"create-common-service-item\" help:\"CommonServiceItem を作成します。--provider-class で指定した種別に応じて Settings を指定します。実行設定 (eventbusprocessconfiguration) は実行先サービス (simplenotification、simplemq、autoscale) を先に作成してから作成し、Settings に Destination と Parameters を指定します。スケジュール (eventbusschedule) は Settings に ProcessConfigurationID と StartsAt、および周期または Crontab を指定します。周期は最短 1 分です。StartsAt は Unix epoch のミリ秒を整数で指定します。トリガー (eventbustrigger) は Settings に Source、Types、ProcessConfigurationID を指定します。Source と Types の例示値は実際のイベントソースに置き換えてください。\""
-	Update       CommonServiceItemUpdateCommand       "cmd:\"\" name:\"update-common-service-item\" help:\"CommonServiceItem を部分更新します。未指定の項目は変更されません。Settings を指定する場合は --provider-class で指定した種別の設定全体を指定します。実行設定は Destination と Parameters、スケジュールは ProcessConfigurationID と StartsAt、および周期または Crontab、トリガーは Source、Types、ProcessConfigurationID を含めます。\""
-	Delete       CommonServiceItemDeleteCommand       "cmd:\"\" name:\"delete-common-service-item\" help:\"ID を指定して CommonServiceItem を削除します。削除前に対象 ID を確認してください。\""
-	UpdateSecret CommonServiceItemUpdateSecretCommand "cmd:\"\" name:\"set-process-configuration-secret\" help:\"実行設定が実行先サービスを呼び出すためのシークレットを登録します。シークレットは --secret-file でファイルまたは標準入力から読み込み、コマンドラインには記述しないでください。SimpleMQ の例: {\\\"APIKey\\\":\\\"SIMPLEMQ-API-KEY\\\"}\""
+	List         core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemListInput]                       "cmd:\"\" name:\"list-common-service-items\" help:\"CommonServiceItem を一覧表示します。--provider-class で指定した種別に絞り込みます。実行設定 (eventbusprocessconfiguration) は先に作成してください。作成後、schedule または trigger からこの実行設定 ID を参照します。\""
+	Read         core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemReadInput]                       "cmd:\"\" name:\"read-common-service-item\" help:\"ID を指定して CommonServiceItem を読み取ります。ID は list-common-service-items の出力で確認できます。\""
+	Create       core.Command[CommonServiceItemAPI, *v1.CreateCommonServiceItemRequest, CommonServiceItemCreateInput] "cmd:\"\" name:\"create-common-service-item\" help:\"CommonServiceItem を作成します。--provider-class で指定した種別に応じて Settings を指定します。実行設定 (eventbusprocessconfiguration) は実行先サービス (simplenotification、simplemq、autoscale) を先に作成してから作成し、Settings に Destination と Parameters を指定します。スケジュール (eventbusschedule) は Settings に ProcessConfigurationID と StartsAt、および周期または Crontab を指定します。周期は最短 1 分です。StartsAt は Unix epoch のミリ秒を整数で指定します。トリガー (eventbustrigger) は Settings に Source、Types、ProcessConfigurationID を指定します。Source と Types の例示値は実際のイベントソースに置き換えてください。\""
+	Update       core.Command[CommonServiceItemAPI, *v1.UpdateCommonServiceItemRequest, CommonServiceItemUpdateInput] "cmd:\"\" name:\"update-common-service-item\" help:\"CommonServiceItem を部分更新します。未指定の項目は変更されません。Settings を指定する場合は --provider-class で指定した種別の設定全体を指定します。実行設定は Destination と Parameters、スケジュールは ProcessConfigurationID と StartsAt、および周期または Crontab、トリガーは Source、Types、ProcessConfigurationID を含めます。\""
+	Delete       core.Command[CommonServiceItemAPI, core.NoRequest, CommonServiceItemDeleteInput]                     "cmd:\"\" name:\"delete-common-service-item\" help:\"ID を指定して CommonServiceItem を削除します。削除前に対象 ID を確認してください。\""
+	UpdateSecret CommonServiceItemUpdateSecretCommand                                                                 "cmd:\"\" name:\"set-process-configuration-secret\" help:\"実行設定が実行先サービスを呼び出すためのシークレットを登録します。シークレットは --secret-file でファイルまたは標準入力から読み込み、コマンドラインには記述しないでください。SimpleMQ の例: {\\\"APIKey\\\":\\\"SIMPLEMQ-API-KEY\\\"}\""
 }
 
 type CommonServiceItemAPI interface {
@@ -32,167 +32,122 @@ type CommonServiceItemAPIFactory func(ProviderClass string) (CommonServiceItemAP
 
 func NewCommonServiceItemCommands(runtime core.Runtime, factory CommonServiceItemAPIFactory) CommonServiceItemCommands {
 	var commands CommonServiceItemCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.BindWithInput(&commands.List, runtime, func(in CommonServiceItemListInput) (CommonServiceItemAPI, error) {
+		return factory(in.ProviderClass)
+	})
+	core.BindWithInput(&commands.Read, runtime, func(in CommonServiceItemReadInput) (CommonServiceItemAPI, error) {
+		return factory(in.ProviderClass)
+	})
+	core.BindWithInput(&commands.Create, runtime, func(in CommonServiceItemCreateInput) (CommonServiceItemAPI, error) {
+		return factory(in.ProviderClass)
+	})
+	core.BindWithInput(&commands.Update, runtime, func(in CommonServiceItemUpdateInput) (CommonServiceItemAPI, error) {
+		return factory(in.ProviderClass)
+	})
+	core.BindWithInput(&commands.Delete, runtime, func(in CommonServiceItemDeleteInput) (CommonServiceItemAPI, error) {
+		return factory(in.ProviderClass)
+	})
 	commands.UpdateSecret.runtime = runtime
 	commands.UpdateSecret.factory = factory
 	return commands
 }
 
-type CommonServiceItemListCommand struct {
+// CommonServiceItemListInput は List の入力です。
+type CommonServiceItemListInput struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
-	factory       CommonServiceItemAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *CommonServiceItemListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.ProviderClass)
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in CommonServiceItemListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type CommonServiceItemReadCommand struct {
+// Call は API を呼び出します。
+func (in CommonServiceItemListInput) Call(ctx context.Context, api CommonServiceItemAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx)
+}
+
+// CommonServiceItemReadInput は Read の入力です。
+type CommonServiceItemReadInput struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	ID            string "arg:\"\" name:\"id\" help:\"list-common-service-items の出力で確認したリソース ID。\""
-	factory       CommonServiceItemAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *CommonServiceItemReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.ProviderClass)
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in CommonServiceItemReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type CommonServiceItemCreateCommand struct {
-	ProviderClass string  "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
-	Request       *string "help:\"{\\\"CommonServiceItem\\\":{\\\"Name\\\":\\\"...\\\",\\\"Settings\\\":{...}}} 形式の JSON。Settings は --provider-class で指定した種別に応じて異なります。実行設定: {\\\"Destination\\\":\\\"simplemq\\\",\\\"Parameters\\\":\\\"{\\\\\\\"queue_name\\\\\\\":\\\\\\\"QUEUE-NAME\\\\\\\",\\\\\\\"content\\\\\\\":\\\\\\\"MESSAGE\\\\\\\"}\\\"}。スケジュール: {\\\"ProcessConfigurationID\\\":\\\"PROCESS-CONFIGURATION-ID\\\",\\\"StartsAt\\\":1893456000000,\\\"RecurringStep\\\":1,\\\"RecurringUnit\\\":\\\"day\\\"}。トリガー: {\\\"Source\\\":\\\"EVENT-SOURCE\\\",\\\"Types\\\":[\\\"EVENT-TYPE\\\"],\\\"ProcessConfigurationID\\\":\\\"PROCESS-CONFIGURATION-ID\\\"}。Provider.Class は --provider-class に基づき自動設定されます。直接 JSON または @path.json。\""
-	factory       CommonServiceItemAPIFactory
-	runtime       core.Runtime
+// Call は API を呼び出します。
+func (in CommonServiceItemReadInput) Call(ctx context.Context, api CommonServiceItemAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
 }
 
-func (c *CommonServiceItemCreateCommand) Run(ctx *kong.Context) error {
+// CommonServiceItemCreateInput は Create の入力です。
+type CommonServiceItemCreateInput struct {
+	ProviderClass    string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
+	core.RequestFlag "set:\"request_help={\\\"CommonServiceItem\\\":{\\\"Name\\\":\\\"...\\\",\\\"Settings\\\":{...}}} 形式の JSON。Settings は --provider-class で指定した種別に応じて異なります。実行設定: {\\\"Destination\\\":\\\"simplemq\\\",\\\"Parameters\\\":\\\"{\\\\\\\"queue_name\\\\\\\":\\\\\\\"QUEUE-NAME\\\\\\\",\\\\\\\"content\\\\\\\":\\\\\\\"MESSAGE\\\\\\\"}\\\"}。スケジュール: {\\\"ProcessConfigurationID\\\":\\\"PROCESS-CONFIGURATION-ID\\\",\\\"StartsAt\\\":1893456000000,\\\"RecurringStep\\\":1,\\\"RecurringUnit\\\":\\\"day\\\"}。トリガー: {\\\"Source\\\":\\\"EVENT-SOURCE\\\",\\\"Types\\\":[\\\"EVENT-TYPE\\\"],\\\"ProcessConfigurationID\\\":\\\"PROCESS-CONFIGURATION-ID\\\"}。Provider.Class は --provider-class に基づき自動設定されます。直接 JSON または @path.json。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in CommonServiceItemCreateInput) Request() (*v1.CreateCommonServiceItemRequest, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &v1.CreateCommonServiceItemRequest{}
-	if c.Request != nil {
-		adjusted, err := SetCreateRequestProviderInput(c, *c.Request)
-		if err != nil {
-			return err
-		}
-		if err := c.runtime.Decode(adjusted, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.ProviderClass)
+	adjust := func(input string) (string, error) { return SetCreateRequestProviderInput(&in, input) }
+	decoded, err := in.DecodeAdjustedRequest(adjust, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type CommonServiceItemUpdateCommand struct {
-	ProviderClass string  "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
-	ID            string  "arg:\"\" name:\"id\" help:\"更新する CommonServiceItem ID。\""
-	Request       *string "help:\"変更する項目を含む UpdateCommonServiceItemRequest JSON。Settings を更新する場合は --provider-class で指定した種別の設定全体を指定します。Description を null にすると説明を消去します。直接 JSON または @path.json。\""
-	factory       CommonServiceItemAPIFactory
-	runtime       core.Runtime
+// Call は API を呼び出します。
+func (in CommonServiceItemCreateInput) Call(ctx context.Context, api CommonServiceItemAPI, request *v1.CreateCommonServiceItemRequest) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *CommonServiceItemUpdateCommand) Run(ctx *kong.Context) error {
+// CommonServiceItemUpdateInput は Update の入力です。
+type CommonServiceItemUpdateInput struct {
+	ProviderClass    string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
+	ID               string "arg:\"\" name:\"id\" help:\"更新する CommonServiceItem ID。\""
+	core.RequestFlag "set:\"request_help=変更する項目を含む UpdateCommonServiceItemRequest JSON。Settings を更新する場合は --provider-class で指定した種別の設定全体を指定します。Description を null にすると説明を消去します。直接 JSON または @path.json。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in CommonServiceItemUpdateInput) Request() (*v1.UpdateCommonServiceItemRequest, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &v1.UpdateCommonServiceItemRequest{}
-	if c.Request != nil {
-		adjusted, err := SetUpdateRequestProviderInput(c, *c.Request)
-		if err != nil {
-			return err
-		}
-		if err := c.runtime.Decode(adjusted, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.ProviderClass)
+	adjust := func(input string) (string, error) { return SetUpdateRequestProviderInput(&in, input) }
+	decoded, err := in.DecodeAdjustedRequest(adjust, request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type CommonServiceItemDeleteCommand struct {
+// Call は API を呼び出します。
+func (in CommonServiceItemUpdateInput) Call(ctx context.Context, api CommonServiceItemAPI, request *v1.UpdateCommonServiceItemRequest) (any, error) {
+	return api.Update(ctx, in.ID, *request)
+}
+
+// CommonServiceItemDeleteInput は Delete の入力です。
+type CommonServiceItemDeleteInput struct {
 	ProviderClass string "name:\"provider-class\" help:\"操作する CommonServiceItem の種別。eventbusprocessconfiguration (実行設定)、eventbusschedule (スケジュール)、eventbustrigger (トリガー) のいずれかを指定します。一覧では指定した種別に絞り込み、作成と更新ではリクエストの Provider.Class に自動設定します。\" required:\"\""
 	ID            string "arg:\"\" name:\"id\" help:\"削除する CommonServiceItem ID。list-common-service-items の出力で確認できます。\""
-	factory       CommonServiceItemAPIFactory
-	runtime       core.Runtime
 }
 
-func (c *CommonServiceItemDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.ProviderClass)
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in CommonServiceItemDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in CommonServiceItemDeleteInput) Call(ctx context.Context, api CommonServiceItemAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }

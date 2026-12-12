@@ -5,17 +5,16 @@ package simplemqapi
 
 import (
 	"context"
-	"fmt"
-	"github.com/alecthomas/kong"
+
 	message "github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/message"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type MessageCommands struct {
-	Send          MessageSendCommand          "cmd:\"\" name:\"send-message\" help:\"キューへメッセージを送信します。\""
-	Receive       MessageReceiveCommand       "cmd:\"\" name:\"receive-message\" help:\"キューからメッセージを受信します。\""
-	ExtendTimeout MessageExtendTimeoutCommand "cmd:\"\" name:\"extend-message-timeout\" help:\"受信したメッセージの可視性タイムアウトを延長します。\""
-	Delete        MessageDeleteCommand        "cmd:\"\" name:\"delete-message\" help:\"受信したメッセージを削除します。\""
+	Send          core.Command[MessageAPI, core.NoRequest, MessageSendInput]          "cmd:\"\" name:\"send-message\" help:\"キューへメッセージを送信します。\""
+	Receive       core.Command[MessageAPI, core.NoRequest, MessageReceiveInput]       "cmd:\"\" name:\"receive-message\" help:\"キューからメッセージを受信します。\""
+	ExtendTimeout core.Command[MessageAPI, core.NoRequest, MessageExtendTimeoutInput] "cmd:\"\" name:\"extend-message-timeout\" help:\"受信したメッセージの可視性タイムアウトを延長します。\""
+	Delete        core.Command[MessageAPI, core.NoRequest, MessageDeleteInput]        "cmd:\"\" name:\"delete-message\" help:\"受信したメッセージを削除します。\""
 }
 
 type MessageAPI interface {
@@ -29,109 +28,84 @@ type MessageAPIFactory func(QueueName string, APIKeyFile string) (MessageAPI, er
 
 func NewMessageCommands(runtime core.Runtime, factory MessageAPIFactory) MessageCommands {
 	var commands MessageCommands
-	commands.Send.runtime = runtime
-	commands.Send.factory = factory
-	commands.Receive.runtime = runtime
-	commands.Receive.factory = factory
-	commands.ExtendTimeout.runtime = runtime
-	commands.ExtendTimeout.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.BindWithInput(&commands.Send, runtime, func(in MessageSendInput) (MessageAPI, error) {
+		return factory(in.QueueName, in.APIKeyFile)
+	})
+	core.BindWithInput(&commands.Receive, runtime, func(in MessageReceiveInput) (MessageAPI, error) {
+		return factory(in.QueueName, in.APIKeyFile)
+	})
+	core.BindWithInput(&commands.ExtendTimeout, runtime, func(in MessageExtendTimeoutInput) (MessageAPI, error) {
+		return factory(in.QueueName, in.APIKeyFile)
+	})
+	core.BindWithInput(&commands.Delete, runtime, func(in MessageDeleteInput) (MessageAPI, error) {
+		return factory(in.QueueName, in.APIKeyFile)
+	})
 	return commands
 }
 
-type MessageSendCommand struct {
+// MessageSendInput は Send の入力です。
+type MessageSendInput struct {
 	QueueName  string "name:\"queue-name\" help:\"対象キュー名 (5〜64文字の英数字またはハイフン)。\" required:\"\""
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	Content    string "name:\"content\" help:\"メッセージ本文。API 定義では英数字と + / = の文字で最大256000文字です。\" required:\"\""
-	factory    MessageAPIFactory
-	runtime    core.Runtime
 }
 
-func (c *MessageSendCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.QueueName, c.APIKeyFile)
-	if err != nil {
-		return err
-	}
-	result, err := op.Send(context.Background(), c.Content)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MessageSendInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type MessageReceiveCommand struct {
+// Call は API を呼び出します。
+func (in MessageSendInput) Call(ctx context.Context, api MessageAPI, _ core.NoRequest) (any, error) {
+	return api.Send(ctx, in.Content)
+}
+
+// MessageReceiveInput は Receive の入力です。
+type MessageReceiveInput struct {
 	QueueName  string "name:\"queue-name\" help:\"対象キュー名 (5〜64文字の英数字またはハイフン)。\" required:\"\""
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
-	factory    MessageAPIFactory
-	runtime    core.Runtime
 }
 
-func (c *MessageReceiveCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.QueueName, c.APIKeyFile)
-	if err != nil {
-		return err
-	}
-	result, err := op.Receive(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MessageReceiveInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type MessageExtendTimeoutCommand struct {
+// Call は API を呼び出します。
+func (in MessageReceiveInput) Call(ctx context.Context, api MessageAPI, _ core.NoRequest) (any, error) {
+	return api.Receive(ctx)
+}
+
+// MessageExtendTimeoutInput は ExtendTimeout の入力です。
+type MessageExtendTimeoutInput struct {
 	QueueName  string "name:\"queue-name\" help:\"対象キュー名 (5〜64文字の英数字またはハイフン)。\" required:\"\""
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	MessageID  string "arg:\"\" name:\"message-id\" help:\"receive-message の出力にあるメッセージ ID。\""
-	factory    MessageAPIFactory
-	runtime    core.Runtime
 }
 
-func (c *MessageExtendTimeoutCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.QueueName, c.APIKeyFile)
-	if err != nil {
-		return err
-	}
-	result, err := op.ExtendTimeout(context.Background(), c.MessageID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MessageExtendTimeoutInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type MessageDeleteCommand struct {
+// Call は API を呼び出します。
+func (in MessageExtendTimeoutInput) Call(ctx context.Context, api MessageAPI, _ core.NoRequest) (any, error) {
+	return api.ExtendTimeout(ctx, in.MessageID)
+}
+
+// MessageDeleteInput は Delete の入力です。
+type MessageDeleteInput struct {
 	QueueName  string "name:\"queue-name\" help:\"対象キュー名 (5〜64文字の英数字またはハイフン)。\" required:\"\""
 	APIKeyFile string "name:\"api-key-file\" help:\"キュー API キーのファイル。キーを直接引数に指定せず、- の場合は標準入力から読み込みます。\" required:\"\""
 	MessageID  string "arg:\"\" name:\"message-id\" help:\"削除するメッセージ ID。\""
-	factory    MessageAPIFactory
-	runtime    core.Runtime
 }
 
-func (c *MessageDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory(c.QueueName, c.APIKeyFile)
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.MessageID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in MessageDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in MessageDeleteInput) Call(ctx context.Context, api MessageAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.MessageID)
 }

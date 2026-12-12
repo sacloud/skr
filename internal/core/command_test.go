@@ -167,3 +167,132 @@ func TestProtectedRequestFlagRejectsInlineJSON(t *testing.T) {
 	_, err = ProtectedRequestFlag{Request: new("@" + path)}.DecodeRequest(&got, true)
 	require.ErrorContains(t, err, "併用できません")
 }
+
+func TestBindWithInputPassesInputToFactory(t *testing.T) {
+	var calls []string
+	command := &Command[string, string, testOperation]{Input: testOperation{result: "out", calls: &calls}}
+	BindWithInput(command, Runtime{
+		ValidateOutput: func(*kong.Context) error { return nil },
+		WriteOutput:    func(*kong.Context, any) error { return nil },
+	}, func(input testOperation) (string, error) {
+		return "api-for-" + input.result.(string), nil
+	})
+
+	require.NoError(t, command.Run(&kong.Context{}))
+
+	require.Equal(t, []string{"request", "call:api-for-out:req"}, calls)
+}
+
+func TestBindLeavesFactoryUnsetWhenNil(t *testing.T) {
+	var calls []string
+	command := &Command[string, string, testOperation]{Input: testOperation{calls: &calls}}
+	Bind(command, Runtime{
+		ValidateOutput: func(*kong.Context) error { return nil },
+		WriteOutput:    func(*kong.Context, any) error { return nil },
+	}, nil)
+
+	err := command.Run(&kong.Context{})
+
+	require.ErrorContains(t, err, "API クライアントが設定されていません")
+}
+
+func TestRequestFlagDecodeAdjustedRequest(t *testing.T) {
+	input := `{"Name":"example"}`
+	adjust := func(value string) (string, error) {
+		require.Equal(t, input, value)
+		return `{"Name":"adjusted"}`, nil
+	}
+
+	t.Run("加工後の JSON をデコードする", func(t *testing.T) {
+		var destination struct{ Name string }
+
+		decoded, err := RequestFlag{Request: &input}.DecodeAdjustedRequest(adjust, &destination, false)
+
+		require.NoError(t, err)
+		require.True(t, decoded)
+		require.Equal(t, "adjusted", destination.Name)
+	})
+
+	t.Run("加工のエラーを返す", func(t *testing.T) {
+		failure := errors.New("adjust failed")
+		var destination struct{ Name string }
+
+		_, err := RequestFlag{Request: &input}.DecodeAdjustedRequest(func(string) (string, error) { return "", failure }, &destination, false)
+
+		require.ErrorIs(t, err, failure)
+	})
+
+	t.Run("--request がなければ加工しない", func(t *testing.T) {
+		var destination struct{ Name string }
+
+		decoded, err := RequestFlag{}.DecodeAdjustedRequest(func(string) (string, error) {
+			t.Fatal("adjust が呼ばれました")
+			return "", nil
+		}, &destination, true)
+
+		require.NoError(t, err)
+		require.False(t, decoded)
+	})
+}
+
+func TestProtectedRequestFlagRejectsInlineJSONBeforeAdjust(t *testing.T) {
+	input := `{"Name":"example"}`
+	var destination struct{ Name string }
+
+	_, err := ProtectedRequestFlag{Request: &input}.DecodeAdjustedRequest(func(string) (string, error) {
+		t.Fatal("adjust が呼ばれました")
+		return "", nil
+	}, &destination, false)
+
+	require.ErrorContains(t, err, "@path")
+	require.NotContains(t, err.Error(), "example")
+}
+
+func TestCustomRequestFlagDecodeRequest(t *testing.T) {
+	input := "input"
+	decode := func(value string, destination any) error {
+		*destination.(*string) = "decoded:" + value
+		return nil
+	}
+
+	t.Run("指定した処理でデコードする", func(t *testing.T) {
+		var destination string
+
+		decoded, err := CustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, false)
+
+		require.NoError(t, err)
+		require.True(t, decoded)
+		require.Equal(t, "decoded:input", destination)
+	})
+
+	t.Run("加工してからデコードする", func(t *testing.T) {
+		var destination string
+		adjust := func(value string) (string, error) { return "adjusted:" + value, nil }
+
+		decoded, err := CustomRequestFlag{Request: &input}.DecodeAdjustedRequest(adjust, decode, &destination, false)
+
+		require.NoError(t, err)
+		require.True(t, decoded)
+		require.Equal(t, "decoded:adjusted:input", destination)
+	})
+
+	t.Run("個別フラグとの併用を拒否する", func(t *testing.T) {
+		var destination string
+
+		_, err := CustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, true)
+		require.ErrorContains(t, err, "併用できません")
+
+		_, err = CustomRequestFlag{Request: &input}.DecodeAdjustedRequest(nil, decode, &destination, true)
+		require.ErrorContains(t, err, "併用できません")
+		require.Empty(t, destination)
+	})
+
+	t.Run("--request がなければデコードしない", func(t *testing.T) {
+		var destination string
+
+		decoded, err := CustomRequestFlag{}.DecodeRequest(decode, &destination, true)
+
+		require.NoError(t, err)
+		require.False(t, decoded)
+	})
+}

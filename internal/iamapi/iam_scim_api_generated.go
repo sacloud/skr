@@ -6,19 +6,19 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	scim "github.com/sacloud/sacloud-sdk-go/api/iam/apis/scim"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type ScimCommands struct {
-	List            ScimListCommand            "cmd:\"\" name:\"list-scim-configurations\" help:\"ユーザープロビジョニング設定を一覧表示します。\""
-	Create          ScimCreateCommand          "cmd:\"\" name:\"create-scim-configuration\" help:\"ユーザープロビジョニング設定を作成します。\""
-	Read            ScimReadCommand            "cmd:\"\" name:\"read-scim-configuration\" help:\"ID を指定してユーザープロビジョニング設定を読み取ります。\""
-	Update          ScimUpdateCommand          "cmd:\"\" name:\"update-scim-configuration\" help:\"ユーザープロビジョニング設定を更新します。更新後の設定名を --name または --request JSON の name に指定してください。\""
-	Delete          ScimDeleteCommand          "cmd:\"\" name:\"delete-scim-configuration\" help:\"ID を指定してユーザープロビジョニング設定を削除します。プロビジョニングされたユーザーとグループをすべて削除してから実行してください。\""
-	RegenerateToken ScimRegenerateTokenCommand "cmd:\"\" name:\"regenerate-scim-configuration-token\" help:\"ユーザープロビジョニング設定の秘密トークンを再発行します。再発行後は古いトークンが使えなくなるため、連携先を更新できる場合にのみ実行してください。\""
+	List            core.Command[ScimAPI, *scim.ListParams, ScimListInput]          "cmd:\"\" name:\"list-scim-configurations\" help:\"ユーザープロビジョニング設定を一覧表示します。\""
+	Create          core.Command[ScimAPI, *scim.CreateParams, ScimCreateInput]      "cmd:\"\" name:\"create-scim-configuration\" help:\"ユーザープロビジョニング設定を作成します。\""
+	Read            core.Command[ScimAPI, core.NoRequest, ScimReadInput]            "cmd:\"\" name:\"read-scim-configuration\" help:\"ID を指定してユーザープロビジョニング設定を読み取ります。\""
+	Update          core.Command[ScimAPI, *scim.UpdateParams, ScimUpdateInput]      "cmd:\"\" name:\"update-scim-configuration\" help:\"ユーザープロビジョニング設定を更新します。更新後の設定名を --name または --request JSON の name に指定してください。\""
+	Delete          core.Command[ScimAPI, core.NoRequest, ScimDeleteInput]          "cmd:\"\" name:\"delete-scim-configuration\" help:\"ID を指定してユーザープロビジョニング設定を削除します。プロビジョニングされたユーザーとグループをすべて削除してから実行してください。\""
+	RegenerateToken core.Command[ScimAPI, core.NoRequest, ScimRegenerateTokenInput] "cmd:\"\" name:\"regenerate-scim-configuration-token\" help:\"ユーザープロビジョニング設定の秘密トークンを再発行します。再発行後は古いトークンが使えなくなるため、連携先を更新できる場合にのみ実行してください。\""
 }
 
 type ScimAPI interface {
@@ -34,207 +34,148 @@ type ScimAPIFactory func() (ScimAPI, error)
 
 func NewScimCommands(runtime core.Runtime, factory ScimAPIFactory) ScimCommands {
 	var commands ScimCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.RegenerateToken.runtime = runtime
-	commands.RegenerateToken.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.RegenerateToken, runtime, factory)
 	return commands
 }
 
-type ScimListCommand struct {
+// ScimListInput は List の入力です。
+type ScimListInput struct {
 	Page    *int "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage *int "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
-	factory ScimAPIFactory
-	runtime core.Runtime
 }
 
-func (c *ScimListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ScimListInput) Request() (*scim.ListParams, error) {
 	request := &scim.ListParams{}
-	if c.Page != nil {
-		request.Page = c.Page
+	if in.Page != nil {
+		request.Page = in.Page
 	}
-	if c.PerPage != nil {
-		request.PerPage = c.PerPage
+	if in.PerPage != nil {
+		request.PerPage = in.PerPage
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ScimCreateCommand struct {
-	Request *string "help:\"ユーザープロビジョニング設定の JSON。name を指定し、直接または @path.json で読み込みます。\""
-	Name    *string "name:\"name\" help:\"必須: 設定名。\""
-	factory ScimAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ScimListInput) Call(ctx context.Context, api ScimAPI, request *scim.ListParams) (any, error) {
+	return api.List(ctx, *request)
 }
 
-func (c *ScimCreateCommand) Run(ctx *kong.Context) error {
+// ScimCreateInput は Create の入力です。
+type ScimCreateInput struct {
+	core.CustomRequestFlag "set:\"request_help=ユーザープロビジョニング設定の JSON。name を指定し、直接または @path.json で読み込みます。\""
+	Name                   *string "name:\"name\" help:\"必須: 設定名。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ScimCreateInput) Request() (*scim.CreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
 	request := &scim.CreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ScimReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"読み取る設定 ID。\""
-	factory ScimAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ScimCreateInput) Call(ctx context.Context, api ScimAPI, request *scim.CreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *ScimReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// ScimReadInput は Read の入力です。
+type ScimReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"読み取る設定 ID。\""
 }
 
-type ScimUpdateCommand struct {
-	ID      string  "arg:\"\" name:\"id\" help:\"更新する設定 ID。\""
-	Request *string "help:\"更新後の設定名を含む JSON。name は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
-	Name    *string "name:\"name\" help:\"必須: 更新後の設定名。\""
-	factory ScimAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ScimReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ScimUpdateCommand) Run(ctx *kong.Context) error {
+// Call は API を呼び出します。
+func (in ScimReadInput) Call(ctx context.Context, api ScimAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// ScimUpdateInput は Update の入力です。
+type ScimUpdateInput struct {
+	ID                     string "arg:\"\" name:\"id\" help:\"更新する設定 ID。\""
+	core.CustomRequestFlag "set:\"request_help=更新後の設定名を含む JSON。name は必須です。直接指定するか @path.json で読み込みます。--request と --name は併用できません。\""
+	Name                   *string "name:\"name\" help:\"必須: 更新後の設定名。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ScimUpdateInput) Request() (*scim.UpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
 	request := &scim.UpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ScimDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除する設定 ID。\""
-	factory ScimAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ScimUpdateInput) Call(ctx context.Context, api ScimAPI, request *scim.UpdateParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *ScimDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// ScimDeleteInput は Delete の入力です。
+type ScimDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除する設定 ID。\""
 }
 
-type ScimRegenerateTokenCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"トークンを再発行する設定 ID。\""
-	factory ScimAPIFactory
-	runtime core.Runtime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ScimDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *ScimRegenerateTokenCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.RegenerateToken(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Call は API を呼び出します。結果は出力しません。
+func (in ScimDeleteInput) Call(ctx context.Context, api ScimAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
+}
+
+// ScimRegenerateTokenInput は RegenerateToken の入力です。
+type ScimRegenerateTokenInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"トークンを再発行する設定 ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ScimRegenerateTokenInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in ScimRegenerateTokenInput) Call(ctx context.Context, api ScimAPI, _ core.NoRequest) (any, error) {
+	return api.RegenerateToken(ctx, in.ID)
 }

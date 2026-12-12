@@ -6,19 +6,19 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	project "github.com/sacloud/sacloud-sdk-go/api/iam/apis/project"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type ProjectCommands struct {
-	List   ProjectListCommand   "cmd:\"\" name:\"list-projects\" help:\"IAM プロジェクトを一覧表示します。\""
-	Create ProjectCreateCommand "cmd:\"\" name:\"create-project\" help:\"IAM プロジェクトを作成します。既存のフォルダ内に作成する場合は --parent-folder-id を指定してください。\""
-	Read   ProjectReadCommand   "cmd:\"\" name:\"read-project\" help:\"ID を指定して IAM プロジェクトを読み取ります。\""
-	Update ProjectUpdateCommand "cmd:\"\" name:\"update-project\" help:\"IAM プロジェクトの名前と説明を更新します。両方の値を指定してください。\""
-	Move   ProjectMoveCommand   "cmd:\"\" name:\"move-projects\" help:\"指定したプロジェクトをフォルダへ移動します。\""
-	Delete ProjectDeleteCommand "cmd:\"\" name:\"delete-project\" help:\"ID を指定して IAM プロジェクトを削除します。\""
+	List   core.Command[ProjectAPI, *project.ListParams, ProjectListInput]     "cmd:\"\" name:\"list-projects\" help:\"IAM プロジェクトを一覧表示します。\""
+	Create core.Command[ProjectAPI, *project.CreateParams, ProjectCreateInput] "cmd:\"\" name:\"create-project\" help:\"IAM プロジェクトを作成します。既存のフォルダ内に作成する場合は --parent-folder-id を指定してください。\""
+	Read   core.Command[ProjectAPI, core.NoRequest, ProjectReadInput]          "cmd:\"\" name:\"read-project\" help:\"ID を指定して IAM プロジェクトを読み取ります。\""
+	Update core.Command[ProjectAPI, core.NoRequest, ProjectUpdateInput]        "cmd:\"\" name:\"update-project\" help:\"IAM プロジェクトの名前と説明を更新します。両方の値を指定してください。\""
+	Move   core.Command[ProjectAPI, core.NoRequest, ProjectMoveInput]          "cmd:\"\" name:\"move-projects\" help:\"指定したプロジェクトをフォルダへ移動します。\""
+	Delete core.Command[ProjectAPI, core.NoRequest, ProjectDeleteInput]        "cmd:\"\" name:\"delete-project\" help:\"ID を指定して IAM プロジェクトを削除します。\""
 }
 
 type ProjectAPI interface {
@@ -34,214 +34,165 @@ type ProjectAPIFactory func() (ProjectAPI, error)
 
 func NewProjectCommands(runtime core.Runtime, factory ProjectAPIFactory) ProjectCommands {
 	var commands ProjectCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Move.runtime = runtime
-	commands.Move.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Move, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type ProjectListCommand struct {
+// ProjectListInput は List の入力です。
+type ProjectListInput struct {
 	Page           *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage        *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Ordering       *string "name:\"ordering\" help:\"任意: 並び順を API の ordering 値で指定します。\""
 	IamRole        *string "name:\"iam-role\" help:\"任意: IAM ロール ID で絞り込みます。\""
 	ParentFolderID *int    "name:\"parent-folder-id\" help:\"任意: 親フォルダ ID で絞り込みます。\""
-	factory        ProjectAPIFactory
-	runtime        core.Runtime
 }
 
-func (c *ProjectListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectListInput) Request() (*project.ListParams, error) {
 	request := &project.ListParams{}
-	if c.Page != nil {
-		request.Page = c.Page
+	if in.Page != nil {
+		request.Page = in.Page
 	}
-	if c.PerPage != nil {
-		request.PerPage = c.PerPage
+	if in.PerPage != nil {
+		request.PerPage = in.PerPage
 	}
-	if c.Ordering != nil {
-		value := v1.ListProjectsOrdering(*c.Ordering)
+	if in.Ordering != nil {
+		value := v1.ListProjectsOrdering(*in.Ordering)
 		request.Ordering = &value
 	}
-	if c.IamRole != nil {
-		request.IamRole = c.IamRole
+	if in.IamRole != nil {
+		request.IamRole = in.IamRole
 	}
-	if c.ParentFolderID != nil {
-		request.ParentFolderID = c.ParentFolderID
+	if in.ParentFolderID != nil {
+		request.ParentFolderID = in.ParentFolderID
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ProjectCreateCommand struct {
-	Request        *string "help:\"プロジェクトコード、名前、説明を含む JSON。直接指定するか @path.json で読み込みます。コード、名前、説明は必須です。\""
-	Code           *string "name:\"code\" help:\"必須: プロジェクトコード。\""
-	Name           *string "name:\"name\" help:\"必須: プロジェクト名。\""
-	Description    *string "name:\"description\" help:\"必須: プロジェクトの説明。\""
-	ParentFolderID *int    "name:\"parent-folder-id\" help:\"任意: 親フォルダ ID。\""
-	factory        ProjectAPIFactory
-	runtime        core.Runtime
+// Call は API を呼び出します。
+func (in ProjectListInput) Call(ctx context.Context, api ProjectAPI, request *project.ListParams) (any, error) {
+	return api.List(ctx, *request)
 }
 
-func (c *ProjectCreateCommand) Run(ctx *kong.Context) error {
+// ProjectCreateInput は Create の入力です。
+type ProjectCreateInput struct {
+	core.CustomRequestFlag "set:\"request_help=プロジェクトコード、名前、説明を含む JSON。直接指定するか @path.json で読み込みます。コード、名前、説明は必須です。\""
+	Code                   *string "name:\"code\" help:\"必須: プロジェクトコード。\""
+	Name                   *string "name:\"name\" help:\"必須: プロジェクト名。\""
+	Description            *string "name:\"description\" help:\"必須: プロジェクトの説明。\""
+	ParentFolderID         *int    "name:\"parent-folder-id\" help:\"任意: 親フォルダ ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectCreateInput) Request() (*project.CreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Code != nil
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.ParentFolderID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Code != nil
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.ParentFolderID != nil
 	request := &project.CreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Code == nil {
-			return fmt.Errorf("--code が必要です")
+		if in.Code == nil {
+			return nil, fmt.Errorf("--code が必要です")
 		}
-		if c.Code != nil {
-			request.Code = *c.Code
+		if in.Code != nil {
+			request.Code = *in.Code
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description == nil {
-			return fmt.Errorf("--description が必要です")
+		if in.Description == nil {
+			return nil, fmt.Errorf("--description が必要です")
 		}
-		if c.Description != nil {
-			request.Description = *c.Description
+		if in.Description != nil {
+			request.Description = *in.Description
 		}
-		if c.ParentFolderID != nil {
-			request.ParentFolderID = c.ParentFolderID
+		if in.ParentFolderID != nil {
+			request.ParentFolderID = in.ParentFolderID
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type ProjectReadCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"読み取るプロジェクト ID。\""
-	factory ProjectAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in ProjectCreateInput) Call(ctx context.Context, api ProjectAPI, request *project.CreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *ProjectReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// ProjectReadInput は Read の入力です。
+type ProjectReadInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"読み取るプロジェクト ID。\""
 }
 
-type ProjectUpdateCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in ProjectReadInput) Call(ctx context.Context, api ProjectAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// ProjectUpdateInput は Update の入力です。
+type ProjectUpdateInput struct {
 	ID          int    "arg:\"\" name:\"id\" help:\"更新するプロジェクト ID。\""
 	Name        string "name:\"name\" help:\"更新後のプロジェクト名。\" required:\"\""
 	Description string "name:\"description\" help:\"更新後の説明。\" required:\"\""
-	factory     ProjectAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *ProjectUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, c.Name, c.Description)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectUpdateInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type ProjectMoveCommand struct {
+// Call は API を呼び出します。
+func (in ProjectUpdateInput) Call(ctx context.Context, api ProjectAPI, _ core.NoRequest) (any, error) {
+	return api.Update(ctx, in.ID, in.Name, in.Description)
+}
+
+// ProjectMoveInput は Move の入力です。
+type ProjectMoveInput struct {
 	IDs            []int "name:\"ids\" help:\"移動するプロジェクト ID をカンマ区切りで指定します。\" required:\"\""
 	ParentFolderID *int  "name:\"parent-folder-id\" help:\"必須: 移動先フォルダ ID。\" required:\"\""
-	factory        ProjectAPIFactory
-	runtime        core.Runtime
 }
 
-func (c *ProjectMoveCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Move(context.Background(), c.IDs, c.ParentFolderID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectMoveInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type ProjectDeleteCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"削除するプロジェクト ID。\""
-	factory ProjectAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。結果は出力しません。
+func (in ProjectMoveInput) Call(ctx context.Context, api ProjectAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Move(ctx, in.IDs, in.ParentFolderID)
 }
 
-func (c *ProjectDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// ProjectDeleteInput は Delete の入力です。
+type ProjectDeleteInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"削除するプロジェクト ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in ProjectDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in ProjectDeleteInput) Call(ctx context.Context, api ProjectAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }

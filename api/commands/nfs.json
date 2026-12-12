@@ -16,7 +16,7 @@
       "request_type": "FindRequest",
       "response_type": "[]*iaas.NFS",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (単一のゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort (ソートキーの配列) は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: --request='{\"Zone\":\"tk1v\",\"Names\":[\"example\"]}'。値は実際の値に置き換えます。",
+      "request_help": "必須: Zone (単一のゾーン名)。任意: 単一名の部分一致検索は --name、複数名の Names と Sort (ソートキーの配列) は JSON で指定します。Tags は --tags のカンマ区切りまたは JSON 配列、Count と From は個別フラグでも指定できます。例: --request='{\"Zone\":\"tk1v\",\"Names\":[\"example\"]}'。値は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -61,7 +61,7 @@
       "request_type": "ReadRequest",
       "response_type": "*iaas.NFS",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (作成結果にある数値)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -88,7 +88,7 @@
       "response_type": "*iaas.NFS",
       "validate_zone": true,
       "request_transform": "TransformCreateRequest",
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone、Name、PlanID (プラン ID)、SwitchID、IPAddresses (IPv4 アドレスの配列)、NetworkMaskLen。任意: DefaultRoute、Description、Tags、IconID。例: --request='{\"Zone\":\"tk1v\",\"Name\":\"example\",\"PlanID\":100001,\"SwitchID\":112900500001,\"IPAddresses\":[\"192.168.0.11\"],\"NetworkMaskLen\":24}'。値は実際の値に置き換えます。",
+      "request_help": "必須: Zone、Name、PlanID (プラン ID)、SwitchID、IPAddresses (IPv4 アドレスの配列)、NetworkMaskLen。任意: DefaultRoute、Description、Tags、IconID。例: --request='{\"Zone\":\"tk1v\",\"Name\":\"example\",\"PlanID\":100001,\"SwitchID\":112900500001,\"IPAddresses\":[\"192.168.0.11\"],\"NetworkMaskLen\":24}'。値は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -170,7 +170,7 @@
       "request_type": "UpdateRequest",
       "response_type": "*iaas.NFS",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone、ID。Name、Description、Tags、IconID は個別フラグまたは JSON で指定します。未指定の項目は API リクエストどおりに扱われます。PlanID と SwitchID は更新リクエストに含まれないため指定できません。例: --request='{\"Zone\":\"ZONE\",\"ID\":123456789012,\"Name\":\"UPDATED-NFS\"}'。値は実際の値に置き換えます。",
+      "request_help": "必須: Zone、ID。Name、Description、Tags、IconID は個別フラグまたは JSON で指定します。未指定の項目は API リクエストどおりに扱われます。PlanID と SwitchID は更新リクエストに含まれないため指定できません。例: --request='{\"Zone\":\"ZONE\",\"ID\":123456789012,\"Name\":\"UPDATED-NFS\"}'。値は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -226,7 +226,7 @@
       "method": "DeleteWithContext",
       "request_type": "DeleteRequest",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、Force (真偽値。電源 OFF (強制終了) してから削除します)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012,\"FailIfNotFound\":true}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: FailIfNotFound (真偽値)、Force (真偽値。電源 OFF (強制終了) してから削除します)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012,\"FailIfNotFound\":true}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -263,7 +263,7 @@
       "method": "BootWithContext",
       "request_type": "BootRequest",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true で起動の完了を待ちません)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true で起動の完了を待ちません)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -294,7 +294,7 @@
       "method": "ShutdownWithContext",
       "request_type": "ShutdownRequest",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true でシャットダウンの完了を待ちません)、ForceShutdown (真偽値。true で強制終了します)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: NoWait (真偽値。true でシャットダウンの完了を待ちません)、ForceShutdown (真偽値。true で強制終了します)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -331,7 +331,7 @@
       "method": "ResetWithContext",
       "request_type": "ResetRequest",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -357,7 +357,7 @@
       "request_type": "MonitorCPURequest",
       "response_type": "[]*iaas.MonitorCPUTimeValue",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -395,7 +395,7 @@
       "request_type": "MonitorFreeDiskSizeRequest",
       "response_type": "[]*iaas.MonitorFreeDiskSizeValue",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",
@@ -433,7 +433,7 @@
       "request_type": "MonitorInterfaceRequest",
       "response_type": "[]*iaas.MonitorInterfaceValue",
       "validate_zone": true,
-      "request_help": "個別フラグと併用不可。JSON オブジェクトを直接または @path.json で指定します。必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
+      "request_help": "必須: Zone (ゾーン名)、ID (数値)。任意: Start と End (RFC3339 形式の取得期間)。例: --request='{\"Zone\":\"tk1v\",\"ID\":123456789012}'。ID は実際の値に置き換えます。",
       "flags": [
         {
           "name": "zone",

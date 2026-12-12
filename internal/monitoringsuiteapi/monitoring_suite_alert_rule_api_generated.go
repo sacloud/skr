@@ -6,22 +6,22 @@ package monitoringsuiteapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+	"time"
+
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
 	"github.com/sacloud/skr/internal/core"
-	"time"
 )
 
 type AlertRuleCommands struct {
-	List          AlertRuleListCommand          "cmd:\"\" name:\"list-alert-project-rules\" help:\"アラートプロジェクトのアラートルールを一覧表示します。ページングができます。\""
-	Create        AlertRuleCreateCommand        "cmd:\"\" name:\"create-alert-project-rule\" help:\"アラートルールを作成します。メトリクスストレージの Query に対する条件と、warning / critical のしきい値を設定します。\""
-	Read          AlertRuleReadCommand          "cmd:\"\" name:\"read-alert-project-rule\" help:\"アラートルールを 1 件読み取ります。\""
-	Update        AlertRuleUpdateCommand        "cmd:\"\" name:\"patch-alert-project-rule\" help:\"アラートルールを部分更新します。指定した項目だけをリクエストに含めます。\""
-	Delete        AlertRuleDeleteCommand        "cmd:\"\" name:\"delete-alert-project-rule\" help:\"アラートルールを削除します。削除前に対象 ID を確認してください。\""
-	ListHistories AlertRuleListHistoriesCommand "cmd:\"\" name:\"list-alert-project-rule-histories\" help:\"アラートルールのアラート履歴を一覧表示します。状態や重要度、発生日時で絞り込めます。\""
-	ReadHistory   AlertRuleReadHistoryCommand   "cmd:\"\" name:\"read-alert-project-rule-history\" help:\"アラートルールの履歴を 1 件読み取ります。\""
+	List          core.Command[AlertRuleAPI, core.NoRequest, AlertRuleListInput]                                         "cmd:\"\" name:\"list-alert-project-rules\" help:\"アラートプロジェクトのアラートルールを一覧表示します。ページングができます。\""
+	Create        core.Command[AlertRuleAPI, *monitoringsuite.AlertRuleCreateParams, AlertRuleCreateInput]               "cmd:\"\" name:\"create-alert-project-rule\" help:\"アラートルールを作成します。メトリクスストレージの Query に対する条件と、warning / critical のしきい値を設定します。\""
+	Read          core.Command[AlertRuleAPI, core.NoRequest, AlertRuleReadInput]                                         "cmd:\"\" name:\"read-alert-project-rule\" help:\"アラートルールを 1 件読み取ります。\""
+	Update        core.Command[AlertRuleAPI, *monitoringsuite.AlertRuleUpdateParams, AlertRuleUpdateInput]               "cmd:\"\" name:\"patch-alert-project-rule\" help:\"アラートルールを部分更新します。指定した項目だけをリクエストに含めます。\""
+	Delete        core.Command[AlertRuleAPI, core.NoRequest, AlertRuleDeleteInput]                                       "cmd:\"\" name:\"delete-alert-project-rule\" help:\"アラートルールを削除します。削除前に対象 ID を確認してください。\""
+	ListHistories core.Command[AlertRuleAPI, *monitoringsuite.AlertRuleListHistoriesParams, AlertRuleListHistoriesInput] "cmd:\"\" name:\"list-alert-project-rule-histories\" help:\"アラートルールのアラート履歴を一覧表示します。状態や重要度、発生日時で絞り込めます。\""
+	ReadHistory   core.Command[AlertRuleAPI, core.NoRequest, AlertRuleReadHistoryInput]                                  "cmd:\"\" name:\"read-alert-project-rule-history\" help:\"アラートルールの履歴を 1 件読み取ります。\""
 }
 
 type AlertRuleAPI interface {
@@ -38,52 +38,37 @@ type AlertRuleAPIFactory func() (AlertRuleAPI, error)
 
 func NewAlertRuleCommands(runtime core.Runtime, factory AlertRuleAPIFactory) AlertRuleCommands {
 	var commands AlertRuleCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.ListHistories.runtime = runtime
-	commands.ListHistories.factory = factory
-	commands.ReadHistory.runtime = runtime
-	commands.ReadHistory.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.ListHistories, runtime, factory)
+	core.Bind(&commands.ReadHistory, runtime, factory)
 	return commands
 }
 
-type AlertRuleListCommand struct {
+// AlertRuleListInput は List の入力です。
+type AlertRuleListInput struct {
 	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	Count     *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
 	From      *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory   AlertRuleAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *AlertRuleListCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.ProjectID, c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertRuleListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type AlertRuleCreateCommand struct {
-	ProjectID                 string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	Request                   *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Call は API を呼び出します。
+func (in AlertRuleListInput) Call(ctx context.Context, api AlertRuleAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx, in.ProjectID, in.Count, in.From)
+}
+
+// AlertRuleCreateInput は Create の入力です。
+type AlertRuleCreateInput struct {
+	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	core.RequestFlag
 	MetricsStorageID          *string "name:\"metrics-storage-id\" help:\"必須: 対象のメトリクスストレージのリソース ID。--query と組み合わせます。\""
 	Query                     *string "name:\"alert-query\" help:\"必須: 監視条件の PromQL クエリ (API のフィールド query)。--query は jq 式の共通オプションなので、このフラグ名は --alert-query です。\""
 	Name                      *string "name:\"name\" help:\"任意: アラートルール名。省略するとリクエストに含まれません。\""
@@ -95,231 +80,196 @@ type AlertRuleCreateCommand struct {
 	ThresholdCritical         *string "name:\"threshold-critical\" help:\"任意: critical しきい値。省略するとリクエストに含まれません。比較演算子を先頭に付けた形式で指定します。例: >=70。\""
 	ThresholdDurationWarning  *int64  "name:\"threshold-duration-warning\" help:\"任意: warning しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
 	ThresholdDurationCritical *int64  "name:\"threshold-duration-critical\" help:\"任意: critical しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
-	factory                   AlertRuleAPIFactory
-	runtime                   core.Runtime
 }
 
-func (c *AlertRuleCreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertRuleCreateInput) Request() (*monitoringsuite.AlertRuleCreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.MetricsStorageID != nil
-	flagsSet = flagsSet || c.Query != nil
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Format != nil
-	flagsSet = flagsSet || c.Template != nil
-	flagsSet = flagsSet || c.EnabledWarning != nil
-	flagsSet = flagsSet || c.EnabledCritical != nil
-	flagsSet = flagsSet || c.ThresholdWarning != nil
-	flagsSet = flagsSet || c.ThresholdCritical != nil
-	flagsSet = flagsSet || c.ThresholdDurationWarning != nil
-	flagsSet = flagsSet || c.ThresholdDurationCritical != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.MetricsStorageID != nil
+	flagsSet = flagsSet || in.Query != nil
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Format != nil
+	flagsSet = flagsSet || in.Template != nil
+	flagsSet = flagsSet || in.EnabledWarning != nil
+	flagsSet = flagsSet || in.EnabledCritical != nil
+	flagsSet = flagsSet || in.ThresholdWarning != nil
+	flagsSet = flagsSet || in.ThresholdCritical != nil
+	flagsSet = flagsSet || in.ThresholdDurationWarning != nil
+	flagsSet = flagsSet || in.ThresholdDurationCritical != nil
 	request := &monitoringsuite.AlertRuleCreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.MetricsStorageID == nil {
-			return fmt.Errorf("--metrics-storage-id が必要です")
+		if in.MetricsStorageID == nil {
+			return nil, fmt.Errorf("--metrics-storage-id が必要です")
 		}
-		if c.MetricsStorageID != nil {
-			request.MetricsStorageID = *c.MetricsStorageID
+		if in.MetricsStorageID != nil {
+			request.MetricsStorageID = *in.MetricsStorageID
 		}
-		if c.Query == nil {
-			return fmt.Errorf("--alert-query が必要です")
+		if in.Query == nil {
+			return nil, fmt.Errorf("--alert-query が必要です")
 		}
-		if c.Query != nil {
-			request.Query = *c.Query
+		if in.Query != nil {
+			request.Query = *in.Query
 		}
-		if c.Name != nil {
-			request.Name = c.Name
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.Format != nil {
-			request.Format = c.Format
+		if in.Format != nil {
+			request.Format = in.Format
 		}
-		if c.Template != nil {
-			request.Template = c.Template
+		if in.Template != nil {
+			request.Template = in.Template
 		}
-		if c.EnabledWarning != nil {
-			request.EnabledWarning = c.EnabledWarning
+		if in.EnabledWarning != nil {
+			request.EnabledWarning = in.EnabledWarning
 		}
-		if c.EnabledCritical != nil {
-			request.EnabledCritical = c.EnabledCritical
+		if in.EnabledCritical != nil {
+			request.EnabledCritical = in.EnabledCritical
 		}
-		if c.ThresholdWarning != nil {
-			request.ThresholdWarning = c.ThresholdWarning
+		if in.ThresholdWarning != nil {
+			request.ThresholdWarning = in.ThresholdWarning
 		}
-		if c.ThresholdCritical != nil {
-			request.ThresholdCritical = c.ThresholdCritical
+		if in.ThresholdCritical != nil {
+			request.ThresholdCritical = in.ThresholdCritical
 		}
-		if c.ThresholdDurationWarning != nil {
-			request.ThresholdDurationWarning = c.ThresholdDurationWarning
+		if in.ThresholdDurationWarning != nil {
+			request.ThresholdDurationWarning = in.ThresholdDurationWarning
 		}
-		if c.ThresholdDurationCritical != nil {
-			request.ThresholdDurationCritical = c.ThresholdDurationCritical
+		if in.ThresholdDurationCritical != nil {
+			request.ThresholdDurationCritical = in.ThresholdDurationCritical
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), c.ProjectID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type AlertRuleReadCommand struct {
+// Call は API を呼び出します。
+func (in AlertRuleCreateInput) Call(ctx context.Context, api AlertRuleAPI, request *monitoringsuite.AlertRuleCreateParams) (any, error) {
+	return api.Create(ctx, in.ProjectID, *request)
+}
+
+// AlertRuleReadInput は Read の入力です。
+type AlertRuleReadInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"読み取るアラートルールの UID。list-alert-project-rules の出力にある UID。\""
-	factory   AlertRuleAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *AlertRuleReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ProjectID, c.RuleID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertRuleReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type AlertRuleUpdateCommand struct {
-	ProjectID                 string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	RuleID                    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"更新するアラートルールの UID。\""
-	Request                   *string   "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	MetricsStorageID          *string   "name:\"metrics-storage-id\" help:\"任意: 対象のメトリクスストレージのリソース ID。省略するとリクエストに含まれません。\""
-	Query                     *string   "name:\"alert-query\" help:\"任意: 監視条件の PromQL クエリ (API のフィールド query)。省略するとリクエストに含まれません。--query は jq 式の共通オプションなので、このフラグ名は --alert-query です。\""
-	Name                      *string   "name:\"name\" help:\"任意: アラートルール名。省略するとリクエストに含まれません。\""
-	Format                    *string   "name:\"format\" help:\"任意: 通知本文の書式。省略するとリクエストに含まれません。\""
-	Template                  *string   "name:\"template\" help:\"任意: 通知本文のテンプレート。省略するとリクエストに含まれません。\""
-	EnabledWarning            *bool     "name:\"enabled-warning\" help:\"任意: warning しきい値の有効化。省略するとリクエストに含まれません。enabled_warning と enabled_critical は少なくとも一方を true にする必要があります。\""
-	EnabledCritical           *bool     "name:\"enabled-critical\" help:\"任意: critical しきい値の有効化。省略するとリクエストに含まれません。enabled_warning と enabled_critical は少なくとも一方を true にする必要があります。\""
-	ThresholdWarning          *string   "name:\"threshold-warning\" help:\"任意: warning しきい値。省略するとリクエストに含まれません。比較演算子を先頭に付けた形式で指定します。例: >=70。\""
-	ThresholdCritical         *string   "name:\"threshold-critical\" help:\"任意: critical しきい値。省略するとリクエストに含まれません。比較演算子を先頭に付けた形式で指定します。例: >=70。\""
-	ThresholdDurationWarning  *int64    "name:\"threshold-duration-warning\" help:\"任意: warning しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
-	ThresholdDurationCritical *int64    "name:\"threshold-duration-critical\" help:\"任意: critical しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
-	factory                   AlertRuleAPIFactory
-	runtime                   core.Runtime
+// Call は API を呼び出します。
+func (in AlertRuleReadInput) Call(ctx context.Context, api AlertRuleAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ProjectID, in.RuleID)
 }
 
-func (c *AlertRuleUpdateCommand) Run(ctx *kong.Context) error {
+// AlertRuleUpdateInput は Update の入力です。
+type AlertRuleUpdateInput struct {
+	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"更新するアラートルールの UID。\""
+	core.RequestFlag
+	MetricsStorageID          *string "name:\"metrics-storage-id\" help:\"任意: 対象のメトリクスストレージのリソース ID。省略するとリクエストに含まれません。\""
+	Query                     *string "name:\"alert-query\" help:\"任意: 監視条件の PromQL クエリ (API のフィールド query)。省略するとリクエストに含まれません。--query は jq 式の共通オプションなので、このフラグ名は --alert-query です。\""
+	Name                      *string "name:\"name\" help:\"任意: アラートルール名。省略するとリクエストに含まれません。\""
+	Format                    *string "name:\"format\" help:\"任意: 通知本文の書式。省略するとリクエストに含まれません。\""
+	Template                  *string "name:\"template\" help:\"任意: 通知本文のテンプレート。省略するとリクエストに含まれません。\""
+	EnabledWarning            *bool   "name:\"enabled-warning\" help:\"任意: warning しきい値の有効化。省略するとリクエストに含まれません。enabled_warning と enabled_critical は少なくとも一方を true にする必要があります。\""
+	EnabledCritical           *bool   "name:\"enabled-critical\" help:\"任意: critical しきい値の有効化。省略するとリクエストに含まれません。enabled_warning と enabled_critical は少なくとも一方を true にする必要があります。\""
+	ThresholdWarning          *string "name:\"threshold-warning\" help:\"任意: warning しきい値。省略するとリクエストに含まれません。比較演算子を先頭に付けた形式で指定します。例: >=70。\""
+	ThresholdCritical         *string "name:\"threshold-critical\" help:\"任意: critical しきい値。省略するとリクエストに含まれません。比較演算子を先頭に付けた形式で指定します。例: >=70。\""
+	ThresholdDurationWarning  *int64  "name:\"threshold-duration-warning\" help:\"任意: warning しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
+	ThresholdDurationCritical *int64  "name:\"threshold-duration-critical\" help:\"任意: critical しきい値を超過した状態の継続秒数。省略するとリクエストに含まれません。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertRuleUpdateInput) Request() (*monitoringsuite.AlertRuleUpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.MetricsStorageID != nil
-	flagsSet = flagsSet || c.Query != nil
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Format != nil
-	flagsSet = flagsSet || c.Template != nil
-	flagsSet = flagsSet || c.EnabledWarning != nil
-	flagsSet = flagsSet || c.EnabledCritical != nil
-	flagsSet = flagsSet || c.ThresholdWarning != nil
-	flagsSet = flagsSet || c.ThresholdCritical != nil
-	flagsSet = flagsSet || c.ThresholdDurationWarning != nil
-	flagsSet = flagsSet || c.ThresholdDurationCritical != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.MetricsStorageID != nil
+	flagsSet = flagsSet || in.Query != nil
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Format != nil
+	flagsSet = flagsSet || in.Template != nil
+	flagsSet = flagsSet || in.EnabledWarning != nil
+	flagsSet = flagsSet || in.EnabledCritical != nil
+	flagsSet = flagsSet || in.ThresholdWarning != nil
+	flagsSet = flagsSet || in.ThresholdCritical != nil
+	flagsSet = flagsSet || in.ThresholdDurationWarning != nil
+	flagsSet = flagsSet || in.ThresholdDurationCritical != nil
 	request := &monitoringsuite.AlertRuleUpdateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.MetricsStorageID != nil {
-			request.MetricsStorageID = c.MetricsStorageID
+		if in.MetricsStorageID != nil {
+			request.MetricsStorageID = in.MetricsStorageID
 		}
-		if c.Query != nil {
-			request.Query = c.Query
+		if in.Query != nil {
+			request.Query = in.Query
 		}
-		if c.Name != nil {
-			request.Name = c.Name
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.Format != nil {
-			request.Format = c.Format
+		if in.Format != nil {
+			request.Format = in.Format
 		}
-		if c.Template != nil {
-			request.Template = c.Template
+		if in.Template != nil {
+			request.Template = in.Template
 		}
-		if c.EnabledWarning != nil {
-			request.EnabledWarning = c.EnabledWarning
+		if in.EnabledWarning != nil {
+			request.EnabledWarning = in.EnabledWarning
 		}
-		if c.EnabledCritical != nil {
-			request.EnabledCritical = c.EnabledCritical
+		if in.EnabledCritical != nil {
+			request.EnabledCritical = in.EnabledCritical
 		}
-		if c.ThresholdWarning != nil {
-			request.ThresholdWarning = c.ThresholdWarning
+		if in.ThresholdWarning != nil {
+			request.ThresholdWarning = in.ThresholdWarning
 		}
-		if c.ThresholdCritical != nil {
-			request.ThresholdCritical = c.ThresholdCritical
+		if in.ThresholdCritical != nil {
+			request.ThresholdCritical = in.ThresholdCritical
 		}
-		if c.ThresholdDurationWarning != nil {
-			request.ThresholdDurationWarning = c.ThresholdDurationWarning
+		if in.ThresholdDurationWarning != nil {
+			request.ThresholdDurationWarning = in.ThresholdDurationWarning
 		}
-		if c.ThresholdDurationCritical != nil {
-			request.ThresholdDurationCritical = c.ThresholdDurationCritical
+		if in.ThresholdDurationCritical != nil {
+			request.ThresholdDurationCritical = in.ThresholdDurationCritical
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ProjectID, c.RuleID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type AlertRuleDeleteCommand struct {
+// Call は API を呼び出します。
+func (in AlertRuleUpdateInput) Call(ctx context.Context, api AlertRuleAPI, request *monitoringsuite.AlertRuleUpdateParams) (any, error) {
+	return api.Update(ctx, in.ProjectID, in.RuleID, *request)
+}
+
+// AlertRuleDeleteInput は Delete の入力です。
+type AlertRuleDeleteInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"削除するアラートルールの UID。\""
-	factory   AlertRuleAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *AlertRuleDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ProjectID, c.RuleID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertRuleDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type AlertRuleListHistoriesCommand struct {
+// Call は API を呼び出します。結果は出力しません。
+func (in AlertRuleDeleteInput) Call(ctx context.Context, api AlertRuleAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ProjectID, in.RuleID)
+}
+
+// AlertRuleListHistoriesInput は ListHistories の入力です。
+type AlertRuleListHistoriesInput struct {
 	ProjectID string     "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID  "arg:\"\" name:\"rule-id\" help:\"アラートルールの UID。\""
 	Count     *int       "name:\"count\" help:\"任意: 1 回の取得件数。\""
@@ -327,67 +277,48 @@ type AlertRuleListHistoriesCommand struct {
 	Open      *bool      "name:\"open\" help:\"任意: 未解決アラートのみを取得します。\""
 	Severity  *string    "name:\"severity\" help:\"任意: 重要度で絞り込みます。critical、warning のいずれか。\""
 	StartsAt  *time.Time "name:\"starts-at\" help:\"任意: 発生日時で絞り込みます。RFC3339 形式で指定します。\""
-	factory   AlertRuleAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *AlertRuleListHistoriesCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertRuleListHistoriesInput) Request() (*monitoringsuite.AlertRuleListHistoriesParams, error) {
 	request := &monitoringsuite.AlertRuleListHistoriesParams{}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.Open != nil {
-		request.Open = c.Open
+	if in.Open != nil {
+		request.Open = in.Open
 	}
-	if c.Severity != nil {
-		value := v1.ListAlertProjectRuleHistoriesSeverity(*c.Severity)
+	if in.Severity != nil {
+		value := v1.ListAlertProjectRuleHistoriesSeverity(*in.Severity)
 		request.Severity = &value
 	}
-	if c.StartsAt != nil {
-		request.StartsAt = c.StartsAt
+	if in.StartsAt != nil {
+		request.StartsAt = in.StartsAt
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ListHistories(context.Background(), c.ProjectID, c.RuleID, *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type AlertRuleReadHistoryCommand struct {
+// Call は API を呼び出します。
+func (in AlertRuleListHistoriesInput) Call(ctx context.Context, api AlertRuleAPI, request *monitoringsuite.AlertRuleListHistoriesParams) (any, error) {
+	return api.ListHistories(ctx, in.ProjectID, in.RuleID, *request)
+}
+
+// AlertRuleReadHistoryInput は ReadHistory の入力です。
+type AlertRuleReadHistoryInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	RuleID    uuid.UUID "arg:\"\" name:\"rule-id\" help:\"アラートルールの UID。\""
 	HistoryID uuid.UUID "arg:\"\" name:\"history-id\" help:\"読み取る履歴の UID。\""
-	factory   AlertRuleAPIFactory
-	runtime   core.Runtime
 }
 
-func (c *AlertRuleReadHistoryCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadHistory(context.Background(), c.ProjectID, c.RuleID, c.HistoryID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertRuleReadHistoryInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in AlertRuleReadHistoryInput) Call(ctx context.Context, api AlertRuleAPI, _ core.NoRequest) (any, error) {
+	return api.ReadHistory(ctx, in.ProjectID, in.RuleID, in.HistoryID)
 }

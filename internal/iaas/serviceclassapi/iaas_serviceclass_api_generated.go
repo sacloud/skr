@@ -6,14 +6,14 @@ package serviceclassapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	iaas "github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/skr/internal/core"
 	zones "github.com/sacloud/skr/internal/iaas/zones"
 )
 
 type Commands struct {
-	Find FindCommand "cmd:\"\" help:\"指定したゾーンのサービスクラスを検索します。例: skr iaas-api service-class find --zone is1b\""
+	Find core.Command[API, *FindRequest, FindInput] "cmd:\"\" help:\"指定したゾーンのサービスクラスを検索します。例: skr iaas-api service-class find --zone is1b\""
 }
 
 type API interface {
@@ -24,66 +24,53 @@ type APIFactory func() (API, error)
 
 func NewCommands(runtime core.Runtime, factory APIFactory) Commands {
 	var commands Commands
-	commands.Find.runtime = runtime
-	commands.Find.factory = factory
+	core.Bind(&commands.Find, runtime, factory)
 	return commands
 }
 
-type FindCommand struct {
-	Request *string "help:\"必須: Zone (単一ゾーン名)。Count と From は個別フラグ、Sort は JSON で指定します。JSON は直接または @path.json で渡せます。--request と個別フラグは併用できません。\""
-	Zone    *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
-	Count   *int    "name:\"count\" help:\"任意: 取得件数です。\""
-	From    *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
-	factory APIFactory
-	runtime core.Runtime
+// FindInput は Find の入力です。
+type FindInput struct {
+	core.RequestFlag "set:\"request_help=必須: Zone (単一ゾーン名)。Count と From は個別フラグ、Sort は JSON で指定します。JSON は直接または @path.json で渡せます。--request と個別フラグは併用できません。\""
+	Zone             *string "name:\"zone\" help:\"必須: 検索対象のゾーン名です。例: --zone is1b\""
+	Count            *int    "name:\"count\" help:\"任意: 取得件数です。\""
+	From             *int    "name:\"from\" help:\"任意: 取得開始位置です。\""
 }
 
-func (c *FindCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FindInput) Request() (*FindRequest, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Zone != nil
-	flagsSet = flagsSet || c.Count != nil
-	flagsSet = flagsSet || c.From != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Zone != nil
+	flagsSet = flagsSet || in.Count != nil
+	flagsSet = flagsSet || in.From != nil
 	request := &FindRequest{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--zone が必要です")
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone == nil {
-			return fmt.Errorf("--zone が必要です")
+		if in.Zone == nil {
+			return nil, fmt.Errorf("--zone が必要です")
 		}
-		if c.Zone != nil {
-			request.Zone = *c.Zone
+		if in.Zone != nil {
+			request.Zone = *in.Zone
 		}
-		if c.Count != nil {
-			request.Count = *c.Count
+		if in.Count != nil {
+			request.Count = *in.Count
 		}
-		if c.From != nil {
-			request.From = *c.From
+		if in.From != nil {
+			request.From = *in.From
 		}
 	}
 	if err := zones.ValidateSingleZone(request.Zone); err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.FindWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in FindInput) Call(ctx context.Context, api API, request *FindRequest) (any, error) {
+	return api.FindWithContext(ctx, request)
 }

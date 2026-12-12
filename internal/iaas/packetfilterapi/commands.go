@@ -24,7 +24,7 @@ import (
 )
 
 // TransformCreateRequest は create 時の --expressions を API リクエストの Expression へ変換します (ADR 0042)。
-func TransformCreateRequest(command *CreateCommand, request *CreateRequest) error {
+func TransformCreateRequest(command *CreateInput, request *CreateRequest) error {
 	expressions, err := decodeExpressions(command.Expression)
 	if err != nil {
 		return err
@@ -36,7 +36,7 @@ func TransformCreateRequest(command *CreateCommand, request *CreateRequest) erro
 }
 
 // TransformUpdateRequest は update 時の --expressions を API リクエストの Expression へ変換します (ADR 0042)。
-func TransformUpdateRequest(command *UpdateCommand, request *UpdateRequest) error {
+func TransformUpdateRequest(command *UpdateInput, request *UpdateRequest) error {
 	expressions, err := decodeExpressions(command.Expression)
 	if err != nil {
 		return err
@@ -71,8 +71,8 @@ func decodeExpressions(inputs []string) ([]*iaas.PacketFilterExpression, error) 
 
 // requestData は @path 形式のファイル指定とインライン JSON の両方を読み込みます。
 func requestData(input string) ([]byte, error) {
-	if strings.HasPrefix(input, "@") {
-		data, err := os.ReadFile(strings.TrimPrefix(input, "@"))
+	if after, ok := strings.CutPrefix(input, "@"); ok {
+		data, err := os.ReadFile(after)
 		if err != nil {
 			return nil, fmt.Errorf("read request file: %w", err)
 		}

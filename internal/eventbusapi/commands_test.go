@@ -25,9 +25,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alecthomas/kong"
+	"github.com/stretchr/testify/require"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
-	"github.com/sacloud/skr/internal/core"
 )
 
 func TestParseProviderClass(t *testing.T) {
@@ -202,88 +202,37 @@ func TestUpdateSecretCommandErrors(t *testing.T) {
 	}
 }
 
-// commonServiceItemTestDouble は CommonServiceItem 操作のリクエストを記録します。
-type commonServiceItemTestDouble struct {
-	createRequests []v1.CreateCommonServiceItemRequest
-	updateIDs      []string
-	updateRequests []v1.UpdateCommonServiceItemRequest
-}
+func TestCommonServiceItemInputsSetProviderFromFlag(t *testing.T) {
+	t.Run("作成", func(t *testing.T) {
+		request := `{"CommonServiceItem":{"Name":"json-trigger","Settings":{"Source":"sakuracloud://switch/123","Types":["SwitchUpdated"],"ProcessConfigurationID":"456"}}}`
+		input := CommonServiceItemCreateInput{ProviderClass: "eventbustrigger"}
+		input.RequestFlag.Request = &request
 
-func (api *commonServiceItemTestDouble) List(context.Context) ([]v1.CommonServiceItem, error) {
-	return nil, nil
-}
+		got, err := input.Request()
 
-func (api *commonServiceItemTestDouble) Read(context.Context, string) (*v1.CommonServiceItem, error) {
-	return &v1.CommonServiceItem{}, nil
-}
+		require.NoError(t, err)
+		created := got.CommonServiceItem
+		require.Equal(t, v1.ProviderClassEventbustrigger, created.Provider.Class)
+		require.Equal(t, "json-trigger", created.Name)
+		require.Equal(t, v1.TriggerSettingsSettings, created.Settings.Type)
+		require.Equal(t, "sakuracloud://switch/123", created.Settings.TriggerSettings.Source)
+		require.Equal(t, []string{"SwitchUpdated"}, created.Settings.TriggerSettings.Types.Value)
+	})
 
-func (api *commonServiceItemTestDouble) Create(_ context.Context, request v1.CreateCommonServiceItemRequest) (*v1.CommonServiceItem, error) {
-	api.createRequests = append(api.createRequests, request)
-	return &v1.CommonServiceItem{}, nil
-}
+	t.Run("更新", func(t *testing.T) {
+		request := `{"CommonServiceItem":{"Name":"json-trigger-renamed"}}`
+		input := CommonServiceItemUpdateInput{ProviderClass: "eventbustrigger", ID: "123456789012"}
+		input.RequestFlag.Request = &request
 
-func (api *commonServiceItemTestDouble) Update(_ context.Context, id string, request v1.UpdateCommonServiceItemRequest) (*v1.CommonServiceItem, error) {
-	api.updateIDs = append(api.updateIDs, id)
-	api.updateRequests = append(api.updateRequests, request)
-	return &v1.CommonServiceItem{}, nil
-}
+		got, err := input.Request()
 
-func (api *commonServiceItemTestDouble) Delete(context.Context, string) error {
-	return nil
-}
-
-// TestCommonServiceItemCommandsUseSDKRequests は --request 経路で作成・更新コマンドを実行し、
-// --provider-class の値がリクエストの Provider に反映されることを検証します。
-func TestCommonServiceItemCommandsUseSDKRequests(t *testing.T) {
-	api := &commonServiceItemTestDouble{}
-	runtime := core.Runtime{
-		DecodeRequest:  func(input string, destination any) error { return json.Unmarshal([]byte(input), destination) },
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput:    func(*kong.Context, any) error { return nil },
-	}
-	factory := func(ProviderClass string) (CommonServiceItemAPI, error) { return api, nil }
-	ctx := &kong.Context{}
-
-	createRequest := `{"CommonServiceItem":{"Name":"json-trigger","Settings":{"Source":"sakuracloud://switch/123","Types":["SwitchUpdated"],"ProcessConfigurationID":"456"}}}`
-	createCommand := CommonServiceItemCreateCommand{
-		ProviderClass: "eventbustrigger",
-		Request:       &createRequest,
-		runtime:       runtime,
-		factory:       factory,
-	}
-	if err := createCommand.Run(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if len(api.createRequests) != 1 {
-		t.Fatalf("create request count = %d", len(api.createRequests))
-	}
-	created := api.createRequests[0].CommonServiceItem
-	if created.Provider.Class != v1.ProviderClassEventbustrigger || created.Name != "json-trigger" {
-		t.Fatalf("created item = %#v", created)
-	}
-	if created.Settings.Type != v1.TriggerSettingsSettings || created.Settings.TriggerSettings.Source != "sakuracloud://switch/123" ||
-		len(created.Settings.TriggerSettings.Types.Value) != 1 || created.Settings.TriggerSettings.Types.Value[0] != "SwitchUpdated" {
-		t.Fatalf("created settings = %#v", created.Settings)
-	}
-
-	updateRequest := `{"CommonServiceItem":{"Name":"json-trigger-renamed"}}`
-	updateCommand := CommonServiceItemUpdateCommand{
-		ProviderClass: "eventbustrigger",
-		ID:            "123456789012",
-		Request:       &updateRequest,
-		runtime:       runtime,
-		factory:       factory,
-	}
-	if err := updateCommand.Run(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if len(api.updateRequests) != 1 || api.updateIDs[0] != "123456789012" {
-		t.Fatalf("update request = %+v, ids = %v", api.updateRequests, api.updateIDs)
-	}
-	updated := api.updateRequests[0].CommonServiceItem
-	if !updated.Provider.Set || updated.Provider.Value.Class != v1.ProviderClassEventbustrigger || !updated.Name.Set || updated.Name.Value != "json-trigger-renamed" {
-		t.Fatalf("updated item = %#v", updated)
-	}
+		require.NoError(t, err)
+		updated := got.CommonServiceItem
+		require.True(t, updated.Provider.Set)
+		require.Equal(t, v1.ProviderClassEventbustrigger, updated.Provider.Value.Class)
+		require.True(t, updated.Name.Set)
+		require.Equal(t, "json-trigger-renamed", updated.Name.Value)
+	})
 }
 
 // unsupportedSecretUpdaterAPI はシークレット更新をサポートしない API 操作です。

@@ -5,15 +5,14 @@ package apprunapi
 
 import (
 	"context"
-	"fmt"
-	"github.com/alecthomas/kong"
+
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type UserCommands struct {
-	Read   UserReadCommand   "cmd:\"\" name:\"read-user\" help:\"ログイン中の AppRun ユーザー情報を取得します。\""
-	Create UserCreateCommand "cmd:\"\" name:\"create-user\" help:\"AppRun にサインアップします。\""
+	Read   core.Command[UserAPI, core.NoRequest, UserReadInput]   "cmd:\"\" name:\"read-user\" help:\"ログイン中の AppRun ユーザー情報を取得します。\""
+	Create core.Command[UserAPI, core.NoRequest, UserCreateInput] "cmd:\"\" name:\"create-user\" help:\"AppRun にサインアップします。\""
 }
 
 type UserAPI interface {
@@ -25,55 +24,35 @@ type UserAPIFactory func() (UserAPI, error)
 
 func NewUserCommands(runtime core.Runtime, factory UserAPIFactory) UserCommands {
 	var commands UserCommands
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
 	return commands
 }
 
-type UserReadCommand struct {
-	factory UserAPIFactory
-	runtime core.Runtime
+// UserReadInput は Read の入力です。
+type UserReadInput struct {
 }
 
-func (c *UserReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UserReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type UserCreateCommand struct {
-	factory UserAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in UserReadInput) Call(ctx context.Context, api UserAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx)
 }
 
-func (c *UserCreateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background())
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// UserCreateInput は Create の入力です。
+type UserCreateInput struct {
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UserCreateInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in UserCreateInput) Call(ctx context.Context, api UserAPI, _ core.NoRequest) (any, error) {
+	return api.Create(ctx)
 }

@@ -6,19 +6,19 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"github.com/alecthomas/kong"
+
 	folder "github.com/sacloud/sacloud-sdk-go/api/iam/apis/folder"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 )
 
 type FolderCommands struct {
-	List   FolderListCommand   "cmd:\"\" name:\"list-folders\" help:\"IAM フォルダを一覧表示します。ページングや絞り込みには対応する個別フラグを指定します。\""
-	Create FolderCreateCommand "cmd:\"\" name:\"create-folder\" help:\"IAM フォルダを作成します。親フォルダを指定する場合は --parent-id を指定してください。\""
-	Read   FolderReadCommand   "cmd:\"\" name:\"read-folder\" help:\"ID を指定して IAM フォルダを読み取ります。\""
-	Update FolderUpdateCommand "cmd:\"\" name:\"update-folder\" help:\"IAM フォルダの名前と説明を更新します。説明を変更しない場合は --description を省略します。\""
-	Move   FolderMoveCommand   "cmd:\"\" name:\"move-folders\" help:\"指定したフォルダを親フォルダへ移動します。移動先が有効な階層になることを確認してください。\""
-	Delete FolderDeleteCommand "cmd:\"\" name:\"delete-folder\" help:\"ID を指定して IAM フォルダを削除します。\""
+	List   core.Command[FolderAPI, *folder.ListParams, FolderListInput]     "cmd:\"\" name:\"list-folders\" help:\"IAM フォルダを一覧表示します。ページングや絞り込みには対応する個別フラグを指定します。\""
+	Create core.Command[FolderAPI, *folder.CreateParams, FolderCreateInput] "cmd:\"\" name:\"create-folder\" help:\"IAM フォルダを作成します。親フォルダを指定する場合は --parent-id を指定してください。\""
+	Read   core.Command[FolderAPI, core.NoRequest, FolderReadInput]         "cmd:\"\" name:\"read-folder\" help:\"ID を指定して IAM フォルダを読み取ります。\""
+	Update core.Command[FolderAPI, core.NoRequest, FolderUpdateInput]       "cmd:\"\" name:\"update-folder\" help:\"IAM フォルダの名前と説明を更新します。説明を変更しない場合は --description を省略します。\""
+	Move   core.Command[FolderAPI, core.NoRequest, FolderMoveInput]         "cmd:\"\" name:\"move-folders\" help:\"指定したフォルダを親フォルダへ移動します。移動先が有効な階層になることを確認してください。\""
+	Delete core.Command[FolderAPI, core.NoRequest, FolderDeleteInput]       "cmd:\"\" name:\"delete-folder\" help:\"ID を指定して IAM フォルダを削除します。\""
 }
 
 type FolderAPI interface {
@@ -34,198 +34,149 @@ type FolderAPIFactory func() (FolderAPI, error)
 
 func NewFolderCommands(runtime core.Runtime, factory FolderAPIFactory) FolderCommands {
 	var commands FolderCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Move.runtime = runtime
-	commands.Move.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Move, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type FolderListCommand struct {
+// FolderListInput は List の入力です。
+type FolderListInput struct {
 	Page     *int    "name:\"page\" help:\"任意: 取得するページ番号。\""
 	PerPage  *int    "name:\"per-page\" help:\"任意: 1 ページあたりの取得件数。\""
 	Name     *string "name:\"name\" help:\"任意: 名前で絞り込みます。\""
 	ParentID *int    "name:\"parent-id\" help:\"任意: 親フォルダ ID で絞り込みます。\""
-	factory  FolderAPIFactory
-	runtime  core.Runtime
 }
 
-func (c *FolderListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FolderListInput) Request() (*folder.ListParams, error) {
 	request := &folder.ListParams{}
-	if c.Page != nil {
-		request.Page = c.Page
+	if in.Page != nil {
+		request.Page = in.Page
 	}
-	if c.PerPage != nil {
-		request.PerPage = c.PerPage
+	if in.PerPage != nil {
+		request.PerPage = in.PerPage
 	}
-	if c.Name != nil {
-		request.Name = c.Name
+	if in.Name != nil {
+		request.Name = in.Name
 	}
-	if c.ParentID != nil {
-		request.ParentID = c.ParentID
+	if in.ParentID != nil {
+		request.ParentID = in.ParentID
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type FolderCreateCommand struct {
-	Request     *string "help:\"フォルダ名、説明、任意の親フォルダ ID を含む JSON。直接指定するか @path.json で読み込みます。\""
-	Name        *string "name:\"name\" help:\"必須: フォルダ名。\""
-	Description *string "name:\"description\" help:\"任意: フォルダの説明。\""
-	ParentID    *int    "name:\"parent-id\" help:\"任意: 親フォルダ ID。\""
-	factory     FolderAPIFactory
-	runtime     core.Runtime
+// Call は API を呼び出します。
+func (in FolderListInput) Call(ctx context.Context, api FolderAPI, request *folder.ListParams) (any, error) {
+	return api.List(ctx, *request)
 }
 
-func (c *FolderCreateCommand) Run(ctx *kong.Context) error {
+// FolderCreateInput は Create の入力です。
+type FolderCreateInput struct {
+	core.CustomRequestFlag "set:\"request_help=フォルダ名、説明、任意の親フォルダ ID を含む JSON。直接指定するか @path.json で読み込みます。\""
+	Name                   *string "name:\"name\" help:\"必須: フォルダ名。\""
+	Description            *string "name:\"description\" help:\"任意: フォルダの説明。\""
+	ParentID               *int    "name:\"parent-id\" help:\"任意: 親フォルダ ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FolderCreateInput) Request() (*folder.CreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	flagsSet = flagsSet || c.ParentID != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
+	flagsSet = flagsSet || in.ParentID != nil
 	request := &folder.CreateParams{}
-	if c.Request != nil {
-		if err := c.runtime.Decode(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(DecodeRequest, request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
-		if c.ParentID != nil {
-			request.ParentID = c.ParentID
+		if in.ParentID != nil {
+			request.ParentID = in.ParentID
 		}
 	}
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+	return request, nil
 }
 
-type FolderReadCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"読み取るフォルダ ID。\""
-	factory FolderAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。
+func (in FolderCreateInput) Call(ctx context.Context, api FolderAPI, request *folder.CreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *FolderReadCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// FolderReadInput は Read の入力です。
+type FolderReadInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"読み取るフォルダ ID。\""
 }
 
-type FolderUpdateCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FolderReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in FolderReadInput) Call(ctx context.Context, api FolderAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// FolderUpdateInput は Update の入力です。
+type FolderUpdateInput struct {
 	ID          int     "arg:\"\" name:\"id\" help:\"更新するフォルダ ID。\""
 	Name        string  "name:\"name\" help:\"必須: 更新後のフォルダ名。\" required:\"\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。\""
-	factory     FolderAPIFactory
-	runtime     core.Runtime
 }
 
-func (c *FolderUpdateCommand) Run(ctx *kong.Context) error {
-	if err := c.runtime.PrepareOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, c.Name, c.Description)
-	if err != nil {
-		return err
-	}
-	return c.runtime.Output(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FolderUpdateInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type FolderMoveCommand struct {
+// Call は API を呼び出します。
+func (in FolderUpdateInput) Call(ctx context.Context, api FolderAPI, _ core.NoRequest) (any, error) {
+	return api.Update(ctx, in.ID, in.Name, in.Description)
+}
+
+// FolderMoveInput は Move の入力です。
+type FolderMoveInput struct {
 	IDs      []int "name:\"ids\" help:\"移動するフォルダ ID をカンマ区切りで指定します。\" required:\"\""
 	ParentID *int  "name:\"parent-id\" help:\"必須: 移動先の親フォルダ ID。\" required:\"\""
-	factory  FolderAPIFactory
-	runtime  core.Runtime
 }
 
-func (c *FolderMoveCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Move(context.Background(), c.IDs, c.ParentID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FolderMoveInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type FolderDeleteCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"削除するフォルダ ID。\""
-	factory FolderAPIFactory
-	runtime core.Runtime
+// Call は API を呼び出します。結果は出力しません。
+func (in FolderMoveInput) Call(ctx context.Context, api FolderAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Move(ctx, in.IDs, in.ParentID)
 }
 
-func (c *FolderDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// FolderDeleteInput は Delete の入力です。
+type FolderDeleteInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"削除するフォルダ ID。\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in FolderDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in FolderDeleteInput) Call(ctx context.Context, api FolderAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }
