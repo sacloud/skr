@@ -33,18 +33,33 @@ type CommonServiceItemAPIFactory func(ProviderClass string) (CommonServiceItemAP
 func NewCommonServiceItemCommands(runtime core.Runtime, factory CommonServiceItemAPIFactory) CommonServiceItemCommands {
 	var commands CommonServiceItemCommands
 	core.BindWithInput(&commands.List, runtime, func(in CommonServiceItemListInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.ProviderClass)
 	})
 	core.BindWithInput(&commands.Read, runtime, func(in CommonServiceItemReadInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.ProviderClass)
 	})
 	core.BindWithInput(&commands.Create, runtime, func(in CommonServiceItemCreateInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.ProviderClass)
 	})
 	core.BindWithInput(&commands.Update, runtime, func(in CommonServiceItemUpdateInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.ProviderClass)
 	})
 	core.BindWithInput(&commands.Delete, runtime, func(in CommonServiceItemDeleteInput) (CommonServiceItemAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.ProviderClass)
 	})
 	commands.UpdateSecret.runtime = runtime

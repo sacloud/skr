@@ -105,6 +105,42 @@ func TestDecodeStrictRequestWithSDKType(t *testing.T) {
 	require.NoError(t, DecodeStrictRequest(valid, &request))
 	require.Equal(t, "storage", request.Name)
 
-	err := DecodeStrictRequest(`{"Name":"storage","Nmae2":"x"}`, &monitoringsuite.LogStorageCreateParams{})
-	require.ErrorContains(t, err, `"Nmae2"`)
+	err := DecodeStrictRequest(`{"Name":"storage","Unknown2":"x"}`, &monitoringsuite.LogStorageCreateParams{})
+	require.ErrorContains(t, err, `"Unknown2"`)
+}
+
+// unmarshalOnlyRequest は、デコードだけを独自に実装するリクエスト型です。
+type unmarshalOnlyRequest struct {
+	Name   string
+	Nested struct{ Value string }
+}
+
+func (r *unmarshalOnlyRequest) UnmarshalJSON(data []byte) error {
+	type plain unmarshalOnlyRequest
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	*r = unmarshalOnlyRequest(decoded)
+	return nil
+}
+
+func TestDecodeStrictRequestDetectsUnknownFieldsOfUnmarshalOnlyStruct(t *testing.T) {
+	t.Run("型にないフィールドを拒否する", func(t *testing.T) {
+		var request unmarshalOnlyRequest
+
+		err := DecodeStrictRequest(`{"Name":"example","Unknown":"value"}`, &request)
+
+		require.ErrorContains(t, err, "Unknown")
+	})
+
+	t.Run("型にあるフィールドだけなら受け付ける", func(t *testing.T) {
+		var request unmarshalOnlyRequest
+
+		err := DecodeStrictRequest(`{"name":"example","Nested":{"Value":"v"}}`, &request)
+
+		require.NoError(t, err)
+		require.Equal(t, "example", request.Name)
+		require.Equal(t, "v", request.Nested.Value)
+	})
 }

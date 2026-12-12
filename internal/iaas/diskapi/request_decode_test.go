@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -58,4 +59,11 @@ func TestUpdateRejectsUnsupportedJSONFields(t *testing.T) {
 			require.ErrorContains(t, err, tt.field)
 		})
 	}
+}
+
+func TestRequestsRejectUnknownJSONFields(t *testing.T) {
+	// 独自のデコードを持つ型でも、--request の未知のフィールドの検査が効くことを確認します
+	require.ErrorContains(t, core.DecodeStrictRequest(`{"Zone":"is1b","Unknown":"value"}`, &CreateRequest{}), "Unknown")
+	require.ErrorContains(t, core.DecodeStrictRequest(`{"Zone":"is1b","ID":123,"Unknown":"value"}`, &UpdateRequest{}), "Unknown")
+	require.NoError(t, core.DecodeStrictRequest(`{"Zone":"is1b","Name":"disk"}`, &CreateRequest{}))
 }

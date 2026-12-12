@@ -15,7 +15,7 @@ package core
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os"
 	"os/signal"
 	"syscall"
@@ -45,6 +45,9 @@ type Command[A, Req any, Op Operation[A, Req]] struct {
 	factory func(Op) (A, error)
 }
 
+// ErrAPIFactoryNotSet は、API クライアントの構築関数が設定されていないコマンドを実行したときのエラーです。
+var ErrAPIFactoryNotSet = errors.New("API クライアントが設定されていません")
+
 // NoRequest は、API へ渡すリクエストを持たない操作の Req です。
 type NoRequest struct{}
 
@@ -73,7 +76,7 @@ func (c *Command[A, Req, Op]) Run(ctx *kong.Context) error {
 		return err
 	}
 	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
+		return ErrAPIFactoryNotSet
 	}
 	api, err := c.factory(c.Input)
 	if err != nil {
