@@ -29,8 +29,17 @@ jobs:
           go-version-file: 'go.mod'
 
       - name: make test
+        if: runner.os != 'Windows'
         run: |
           make test
+
+      # test/ 配下の E2E の helper とチュートリアルの検証は POSIX のシェルとファイル権限に依存するため、
+      # Windows では CLI 本体のテストだけを実行します
+      - name: go test (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          go test ./internal/... ./cmd/... -timeout=60m
 
       # ビルドしたバイナリが起動し、プロファイルディレクトリを読めることを確認します
       - name: Smoke test

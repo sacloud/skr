@@ -17,6 +17,7 @@ package apprundedicated
 import (
 	"context"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -307,7 +308,10 @@ func TestInitInputCall(t *testing.T) {
 		require.Nil(t, result)
 		info, err := os.Stat(path)
 		require.NoError(t, err)
-		require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+		// Windows のファイルシステムは所有者だけの権限を表せないため、権限は確認しません
+		if runtime.GOOS != "windows" {
+			require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+		}
 		def, err := loadDefinition(strings.NewReader(""), path)
 		require.NoError(t, err)
 		require.Equal(t, testApplication, def.Name)
