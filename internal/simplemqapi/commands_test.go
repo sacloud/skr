@@ -116,6 +116,21 @@ func TestQueueCreateInputRequest(t *testing.T) {
 		require.ErrorContains(t, err, "併用できません")
 	})
 
+	t.Run("rejects top-level null", func(t *testing.T) {
+		var input QueueCreateInput
+		input.PlainRequestFlag.Request = new("null")
+		_, err := input.Request()
+		require.ErrorContains(t, err, "オブジェクトで指定してください")
+	})
+
+	t.Run("rejects unknown field inside provider", func(t *testing.T) {
+		var input QueueCreateInput
+		input.PlainRequestFlag.Request = new(`{"CommonServiceItem":{"Name":"json-queue","Provider":{"Class":"other","Unknown":1}}}`)
+		// Provider の Class を補正しても、他の未知の項目は検査の対象に残します
+		_, err := input.Request()
+		require.Error(t, err)
+	})
+
 	t.Run("unknown field is rejected unless allowed", func(t *testing.T) {
 		var input QueueCreateInput
 		input.PlainRequestFlag.Request = new(`{"CommonServiceItem":{"Name":"json-queue","Unknown":1}}`)

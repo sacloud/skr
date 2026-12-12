@@ -66,11 +66,14 @@ func (in QueueCreateInput) Request() (queue.CreateQueueRequest, error) {
 
 // addSimpleMQProvider は、--request の JSON の CommonServiceItem に SimpleMQ のプロバイダークラスを設定します。
 // API のリクエスト型は Provider を必須として読み込むため、JSON で Provider を省略した場合も設定が必要です。
-// 指定された Provider は SimpleMQ に置き換えます。
+// 指定された Provider の Class は SimpleMQ に置き換えます。
 func addSimpleMQProvider(input string) (string, error) {
 	var request map[string]json.RawMessage
 	if err := core.DecodeRequest(input, &request); err != nil {
 		return "", err
+	}
+	if request == nil {
+		return "", fmt.Errorf("--request の JSON はオブジェクトで指定してください")
 	}
 	item := map[string]json.RawMessage{}
 	if raw, ok := request["CommonServiceItem"]; ok {
@@ -81,9 +84,22 @@ func addSimpleMQProvider(input string) (string, error) {
 			item = map[string]json.RawMessage{}
 		}
 	}
-	provider, err := json.Marshal(struct {
-		Class queue.CreateQueueRequestCommonServiceItemProviderClass `json:"Class"`
-	}{Class: queue.CreateQueueRequestCommonServiceItemProviderClassSimplemq})
+	// Class だけを SimpleMQ に設定します。Provider の他の項目は残し、後続の未知フィールドの検査に委ねます。
+	providerItem := map[string]json.RawMessage{}
+	if raw, ok := item["Provider"]; ok {
+		if err := json.Unmarshal(raw, &providerItem); err != nil {
+			return "", fmt.Errorf("decode Provider: %w", err)
+		}
+		if providerItem == nil {
+			providerItem = map[string]json.RawMessage{}
+		}
+	}
+	class, err := json.Marshal(queue.CreateQueueRequestCommonServiceItemProviderClassSimplemq)
+	if err != nil {
+		return "", fmt.Errorf("encode SimpleMQ provider class: %w", err)
+	}
+	providerItem["Class"] = class
+	provider, err := json.Marshal(providerItem)
 	if err != nil {
 		return "", fmt.Errorf("encode SimpleMQ provider: %w", err)
 	}
