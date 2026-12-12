@@ -194,6 +194,9 @@ func (c Config) resolve(mode Mode) resolvedConfig {
 			// 独自のデコード処理は生成先と同じ package に置くため、package の修飾を外して呼び出します
 			resolved.DecoderExpr = strings.TrimPrefix(c.Decoder, c.Package+".")
 			resolved.RequestFlagType = "CustomRequestFlag"
+			if operation.RequestFileOnly {
+				resolved.RequestFlagType = "ProtectedCustomRequestFlag"
+			}
 		} else if operation.RequestFileOnly {
 			resolved.RequestFlagType = "ProtectedRequestFlag"
 		}
@@ -264,6 +267,9 @@ func New{{.CommandsType}}(runtime core.Runtime, factory {{.FactoryType}}) {{.Com
 	commands.{{.Name}}.factory = factory
 {{- else if $.FactoryArguments }}
 	core.BindWithInput(&commands.{{.Name}}, runtime, func(in {{.InputType}}) ({{$.APIType}}, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory({{range $.FactoryArguments}}in.{{.Field}}, {{end}})
 	})
 {{- else }}
@@ -686,7 +692,7 @@ func (c Config) Validate(mode Mode) error {
 		// 入力の型のメソッドと、埋め込む --request フラグが持つ名前は、フィールド名に使えません
 		fields := map[string]bool{
 			"Request": true, "Call": true,
-			"RequestFlag": true, "ProtectedRequestFlag": true, "CustomRequestFlag": true,
+			"RequestFlag": true, "ProtectedRequestFlag": true, "CustomRequestFlag": true, "ProtectedCustomRequestFlag": true,
 			"AllowUnknownFields": true, "DecodeRequest": true, "DecodeAdjustedRequest": true,
 		}
 		for _, argument := range c.FactoryArguments {

@@ -296,3 +296,22 @@ func TestCustomRequestFlagDecodeRequest(t *testing.T) {
 		require.False(t, decoded)
 	})
 }
+
+func TestProtectedCustomRequestFlagRejectsInlineJSON(t *testing.T) {
+	decode := func(string, any) error {
+		t.Fatal("decode が呼ばれました")
+		return nil
+	}
+	input := `{"Name":"example"}`
+	var destination string
+
+	_, err := ProtectedCustomRequestFlag{Request: &input}.DecodeRequest(decode, &destination, false)
+	require.ErrorContains(t, err, "@path")
+	require.NotContains(t, err.Error(), "example")
+
+	_, err = ProtectedCustomRequestFlag{Request: &input}.DecodeAdjustedRequest(func(string) (string, error) {
+		t.Fatal("adjust が呼ばれました")
+		return "", nil
+	}, decode, &destination, false)
+	require.ErrorContains(t, err, "@path")
+}

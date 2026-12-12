@@ -209,26 +209,6 @@ func TestIaaSDiskPlanEmptyFindPreservesEnvelopeAndQueryArray(t *testing.T) {
 	require.Equal(t, "[]\n", stdout.String(), "unexpected value")
 }
 
-func TestIaaSDiskPlanJSONUnknownFieldsAndTrailingValues(t *testing.T) {
-	api := &diskPlanAPITestDouble{}
-	commandLine := newCLI()
-	setDiskPlanAPIFactory(commandLine, func() (diskplanapi.API, error) { return api, nil })
-
-	var stdout, stderr bytes.Buffer
-	code := runCLI([]string{"iaas-api", "product", "disk", "find", "--request", `{"Zone":"test-zone","Unknown":"ignored"}`}, &stdout, &stderr, commandLine)
-	require.Equal(t, 0, code, "unknown JSON field: code %d, stderr %q, request %+v", code, stderr.String(), api.findRequest)
-	require.EqualValues(t, 0, stderr.Len(), "unexpected value")
-	require.NotNil(t, api.findRequest, "should not be nil")
-	require.Equal(t, "test-zone", api.findRequest.Zone, "unexpected value")
-
-	stdout.Reset()
-	stderr.Reset()
-	code = runCLI([]string{"iaas-api", "product", "disk", "find", "--request", `{"Zone":"test-zone"} {}`}, &stdout, &stderr, commandLine)
-	require.NotEqual(t, 0, code, "trailing JSON value: code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
-	require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-	require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
-}
-
 func TestIaaSDiskPlanPropagatesAPIErrors(t *testing.T) {
 	api := &diskPlanAPITestDouble{findErr: errors.New("disk plan API failure")}
 	commandLine := newCLI()

@@ -35,24 +35,45 @@ type User2FAAPIFactory func(UserID int) (User2FAAPI, error)
 func NewUser2FACommands(runtime core.Runtime, factory User2FAAPIFactory) User2FACommands {
 	var commands User2FACommands
 	core.BindWithInput(&commands.DeactivateOTP, runtime, func(in User2FADeactivateOTPInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.UserID)
 	})
 	core.BindWithInput(&commands.ListTrustedDevices, runtime, func(in User2FAListTrustedDevicesInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.UserID)
 	})
 	core.BindWithInput(&commands.DeleteTrustedDevice, runtime, func(in User2FADeleteTrustedDeviceInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.UserID)
 	})
 	core.BindWithInput(&commands.ClearTrustedDevices, runtime, func(in User2FAClearTrustedDevicesInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.UserID)
 	})
 	core.BindWithInput(&commands.ListSecurityKeys, runtime, func(in User2FAListSecurityKeysInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.UserID)
 	})
 	core.BindWithInput(&commands.ReadSecurityKey, runtime, func(in User2FAReadSecurityKeyInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.UserID)
 	})
 	core.BindWithInput(&commands.DeleteSecurityKey, runtime, func(in User2FADeleteSecurityKeyInput) (User2FAAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.UserID)
 	})
 	return commands

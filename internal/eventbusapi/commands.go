@@ -110,14 +110,13 @@ func setRequestProviderInput(input string, providerClass v1.ProviderClass) (stri
 	if err != nil {
 		return "", err
 	}
-	var request struct {
-		CommonServiceItem json.RawMessage `json:"CommonServiceItem"`
-	}
+	// CommonServiceItem 以外のフィールドも保持し、未知のフィールドの検査をデコードに任せます
+	var request map[string]json.RawMessage
 	if err := json.Unmarshal(data, &request); err != nil {
 		return "", fmt.Errorf("decode request JSON: %w", err)
 	}
 	var item map[string]json.RawMessage
-	if err := json.Unmarshal(request.CommonServiceItem, &item); err != nil {
+	if err := json.Unmarshal(request["CommonServiceItem"], &item); err != nil {
 		return "", fmt.Errorf("decode CommonServiceItem: %w", err)
 	}
 	if item == nil {
@@ -130,7 +129,10 @@ func setRequestProviderInput(input string, providerClass v1.ProviderClass) (stri
 		return "", fmt.Errorf("encode EventBus provider: %w", err)
 	}
 	item["Provider"] = provider
-	request.CommonServiceItem, err = json.Marshal(item)
+	if request == nil {
+		request = map[string]json.RawMessage{}
+	}
+	request["CommonServiceItem"], err = json.Marshal(item)
 	if err != nil {
 		return "", fmt.Errorf("encode CommonServiceItem: %w", err)
 	}

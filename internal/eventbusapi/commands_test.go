@@ -219,6 +219,16 @@ func TestCommonServiceItemInputsSetProviderFromFlag(t *testing.T) {
 		require.Equal(t, []string{"SwitchUpdated"}, created.Settings.TriggerSettings.Types.Value)
 	})
 
+	t.Run("CommonServiceItem の外にある未知のフィールドを拒否する", func(t *testing.T) {
+		request := `{"CommonServiceItem":{"Name":"json-trigger-renamed"},"Unknown":1}`
+		input := CommonServiceItemUpdateInput{ProviderClass: "eventbustrigger", ID: "123456789012"}
+		input.RequestFlag.Request = &request
+
+		_, err := input.Request()
+
+		require.ErrorContains(t, err, "Unknown")
+	})
+
 	t.Run("更新", func(t *testing.T) {
 		request := `{"CommonServiceItem":{"Name":"json-trigger-renamed"}}`
 		input := CommonServiceItemUpdateInput{ProviderClass: "eventbustrigger", ID: "123456789012"}

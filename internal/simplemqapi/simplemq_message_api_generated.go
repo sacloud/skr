@@ -29,15 +29,27 @@ type MessageAPIFactory func(QueueName string, APIKeyFile string) (MessageAPI, er
 func NewMessageCommands(runtime core.Runtime, factory MessageAPIFactory) MessageCommands {
 	var commands MessageCommands
 	core.BindWithInput(&commands.Send, runtime, func(in MessageSendInput) (MessageAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.QueueName, in.APIKeyFile)
 	})
 	core.BindWithInput(&commands.Receive, runtime, func(in MessageReceiveInput) (MessageAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.QueueName, in.APIKeyFile)
 	})
 	core.BindWithInput(&commands.ExtendTimeout, runtime, func(in MessageExtendTimeoutInput) (MessageAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.QueueName, in.APIKeyFile)
 	})
 	core.BindWithInput(&commands.Delete, runtime, func(in MessageDeleteInput) (MessageAPI, error) {
+		if factory == nil {
+			return nil, core.ErrAPIFactoryNotSet
+		}
 		return factory(in.QueueName, in.APIKeyFile)
 	})
 	return commands

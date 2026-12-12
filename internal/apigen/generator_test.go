@@ -234,6 +234,13 @@ func TestGenerateFileOnlyRequestInput(t *testing.T) {
 	} {
 		require.Contains(t, string(source), want, "generated source does not contain %q", want)
 	}
+	// 独自の decoder を使う設定でも、JSON の直接指定を拒否するフラグを出力します
+	config.Decoder = "exampleapi.DecodeRequest"
+	operation := config.resolve(ModeIaaS).Operations[0]
+	require.Equal(t, "ProtectedCustomRequestFlag", operation.RequestFlagType)
+	require.Equal(t, "DecodeRequest", operation.DecoderExpr)
+	config.Decoder = ""
+
 	config.Operations[0].RequestType = ""
 	err = config.Validate(ModeIaaS)
 	require.Error(t, err)
@@ -653,6 +660,8 @@ func TestGenerateFactoryArgumentsAndNamedMethodArguments(t *testing.T) {
 		`name:\"content\" help:\"本文。\" required:\"\"`,
 		"api.Send(ctx, in.Content)",
 		"return factory(in.QueueName, in.APIKeyFile)",
+		// factory が未設定でも panic せず、エラーを返します
+		"return nil, core.ErrAPIFactoryNotSet",
 	} {
 		require.Contains(t, string(source), want, "generated source does not contain %q", want)
 	}

@@ -97,7 +97,7 @@ func (in ApplicationReadInput) Call(ctx context.Context, api ApplicationAPI, _ c
 
 // ApplicationCreateInput は Create の入力です。
 type ApplicationCreateInput struct {
-	core.CustomRequestFlag "set:\"request_help=CreateApplicationBody JSON。name、timeout_seconds、port、min_scale、max_scale、components を指定します。components には name、max_cpu、max_memory、deploy_source.container_registry.image が必要です。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
+	core.ProtectedCustomRequestFlag "set:\"request_help=CreateApplicationBody JSON。name、timeout_seconds、port、min_scale、max_scale、components を指定します。components には name、max_cpu、max_memory、deploy_source.container_registry.image が必要です。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -121,8 +121,8 @@ func (in ApplicationCreateInput) Call(ctx context.Context, api ApplicationAPI, r
 
 // ApplicationUpdateInput は Update の入力です。
 type ApplicationUpdateInput struct {
-	ID                     string "arg:\"\" name:\"id\" help:\"更新するアプリケーション ID。\""
-	core.CustomRequestFlag "set:\"request_help=PatchApplicationBody JSON。変更する API フィールドを指定します。components を指定するときはコンポーネントの設定を含めてください。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
+	ID                              string "arg:\"\" name:\"id\" help:\"更新するアプリケーション ID。\""
+	core.ProtectedCustomRequestFlag "set:\"request_help=PatchApplicationBody JSON。変更する API フィールドを指定します。components を指定するときはコンポーネントの設定を含めてください。認証情報を含む場合があるため @path.json または -（標準入力）だけを受け付けます。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
