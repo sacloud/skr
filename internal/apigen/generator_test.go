@@ -1089,6 +1089,7 @@ func TestHandwrittenInputOperation(t *testing.T) {
 	}{
 		{name: "handwritten と併用", change: func(c *Config) { c.Operations[0].Handwritten = true }, want: "handwritten cannot be combined with handwritten_input"},
 		{name: "request_input は書けない", change: func(c *Config) { c.Operations[0].RequestInput = "plain" }, want: "request_input"},
+		{name: "handwritten_request_type は 1 つの型の式に限る", change: func(c *Config) { c.Operations[1].HandwrittenRequestType = "string, string" }, want: "handwritten_request_type"},
 		{name: "handwritten_request_type は単独で書けない", change: func(c *Config) {
 			c.Operations[2].HandwrittenInput = false
 			c.Operations[2].HandwrittenRequestType = "string"

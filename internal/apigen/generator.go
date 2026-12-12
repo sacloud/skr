@@ -617,6 +617,9 @@ func (c Config) Validate(mode Mode) error {
 		if operation.Handwritten && operation.HandwrittenInput {
 			return fmt.Errorf("operation %q handwritten cannot be combined with handwritten_input", operation.Name)
 		}
+		if err := validateType(operation.HandwrittenRequestType); err != nil {
+			return fmt.Errorf("operation %q handwritten_request_type: %w", operation.Name, err)
+		}
 		if operation.HandwrittenRequestType != "" && !operation.HandwrittenInput {
 			return fmt.Errorf("operation %q handwritten_request_type requires handwritten_input", operation.Name)
 		}

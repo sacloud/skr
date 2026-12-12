@@ -36,10 +36,10 @@ type Commands struct {
 // KeyCreateInput は Create の入力です。
 // リクエストは BYOK の秘密鍵 (PlainKey) を含められるため、--request の JSON の直接指定を受け付けません。
 type KeyCreateInput struct {
-	core.ProtectedRequestFlag `set:"request_help=Name、Description、Tags、PlainKey を指定できます。"`
+	core.ProtectedRequestFlag `set:"request_help=PlainKey (BYOK の秘密鍵) を含められます。Name、Description、Tags、PlainKey を指定できます。"`
 	Name                      *string `help:"必須: キー名 (1〜255 文字)。例: my-key"`
 	Description               *string `help:"任意: キーの説明。"`
-	PlainKeyFile              *string `name:"plain-key-file" help:"任意: BYOK モードでインポートする秘密鍵。256 bit の対称鍵を base64 エンコードしたテキストのファイル。- の場合は標準入力から読み込みます。秘密鍵をコマンドラインに残さないため、ファイルまたは標準入力で指定します。"`
+	PlainKeyFile              *string `name:"plain-key-file" help:"任意: BYOK モードでインポートする秘密鍵。256 bit の対称鍵を base64 エンコードした内容のファイルを指定し、- の場合は標準入力から読み込みます。"`
 }
 
 // Request は、--request の JSON または個別フラグから作成リクエストを組み立てます。
@@ -81,7 +81,7 @@ func (in KeyCreateInput) Call(ctx context.Context, api KeyAPI, request *kms.Crea
 type KeyChangeStatusInput struct {
 	core.NoRequestJSON
 	ID     string `arg:"" help:"状態を変更する KMS キー ID。"`
-	Status string `name:"status" required:"" help:"必須: 設定する状態。active (有効: 暗号化・復号可)、restricted (制限中: 復号のみ可)、suspended (一時停止中: 操作不可) のいずれか。削除予約中のキーを active などに変更すると削除を取り消せます。"`
+	Status string `name:"status" required:"" help:"必須: 設定する状態。active (有効: 暗号化・復号可)、restricted (制限中: 復号のみ可)、suspended (一時停止中: 操作不可) のいずれか。"`
 }
 
 // Request は、--status の値を API の状態へ変換します。
@@ -98,7 +98,7 @@ func (in KeyChangeStatusInput) Call(ctx context.Context, api KeyAPI, status v1.C
 type KeyEncryptInput struct {
 	core.NoRequestJSON
 	ID        string `arg:"" help:"暗号化に使う KMS キー ID。"`
-	PlainFile string `name:"plain-file" required:"" help:"必須: 暗号化する平文のファイル。- の場合は標準入力から読み込みます。平文をコマンドラインに残さないため、ファイルまたは標準入力で指定します。"`
+	PlainFile string `name:"plain-file" required:"" help:"必須: 暗号化する平文のファイル。- の場合は標準入力から読み込みます。平文は API 向けに base64 エンコードされて送信されます。"`
 	Algo      string `name:"algo" help:"任意: 暗号化アルゴリズム。aes-256-gcm (既定)、aes-256-cbc、aes-256-kw のいずれか。"`
 }
 
@@ -133,7 +133,7 @@ func (in KeyEncryptInput) Call(ctx context.Context, api KeyAPI, request KeyEncry
 type KeyDecryptInput struct {
 	core.NoRequestJSON
 	ID         string `arg:"" help:"復号に使う KMS キー ID。"`
-	CipherFile string `name:"cipher-file" required:"" help:"必須: encrypt-data-with-key が出力した暗号文 (base64 テキスト) のファイル。- の場合は標準入力から読み込みます。"`
+	CipherFile string `name:"cipher-file" required:"" help:"必須: encrypt-data-with-key が出力した暗号文 (base64 テキスト) のファイル。- の場合は標準入力から読み込みます。encrypt-data-with-key の JSON 出力をリダイレクトしたファイルもそのまま使えます。復号した平文はバイト列のまま標準出力に出力され、--query と --query-raw は適用されません。"`
 }
 
 // Request は、暗号文をファイルまたは標準入力から読み込みます。
