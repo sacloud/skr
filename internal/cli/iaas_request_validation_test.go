@@ -15,13 +15,10 @@
 package cli
 
 import (
-	"context"
 	"os"
 	"testing"
 
-	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/skr/internal/apigen"
-	"github.com/sacloud/skr/internal/iaas/serverapi"
 	"github.com/stretchr/testify/require"
 )
 
@@ -55,43 +52,4 @@ func TestIaaSRequestBodyValidationIsDelegated(t *testing.T) {
 			require.Empty(t, operation.RequestValidator, "%s %s still configures a body validator", resource.name, operation.Name)
 		}
 	}
-}
-
-type serverAPITestDouble struct {
-	findRequests  []serverapi.FindRequest
-	readRequest   *serverapi.ReadRequest
-	createRequest *serverapi.CreateRequest
-	bootRequest   *serverapi.BootRequest
-	updateRequest *serverapi.UpdateRequest
-	deleteRequest *serverapi.DeleteRequest
-}
-
-func (api *serverAPITestDouble) FindWithContext(_ context.Context, request *serverapi.FindRequest) ([]*iaas.Server, error) {
-	api.findRequests = append(api.findRequests, *request)
-	return []*iaas.Server{{ID: 123, Name: request.Zone}}, nil
-}
-
-func (api *serverAPITestDouble) ReadWithContext(_ context.Context, request *serverapi.ReadRequest) (*iaas.Server, error) {
-	api.readRequest = request
-	return &iaas.Server{ID: request.ID, Name: "server"}, nil
-}
-
-func (api *serverAPITestDouble) CreateWithContext(_ context.Context, request *serverapi.CreateRequest) (*iaas.Server, error) {
-	api.createRequest = request
-	return &iaas.Server{ID: 123, Name: request.Name}, nil
-}
-
-func (api *serverAPITestDouble) BootWithContext(_ context.Context, request *serverapi.BootRequest) error {
-	api.bootRequest = request
-	return nil
-}
-
-func (api *serverAPITestDouble) UpdateWithContext(_ context.Context, request *serverapi.UpdateRequest) (*iaas.Server, error) {
-	api.updateRequest = request
-	return &iaas.Server{ID: request.ID, Name: "renamed"}, nil
-}
-
-func (api *serverAPITestDouble) DeleteWithContext(_ context.Context, request *serverapi.DeleteRequest) error {
-	api.deleteRequest = request
-	return nil
 }

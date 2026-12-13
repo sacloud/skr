@@ -15,74 +15,9 @@
 package cli
 
 import (
-	"github.com/sacloud/skr/internal/iaas/archiveapi"
-	"github.com/sacloud/skr/internal/iaas/diskapi"
-	"github.com/sacloud/skr/internal/iaas/diskplanapi"
-	"github.com/sacloud/skr/internal/iaas/internetapi"
-	"github.com/sacloud/skr/internal/iaas/internetplanapi"
-	ipaddressapi "github.com/sacloud/skr/internal/iaas/ipaddressapi"
-	ipv6addrapi "github.com/sacloud/skr/internal/iaas/ipv6addrapi"
-	ipv6netapi "github.com/sacloud/skr/internal/iaas/ipv6netapi"
-	"github.com/sacloud/skr/internal/iaas/packetfilterapi"
-	"github.com/sacloud/skr/internal/iaas/privatehostplanapi"
-	"github.com/sacloud/skr/internal/iaas/serverapi"
-	"github.com/sacloud/skr/internal/iaas/serverplanapi"
-	"github.com/sacloud/skr/internal/iaas/serviceclassapi"
 	"github.com/sacloud/skr/internal/iaas/switchapi"
 )
 
-func setArchiveAPIFactory(commandLine *cli, factory archiveapi.APIFactory) {
-	commandLine.IaaSAPI.Archive = archiveapi.NewCommands(apiRuntime(), factory)
-}
-
-func setDiskAPIFactory(commandLine *cli, factory diskapi.APIFactory) {
-	commandLine.IaaSAPI.Disk = diskapi.NewCommands(apiRuntime(), factory)
-}
-
-func setDiskPlanAPIFactory(commandLine *cli, factory diskplanapi.APIFactory) {
-	commandLine.IaaSAPI.Product.Disk = diskplanapi.NewCommands(apiRuntime(), factory)
-}
-
-func setInternetAPIFactory(commandLine *cli, factory internetapi.APIFactory) {
-	commandLine.IaaSAPI.Internet = internetapi.NewCommands(apiRuntime(), factory)
-}
-
-func setInternetPlanAPIFactory(commandLine *cli, factory internetplanapi.APIFactory) {
-	commandLine.IaaSAPI.Product.Internet = internetplanapi.NewCommands(apiRuntime(), factory)
-}
-
-func setIPAddressAPIFactory(commandLine *cli, factory ipaddressapi.APIFactory) {
-	commandLine.IaaSAPI.IPAddress = ipaddressapi.NewCommands(apiRuntime(), factory)
-}
-
-func setIPv6AddrAPIFactory(commandLine *cli, factory ipv6addrapi.APIFactory) {
-	commandLine.IaaSAPI.IPv6Addr = ipv6addrapi.NewCommands(apiRuntime(), factory)
-}
-
-func setIPv6NetAPIFactory(commandLine *cli, factory ipv6netapi.APIFactory) {
-	commandLine.IaaSAPI.IPv6Net = ipv6netapi.NewCommands(apiRuntime(), factory)
-}
-
-func setPacketFilterAPIFactory(commandLine *cli, factory packetfilterapi.APIFactory) {
-	commandLine.IaaSAPI.PacketFilter = packetfilterapi.NewCommands(apiRuntime(), factory)
-}
-
-func setPrivateHostPlanAPIFactory(commandLine *cli, factory privatehostplanapi.APIFactory) {
-	commandLine.IaaSAPI.Product.PrivateHost = privatehostplanapi.NewCommands(apiRuntime(), factory)
-}
-
-func setServerAPIFactory(commandLine *cli, factory serverapi.APIFactory) {
-	commandLine.IaaSAPI.Server = serverapi.NewCommands(apiRuntime(), factory)
-}
-
-func setServerPlanAPIFactory(commandLine *cli, factory serverplanapi.APIFactory) {
-	commandLine.IaaSAPI.Product.Server = serverplanapi.NewCommands(apiRuntime(), factory)
-}
-
 func setSwitchAPIFactory(commandLine *cli, factory switchapi.APIFactory) {
 	commandLine.IaaSAPI.Switch = switchapi.NewCommands(apiRuntime(), factory)
-}
-
-func setServiceClassAPIFactory(commandLine *cli, factory serviceclassapi.APIFactory) {
-	commandLine.IaaSAPI.ServiceClass = serviceclassapi.NewCommands(apiRuntime(), factory)
 }
