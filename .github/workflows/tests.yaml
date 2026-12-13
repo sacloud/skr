@@ -103,9 +103,10 @@ jobs:
             go-test-${{ runner.os }}-${{ hashFiles('go.mod') }}-
             go-test-${{ runner.os }}-
 
+      # キャッシュにはテスト結果も含まれます。前回の結果を再利用せず、毎回すべてのテストを実行します。
       - name: make test
         run: |
-          make test
+          make test TESTARGS=-count=1
 
       # キャッシュの容量を圧迫しないよう、保存はブランチへの push のときだけ行います。Pull Request は復元だけです。
       - name: Save Go cache
