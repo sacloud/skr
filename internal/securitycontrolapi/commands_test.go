@@ -22,7 +22,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
@@ -456,22 +455,4 @@ func TestAutomatedActionUpdateCallsSDKWithID(t *testing.T) {
 
 	require.Equal(t, "action-1", stub.updateID)
 	require.Equal(t, "updated", stub.updateRequest.Name)
-}
-
-func TestCommandsReferenceAllGroups(t *testing.T) {
-	parser, err := kong.New(&Commands{}, kong.Name("skr"))
-	require.NoError(t, err)
-	var names []string
-	for _, node := range parser.Model.Node.Leaves(false) {
-		names = append(names, strings.TrimSpace(node.Path()))
-	}
-	joined := strings.Join(names, "\n")
-	for _, path := range []string{
-		"create-activation", "read-activation", "update-activation",
-		"list-evaluation-rules", "read-evaluation-rule", "update-evaluation-rule",
-		"list-automated-actions", "read-automated-action", "create-automated-action",
-		"update-automated-action", "delete-automated-action",
-	} {
-		require.Contains(t, joined, path)
-	}
 }

@@ -102,6 +102,26 @@ func TestCommandRunReturnsAPIErrorWithoutOutput(t *testing.T) {
 	require.NotContains(t, calls, "write:out")
 }
 
+func TestCommandRunReturnsFactoryErrorWithoutCall(t *testing.T) {
+	var calls []string
+	wantErr := errors.New("client failure")
+	command := newTestCommand(testOperation{result: "out"}, &calls)
+	command.factory = func(testOperation) (string, error) { return "", wantErr }
+	err := command.Run(&kong.Context{})
+	require.ErrorIs(t, err, wantErr)
+	// API クライアントを構築できなければ、API を呼び出さず、出力もしません
+	require.Equal(t, []string{"request", "validate"}, calls)
+}
+
+func TestCommandRunReturnsOutputError(t *testing.T) {
+	var calls []string
+	wantErr := errors.New("write failed")
+	command := newTestCommand(testOperation{result: "out"}, &calls)
+	command.runtime.WriteOutput = func(*kong.Context, any) error { return wantErr }
+	err := command.Run(&kong.Context{})
+	require.ErrorIs(t, err, wantErr)
+}
+
 func TestRequestFlagDecodeRequest(t *testing.T) {
 	type request struct{ Name string }
 

@@ -15,13 +15,10 @@
 package objectstorageapi
 
 import (
-	"bytes"
 	"encoding/json"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	objectstoragemock "github.com/sacloud/sakumock/objectstorage"
-	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -42,38 +39,33 @@ func newSakumockServer(t *testing.T, cfg objectstoragemock.Config) *objectstorag
 	return server
 }
 
-// sakumockRun は、新しいコマンド集合を組み立てて 1 回の CLI 呼び出しを行い、標準出力を返します。
-// 毎回新しいコマンド集合を使うため、前の呼び出しのフラグが残りません。
-func sakumockRun(t *testing.T, args ...string) ([]byte, error) {
+// sakumockCall は、sakumock に接続する API で 1 つの操作を実行し、結果を返します。
+func sakumockCall[Req any, Op siteInput[Req]](t *testing.T, input Op) (any, error) {
 	t.Helper()
-	commands := NewCommands(sakumockRuntime(), func(siteID string) (API, error) {
-		return NewAPI(siteID, false)
-	})
-	var stdout, stderr bytes.Buffer
-	parser, err := kong.New(&commands, kong.Writers(&stdout, &stderr))
+	return callSite(t, func(siteID string) (API, error) { return NewAPI(siteID, false) }, input)
+}
+
+// mustSakumockCall は、操作が成功することを確認して結果を返します。
+func mustSakumockCall[Req any, Op siteInput[Req]](t *testing.T, input Op) any {
+	t.Helper()
+	result, err := sakumockCall(t, input)
+	require.NoError(t, err, "%T", input)
+	return result
+}
+
+// requireWrongSiteRejected は、バケットが所属しないサイトを指定した操作が拒否されることを確認します。
+func requireWrongSiteRejected[Req any, Op siteInput[Req]](t *testing.T, input Op) {
+	t.Helper()
+	result, err := sakumockCall(t, input)
+	require.ErrorContains(t, err, "操作を拒否", "wrong-site operation %T", input)
+	require.Nil(t, result, "wrong-site operation %T produced output", input)
+}
+
+// decodeSakumockResult は、操作の結果を JSON 経由で T へ読み込みます。
+func decodeSakumockResult[T any](t *testing.T, value any) T {
+	t.Helper()
+	output, err := json.Marshal(value)
 	require.NoError(t, err)
-	ctx, err := parser.Parse(args)
-	require.NoError(t, err, "parse command: %v", args)
-	if err := ctx.Run(); err != nil {
-		return nil, err
-	}
-	return stdout.Bytes(), nil
-}
-
-// sakumockRuntime は JSON をそのまま出力する共通処理です。
-func sakumockRuntime() core.Runtime {
-	return core.Runtime{
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput: func(ctx *kong.Context, value any) error {
-			encoder := json.NewEncoder(ctx.Stdout)
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(value)
-		},
-	}
-}
-
-func decodeSakumockResult[T any](t *testing.T, output []byte) T {
-	t.Helper()
 	var result T
 	require.NoError(t, json.Unmarshal(output, &result), "decode Object Storage response")
 	return result
@@ -81,40 +73,27 @@ func decodeSakumockResult[T any](t *testing.T, output []byte) T {
 
 func TestObjectStorageSakumockRejectsWrongSite(t *testing.T) {
 	newSakumockServer(t, objectstoragemock.Config{})
-	call := func(wantSuccess bool, args ...string) []byte {
-		t.Helper()
-		output, err := sakumockRun(t, args...)
-		if wantSuccess {
-			require.NoError(t, err, "%v", args)
-		} else {
-			require.ErrorContains(t, err, "操作を拒否", "wrong-site operation %v", args)
-			require.Empty(t, output, "wrong-site operation %v produced output", args)
-		}
-		return output
-	}
 	for _, site := range []string{"isk01", "tky01"} {
-		call(true, "create-account", site)
+		mustSakumockCall(t, AccountCreateInput{SiteID: site})
 	}
-	call(true, "create-bucket", "isk01", "skr-site-source")
-	call(true, "create-bucket", "tky01", "skr-site-target")
-	call(true, "create-bucket-replication", "isk01", "skr-site-source", "--target-bucket", "skr-site-target")
-	for _, operation := range []string{"read-bucket-replication", "create-bucket-replication", "delete-bucket-replication"} {
-		args := []string{operation, "tky01", "skr-site-source"}
-		if operation == "create-bucket-replication" {
-			args = append(args, "--target-bucket", "skr-site-target")
-		}
-		call(false, args...)
-	}
-	call(false, "delete-bucket", "tky01", "skr-site-source")
+	mustSakumockCall(t, BucketCreateInput{SiteID: "isk01", Bucket: "skr-site-source"})
+	mustSakumockCall(t, BucketCreateInput{SiteID: "tky01", Bucket: "skr-site-target"})
+	mustSakumockCall(t, BucketReplicationEnableInput{SiteID: "isk01", Bucket: "skr-site-source", TargetBucket: "skr-site-target"})
+
+	requireWrongSiteRejected(t, BucketReplicationReadInput{SiteID: "tky01", Bucket: "skr-site-source"})
+	requireWrongSiteRejected(t, BucketReplicationEnableInput{SiteID: "tky01", Bucket: "skr-site-source", TargetBucket: "skr-site-target"})
+	requireWrongSiteRejected(t, BucketReplicationDisableInput{SiteID: "tky01", Bucket: "skr-site-source"})
+	requireWrongSiteRejected(t, BucketDeleteInput{SiteID: "tky01", Bucket: "skr-site-source"})
+
 	setting := decodeSakumockResult[struct {
 		Target struct {
 			Name string `json:"name"`
 		} `json:"dest_bucket"`
-	}](t, call(true, "read-bucket-replication", "isk01", "skr-site-source"))
+	}](t, mustSakumockCall(t, BucketReplicationReadInput{SiteID: "isk01", Bucket: "skr-site-source"}))
 	require.Equal(t, "skr-site-target", setting.Target.Name, "wrong-site operation changed replication")
 	buckets := decodeSakumockResult[[]struct {
 		Name string `json:"name"`
-	}](t, call(true, "list-buckets", "isk01"))
+	}](t, mustSakumockCall(t, BucketListInput{SiteID: "isk01"}))
 	require.Len(t, buckets, 1, "wrong-site operation deleted the source bucket")
 	require.Equal(t, "skr-site-source", buckets[0].Name)
 }

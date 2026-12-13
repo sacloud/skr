@@ -16,14 +16,12 @@ package networkingsuiteapi
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/networking-suite/apis/v1"
 	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
@@ -34,20 +32,14 @@ const (
 	testSubnetSRN = "srnv1:sakura-is1b:sakura.networking-suite.subnet:2345678901"
 )
 
-// testRuntime は出力を outputs へ記録する共通処理を返します。
-func testRuntime(outputs *[]any) core.Runtime {
-	return core.Runtime{
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput: func(_ *kong.Context, value any) error {
-			*outputs = append(*outputs, value)
-			return nil
-		},
-	}
-}
-
-// sdkClientFactory は setTestClient で設定したエンドポイントの SDK クライアントを返します。
-func sdkClientFactory() (*v1.Client, error) {
-	return NewClient(false)
+// mustCall は、入力からリクエストを組み立てて API を呼び出し、結果を返します。
+func mustCall[Req any, Op core.Operation[*v1.Client, Req]](t *testing.T, client *v1.Client, input Op) any {
+	t.Helper()
+	request, err := input.Request()
+	require.NoError(t, err)
+	result, err := input.Call(t.Context(), client, request)
+	require.NoError(t, err)
+	return result
 }
 
 func TestInterfaceConnectionCreateRequiresFlagsWithoutRequestHint(t *testing.T) {
@@ -112,72 +104,60 @@ func TestNetworkingSuiteCommandsUseSDKRequests(t *testing.T) {
 	t.Cleanup(server.Close)
 	setTestClient(t, server)
 
-	var outputs []any
-	commands := NewCommands(testRuntime(&outputs), sdkClientFactory)
-	ctx := &kong.Context{}
+	client, err := NewClient(false)
+	require.NoError(t, err)
 
-	commands.Subnet.List.Input = SubnetListInput{SubnetGroupSRN: testGroupSRN}
-	require.NoError(t, commands.Subnet.List.Run(ctx))
+	mustCall(t, client, SubnetListInput{SubnetGroupSRN: testGroupSRN})
 
-	commands.Subnet.Create.Input = SubnetCreateInput{
+	mustCall(t, client, SubnetCreateInput{
 		Name: new("subnet"), Description: new("subnet description"),
 		IPv4AddressRange: new("10.0.0.0/24"), Zone: new("is1b"), SubnetGroupSRN: new(testGroupSRN),
-	}
-	require.NoError(t, commands.Subnet.Create.Run(ctx))
+	})
 	require.Equal(t, map[string]any{
 		"Name": "subnet", "Description": "subnet description", "IPv4AddressRangeCIDR": "10.0.0.0/24",
 		"Zone": map[string]any{"Code": "is1b"}, "SubnetGroup": map[string]any{"SRN": testGroupSRN},
 	}, gotCreateSubnet)
 
 	// --request 経路でも同じ wire body になる
-	commands.Subnet.Create.Input = SubnetCreateInput{
+	mustCall(t, client, SubnetCreateInput{
 		PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"Name":"json-subnet","Description":"json subnet","IPv4AddressRangeCIDR":"10.0.0.0/24","Zone":{"Code":"is1b"},"SubnetGroup":{"SRN":"` + testGroupSRN + `"}}`)},
-	}
-	require.NoError(t, commands.Subnet.Create.Run(ctx))
+	})
 	require.Equal(t, map[string]any{
 		"Name": "json-subnet", "Description": "json subnet", "IPv4AddressRangeCIDR": "10.0.0.0/24",
 		"Zone": map[string]any{"Code": "is1b"}, "SubnetGroup": map[string]any{"SRN": testGroupSRN},
 	}, gotCreateSubnet)
 
-	commands.Subnet.Read.Input = SubnetReadInput{SRN: testSubnetSRN}
-	require.NoError(t, commands.Subnet.Read.Run(ctx))
+	mustCall(t, client, SubnetReadInput{SRN: testSubnetSRN})
 
-	commands.Subnet.Update.Input = SubnetUpdateInput{
+	mustCall(t, client, SubnetUpdateInput{
 		SRN:              testSubnetSRN,
 		PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"Name":"json-renamed","Description":"json renamed"}`)},
-	}
-	require.NoError(t, commands.Subnet.Update.Run(ctx))
+	})
 	require.Equal(t, map[string]any{"Name": "json-renamed", "Description": "json renamed"}, gotUpdateSubnet)
 
-	commands.Subnet.Update.Input = SubnetUpdateInput{
+	mustCall(t, client, SubnetUpdateInput{
 		SRN: testSubnetSRN, Name: new("subnet"), Description: new("updated"),
-	}
-	require.NoError(t, commands.Subnet.Update.Run(ctx))
+	})
 	require.Equal(t, map[string]any{"Name": "subnet", "Description": "updated"}, gotUpdateSubnet)
 
-	commands.Subnet.Delete.Input = SubnetDeleteInput{SRN: testSubnetSRN}
-	require.NoError(t, commands.Subnet.Delete.Run(ctx))
+	mustCall(t, client, SubnetDeleteInput{SRN: testSubnetSRN})
 
 	ipAddress := "10.0.0.10"
-	commands.InterfaceConnection.Create.Input = InterfaceConnectionCreateInput{
+	mustCall(t, client, InterfaceConnectionCreateInput{
 		InterfaceSRN: new(interfaceSRN), SubnetSRN: new(testSubnetSRN), EphemeralIPv4Address: &ipAddress,
-	}
-	require.NoError(t, commands.InterfaceConnection.Create.Run(ctx))
+	})
 	require.Equal(t, map[string]any{
 		"Interface": map[string]any{"SRN": interfaceSRN}, "Subnet": map[string]any{"SRN": testSubnetSRN},
 		"EphemeralIPv4Address": ipAddress,
 	}, gotCreateConnection)
 
-	commands.InterfaceConnection.Delete.Input = InterfaceConnectionDeleteInput{SRN: connectionSRN}
-	require.NoError(t, commands.InterfaceConnection.Delete.Run(ctx))
+	mustCall(t, client, InterfaceConnectionDeleteInput{SRN: connectionSRN})
 
-	commands.Address.List.Input = AddressListInput{SubnetSRN: testSubnetSRN, InterfaceConnectionSRN: new(connectionSRN)}
-	require.NoError(t, commands.Address.List.Run(ctx))
+	mustCall(t, client, AddressListInput{SubnetSRN: testSubnetSRN, InterfaceConnectionSRN: new(connectionSRN)})
 	require.Equal(t, testSubnetSRN, gotAddressQuery.Get("subnetSRN"))
 	require.Equal(t, connectionSRN, gotAddressQuery.Get("interfaceConnectionSRN"))
 
-	commands.Address.Read.Input = AddressReadInput{SRN: addressSRN}
-	require.NoError(t, commands.Address.Read.Run(ctx))
+	mustCall(t, client, AddressReadInput{SRN: addressSRN})
 
 	require.Equal(t, []string{
 		"GET /api/cloud/1.1/networking-suite/subnets",
@@ -192,7 +172,6 @@ func TestNetworkingSuiteCommandsUseSDKRequests(t *testing.T) {
 		"GET /api/cloud/1.1/networking-suite/addresses",
 		"GET /api/cloud/1.1/networking-suite/addresses/4567890123",
 	}, got)
-	require.Len(t, outputs, 9)
 }
 
 func TestSubnetGroupCommandsUseSDKRequests(t *testing.T) {
@@ -228,54 +207,47 @@ func TestSubnetGroupCommandsUseSDKRequests(t *testing.T) {
 	t.Cleanup(server.Close)
 	setTestClient(t, server)
 
-	var outputs []any
-	commands := NewCommands(testRuntime(&outputs), sdkClientFactory)
-	ctx := &kong.Context{}
+	client, err := NewClient(false)
+	require.NoError(t, err)
 
-	require.NoError(t, commands.SubnetGroup.List.Run(ctx))
+	mustCall(t, client, SubnetGroupListInput{})
 
 	// --request 経路でも同じ wire body になる
-	commands.SubnetGroup.Create.Input = SubnetGroupCreateInput{
+	mustCall(t, client, SubnetGroupCreateInput{
 		PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"Name":"json-group","Description":"json description","IPv4AddressRangeCIDR":"10.0.0.0/20","Region":{"Code":"is1"}}`)},
-	}
-	require.NoError(t, commands.SubnetGroup.Create.Run(ctx))
+	})
 	require.Equal(t, map[string]any{
 		"Name": "json-group", "Description": "json description",
 		"IPv4AddressRangeCIDR": "10.0.0.0/20", "Region": map[string]any{"Code": "is1"},
 	}, gotCreate)
 
-	commands.SubnetGroup.Create.Input = SubnetGroupCreateInput{
+	mustCall(t, client, SubnetGroupCreateInput{
 		Name: new("test-group"), Description: new("test description"),
 		IPv4AddressRange: new("10.0.0.0/20"), Region: new("is1"),
-	}
-	require.NoError(t, commands.SubnetGroup.Create.Run(ctx))
+	})
 	require.Equal(t, map[string]any{
 		"Name": "test-group", "Description": "test description",
 		"IPv4AddressRangeCIDR": "10.0.0.0/20", "Region": map[string]any{"Code": "is1"},
 	}, gotCreate)
 
 	// SRN がない読み取りは API を呼ぶ前にエラーにする
-	commands.SubnetGroup.Read.Input = SubnetGroupReadInput{}
-	require.Error(t, commands.SubnetGroup.Read.Run(ctx))
+	_, err = SubnetGroupReadInput{}.Request()
+	require.Error(t, err)
 
-	commands.SubnetGroup.Read.Input = SubnetGroupReadInput{SRN: testGroupSRN}
-	require.NoError(t, commands.SubnetGroup.Read.Run(ctx))
+	mustCall(t, client, SubnetGroupReadInput{SRN: testGroupSRN})
 
-	commands.SubnetGroup.Update.Input = SubnetGroupUpdateInput{
+	mustCall(t, client, SubnetGroupUpdateInput{
 		SRN: testGroupSRN, Name: new("changed-group"), Description: new("changed description"),
-	}
-	require.NoError(t, commands.SubnetGroup.Update.Run(ctx))
+	})
 	require.Equal(t, map[string]any{"Name": "changed-group", "Description": "changed description"}, gotUpdate)
 
-	commands.SubnetGroup.Update.Input = SubnetGroupUpdateInput{
+	mustCall(t, client, SubnetGroupUpdateInput{
 		SRN:              testGroupSRN,
 		PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"Name":"json-changed","Description":"json changed"}`)},
-	}
-	require.NoError(t, commands.SubnetGroup.Update.Run(ctx))
+	})
 	require.Equal(t, map[string]any{"Name": "json-changed", "Description": "json changed"}, gotUpdate)
 
-	commands.SubnetGroup.Delete.Input = SubnetGroupDeleteInput{SRN: testGroupSRN}
-	require.NoError(t, commands.SubnetGroup.Delete.Run(ctx))
+	mustCall(t, client, SubnetGroupDeleteInput{SRN: testGroupSRN})
 
 	require.Equal(t, []string{
 		"GET /api/cloud/1.1/networking-suite/subnet-groups",
@@ -286,7 +258,6 @@ func TestSubnetGroupCommandsUseSDKRequests(t *testing.T) {
 		"PUT /api/cloud/1.1/networking-suite/subnet-groups/1234567890",
 		"DELETE /api/cloud/1.1/networking-suite/subnet-groups/1234567890",
 	}, gotMethods)
-	require.Len(t, outputs, 6)
 }
 
 func TestCreateRequestInputValidation(t *testing.T) {
@@ -385,15 +356,6 @@ func TestParseSRNRequiresExpectedResource(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestCommandErrorsAreReturned(t *testing.T) {
-	sentinel := errors.New("client failure")
-	var outputs []any
-	commands := NewCommands(testRuntime(&outputs), func() (*v1.Client, error) { return nil, sentinel })
-	err := commands.SubnetGroup.List.Run(&kong.Context{})
-	require.ErrorIs(t, err, sentinel)
-	require.Empty(t, outputs)
-}
-
 func setTestClient(t *testing.T, server *httptest.Server) {
 	t.Helper()
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
@@ -411,27 +373,6 @@ func TestSDKClientBuildsWithEndpoint(t *testing.T) {
 	client, err := NewClient(false)
 	require.NoError(t, err)
 	require.NotNil(t, client)
-}
-
-func TestRuntimeReturnsOutputError(t *testing.T) {
-	sentinel := errors.New("write failed")
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/api/cloud/1.1/networking-suite/subnet-groups" {
-			http.NotFound(writer, request)
-			return
-		}
-		writer.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(writer, `{"Total":0,"From":0,"Count":0,"SubnetGroups":[]}`)
-	}))
-	t.Cleanup(server.Close)
-	setTestClient(t, server)
-	runtime := core.Runtime{
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput:    func(*kong.Context, any) error { return sentinel },
-	}
-	commands := NewCommands(runtime, sdkClientFactory)
-	err := commands.SubnetGroup.List.Run(&kong.Context{})
-	require.ErrorIs(t, err, sentinel)
 }
 
 func mustJSON(value any) []byte {

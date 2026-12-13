@@ -16,18 +16,14 @@ package apprundedicatedapi
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	"github.com/google/uuid"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun-dedicated/apis/v1"
 	apprunmock "github.com/sacloud/sakumock/apprundedicated"
@@ -41,39 +37,41 @@ func testFactory() (*v1.Client, error) {
 	return NewClient(false)
 }
 
-// runCommands は Commands を kong に渡して args を解析し、選択されたコマンドを実行します。
-// 出力は WriteOutput が受け取った値の列として返します。
-func runCommands(t *testing.T, factory APIFactory, args ...string) ([]any, error) {
-	t.Helper()
-	var outputs []any
-	runtime := core.Runtime{
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput: func(_ *kong.Context, value any) error {
-			outputs = append(outputs, value)
-			return nil
-		},
+// noClientFactory は、API クライアントが生成されないことを確認する構築関数です。
+func noClientFactory(t *testing.T) APIFactory {
+	return func() (*v1.Client, error) {
+		require.FailNow(t, "API クライアントは生成されないはずです")
+		return nil, nil
 	}
-	commands := NewCommands(runtime, factory)
-	parser, err := kong.New(&commands, kong.Name("skr"), kong.Writers(io.Discard, io.Discard), kong.Exit(func(int) {}))
-	require.NoError(t, err)
-	kctx, err := parser.Parse(args)
-	require.NoError(t, err, "parse %v", args)
-	return outputs, kctx.Run()
 }
 
-// mustRun は runCommands を実行し、エラーがないことを確認して出力を返します。
-func mustRun(t *testing.T, args ...string) []any {
+// call は、入力からリクエストを組み立て、factory の API クライアントで API を呼び出します。
+// リクエストの組み立てに失敗した場合は、API クライアントを生成しません。
+func call[Req any, Op core.Operation[*v1.Client, Req]](t *testing.T, factory APIFactory, input Op) (any, error) {
 	t.Helper()
-	outputs, err := runCommands(t, testFactory, args...)
-	require.NoError(t, err, "args = %v", args)
-	return outputs
+	request, err := input.Request()
+	if err != nil {
+		return nil, err
+	}
+	client, err := factory()
+	if err != nil {
+		return nil, err
+	}
+	return input.Call(t.Context(), client, request)
 }
 
-// decodeOutput は 1 件の出力を JSON 経由で target へ読み込みます。
-func decodeOutput(t *testing.T, outputs []any, target any) {
+// mustCall は call を実行し、エラーがないことを確認して結果を返します。
+func mustCall[Req any, Op core.Operation[*v1.Client, Req]](t *testing.T, input Op) any {
 	t.Helper()
-	require.Len(t, outputs, 1)
-	data, err := json.Marshal(outputs[0])
+	result, err := call(t, testFactory, input)
+	require.NoError(t, err, "input = %T", input)
+	return result
+}
+
+// decodeOutput は結果を JSON 経由で target へ読み込みます。
+func decodeOutput(t *testing.T, output any, target any) {
+	t.Helper()
+	data, err := json.Marshal(output)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, target))
 }
@@ -116,14 +114,12 @@ func TestParseVersionNumber(t *testing.T) {
 // 競合する指定は API を呼び出す前に拒否されます。
 func TestApplicationUpdateRejectsConflictingInputs(t *testing.T) {
 	const id = "fd16da34-68dc-4ccb-a3db-391207b5dd40"
-	for name, args := range map[string][]string{
-		"no flag":   {"update-application", id},
-		"both flag": {"update-application", id, "--active-version", "1", "--deactivate"},
+	for name, input := range map[string]ApplicationUpdateInput{
+		"no flag":   {ID: id},
+		"both flag": {ID: id, ActiveVersion: new(int32(1)), Deactivate: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := runCommands(t, func() (*v1.Client, error) {
-				return nil, errors.New("API クライアントは生成されないはずです")
-			}, args...)
+			_, err := call(t, noClientFactory(t), input)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "いずれか一方")
 		})
@@ -141,15 +137,11 @@ func TestApplicationUpdateDeactivateSendsNilVersion(t *testing.T) {
 // 作成操作は --request が必要です。指定がない場合は API を呼び出す前に拒否します。
 func TestCreateCommandsRequireRequest(t *testing.T) {
 	const clusterID = "13b9ea83-ddb0-4385-9533-3d693a6a310f"
-	_, err := runCommands(t, func() (*v1.Client, error) {
-		return nil, errors.New("API クライアントは生成されないはずです")
-	}, "create-cluster")
+	_, err := call(t, noClientFactory(t), ClusterCreateInput{})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "--request")
 
-	_, err = runCommands(t, func() (*v1.Client, error) {
-		return nil, errors.New("API クライアントは生成されないはずです")
-	}, "create-auto-scaling-group", "--cluster-id", clusterID)
+	_, err = call(t, noClientFactory(t), AutoScalingGroupCreateInput{ClusterID: clusterID})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "--request")
 }
@@ -161,16 +153,24 @@ func TestProtectedRequestRejectsInlineSecret(t *testing.T) {
 		appID  = "fd16da34-68dc-4ccb-a3db-391207b5dd40"
 		secret = "private-secret"
 	)
-	for name, args := range map[string][]string{
-		"version": {"create-application-version", "--application-id", appID,
-			"--request", `{"image":"private-image","registryPassword":"` + secret + `"}`},
-		"certificate": {"create-certificate", "--cluster-id", appID,
-			"--request", `{"name":"cert","privatekeyPem":"` + secret + `"}`},
+	for name, request := range map[string]func() error{
+		"version": func() error {
+			_, err := VersionCreateInput{
+				ApplicationID:        appID,
+				ProtectedRequestFlag: core.ProtectedRequestFlag{Request: new(`{"image":"private-image","registryPassword":"` + secret + `"}`)},
+			}.Request()
+			return err
+		},
+		"certificate": func() error {
+			_, err := CertificateCreateInput{
+				ClusterID:            appID,
+				ProtectedRequestFlag: core.ProtectedRequestFlag{Request: new(`{"name":"cert","privatekeyPem":"` + secret + `"}`)},
+			}.Request()
+			return err
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := runCommands(t, func() (*v1.Client, error) {
-				return nil, errors.New("API クライアントは生成されないはずです")
-			}, args...)
+			err := request()
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "@path")
 			require.NotContains(t, err.Error(), secret)
@@ -178,38 +178,8 @@ func TestProtectedRequestRejectsInlineSecret(t *testing.T) {
 	}
 }
 
-// 低レベルコマンドのヘルプに SDK の内部型名が現れないことを確認します。
-// 以前のヘルプに表示していた cluster.CreateParams のような表記を、全コマンドで禁止します。
-func TestHelpExcludesSDKTypeNames(t *testing.T) {
-	commands := NewCommands(core.Runtime{}, nil)
-	parser, err := kong.New(&commands, kong.Name("skr"))
-	require.NoError(t, err)
-
-	sdkTypeName := regexp.MustCompile(`(cluster|version|autoscalinggroup|loadbalancer|certificate)\.[A-Z]`)
-	var check func(node *kong.Node)
-	check = func(node *kong.Node) {
-		for _, text := range nodeHelpTexts(node) {
-			require.NotContains(t, text, "Params", "help should not expose SDK type names: %s", text)
-			require.NotRegexp(t, sdkTypeName, text, "help should not expose SDK type names: %s", text)
-		}
-		for _, child := range node.Children {
-			check(child)
-		}
-	}
-	check(parser.Model.Node)
-}
-
-// nodeHelpTexts はコマンドのヘルプと、フラグのヘルプを返します。
-func nodeHelpTexts(node *kong.Node) []string {
-	texts := []string{node.Help}
-	for _, flag := range node.Flags {
-		texts = append(texts, flag.Help)
-	}
-	return texts
-}
-
 // 以下は sakumock の AppRun Dedicated サーバに対して、低レベルコマンドの実際の操作を実行します。
-// ヘルプ、ID の受け渡し、入力ファイル、更新と削除を検証します。
+// ID の受け渡し、入力ファイル、更新と削除を検証します。
 func TestCommandsWithSakumock(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
 	t.Setenv("SAKURA_ACCESS_TOKEN", "dummy-token")
@@ -219,83 +189,84 @@ func TestCommandsWithSakumock(t *testing.T) {
 	t.Setenv("SAKURA_ENDPOINTS_APPRUN_DEDICATED", server.TestURL())
 
 	var createdCluster v1.ClusterIdentifier
-	decodeOutput(t, mustRun(t, "create-cluster", "--request",
-		`{"name":"mock-cluster","servicePrincipalID":"123456789012","ports":[{"port":443,"protocol":"https"}]}`), &createdCluster)
+	decodeOutput(t, mustCall(t, ClusterCreateInput{PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"name":"mock-cluster","servicePrincipalID":"123456789012","ports":[{"port":443,"protocol":"https"}]}`)}}), &createdCluster)
 	var clusters struct {
 		Items []struct {
 			ClusterID v1.ClusterID `json:"clusterID"`
 			Name      string       `json:"name"`
 		} `json:"items"`
 	}
-	decodeOutput(t, mustRun(t, "list-clusters"), &clusters)
+	decodeOutput(t, mustCall(t, ClusterListInput{MaxItems: 20}), &clusters)
 	require.Len(t, clusters.Items, 1, "cluster list should contain mock-cluster")
 	require.Equal(t, "mock-cluster", clusters.Items[0].Name)
 	require.Equal(t, clusters.Items[0].ClusterID, createdCluster.ClusterID)
 	clusterID := jsonString(t, createdCluster.ClusterID)
 
 	var readCluster applicationOutput
-	decodeOutput(t, mustRun(t, "read-cluster", clusterID), &readCluster)
+	decodeOutput(t, mustCall(t, ClusterReadInput{ID: clusterID}), &readCluster)
 	require.Equal(t, "mock-cluster", readCluster.Name)
-	mustRun(t, "update-cluster", clusterID, "--request", `{"servicePrincipalID":"123456789012"}`)
+	mustCall(t, ClusterUpdateInput{ID: clusterID, PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"servicePrincipalID":"123456789012"}`)}})
 
 	var createdGroup v1.AutoScalingGroupIdentifier
-	decodeOutput(t, mustRun(t, "create-auto-scaling-group",
-		"--cluster-id", clusterID,
-		"--request", `{"name":"mock-asg","zone":"is1b","nameServers":["210.188.224.10"],"workerServiceClassPath":"cloud/apprun/dedicated/worker/1vcpu_2gb","minNodes":1,"maxNodes":1,"interfaces":[{"interfaceIndex":0,"upstream":"shared","ipPool":[],"connectsToLB":false}]}`), &createdGroup)
+	decodeOutput(t, mustCall(t, AutoScalingGroupCreateInput{
+		ClusterID:        clusterID,
+		PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"name":"mock-asg","zone":"is1b","nameServers":["210.188.224.10"],"workerServiceClassPath":"cloud/apprun/dedicated/worker/1vcpu_2gb","minNodes":1,"maxNodes":1,"interfaces":[{"interfaceIndex":0,"upstream":"shared","ipPool":[],"connectsToLB":false}]}`)},
+	}), &createdGroup)
 	groupID := jsonString(t, createdGroup.AutoScalingGroupID)
 	var groups struct {
 		Items []struct {
 			AutoScalingGroupID v1.AutoScalingGroupID `json:"autoScalingGroupID"`
 		} `json:"items"`
 	}
-	decodeOutput(t, mustRun(t, "list-auto-scaling-groups", "--cluster-id", clusterID), &groups)
+	decodeOutput(t, mustCall(t, AutoScalingGroupListInput{ClusterID: clusterID, MaxItems: 20}), &groups)
 	require.Len(t, groups.Items, 1)
 	require.Equal(t, groupID, jsonString(t, groups.Items[0].AutoScalingGroupID))
-	mustRun(t, "read-auto-scaling-group", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID)
+	mustCall(t, AutoScalingGroupReadInput{ClusterID: clusterID, AutoScalingGroupID: groupID})
 
 	var workerNodes struct {
 		Items []struct {
 			WorkerNodeID v1.WorkerNodeID `json:"workerNodeID"`
 		} `json:"items"`
 	}
-	decodeOutput(t, mustRun(t, "list-worker-nodes", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID), &workerNodes)
+	decodeOutput(t, mustCall(t, WorkerNodeListInput{ClusterID: clusterID, AutoScalingGroupID: groupID, MaxItems: 20}), &workerNodes)
 	require.NotEmpty(t, workerNodes.Items, "worker-node list returned no nodes")
 	workerNodeID := jsonString(t, workerNodes.Items[0].WorkerNodeID)
-	mustRun(t, "read-worker-node", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID, "--worker-node-id", workerNodeID)
-	mustRun(t, "update-worker-node-draining", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID, "--worker-node-id", workerNodeID, "--draining", "true")
-	mustRun(t, "update-worker-node-draining", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID, "--worker-node-id", workerNodeID, "--draining", "false")
+	mustCall(t, WorkerNodeReadInput{ClusterID: clusterID, AutoScalingGroupID: groupID, WorkerNodeID: workerNodeID})
+	mustCall(t, WorkerNodeUpdateInput{ClusterID: clusterID, AutoScalingGroupID: groupID, WorkerNodeID: workerNodeID, Draining: "true"})
+	mustCall(t, WorkerNodeUpdateInput{ClusterID: clusterID, AutoScalingGroupID: groupID, WorkerNodeID: workerNodeID, Draining: "false"})
 
 	var createdLB v1.LoadBalancerIdentifier
-	decodeOutput(t, mustRun(t, "create-load-balancer",
-		"--cluster-id", clusterID, "--auto-scaling-group-id", groupID,
-		"--request", `{"name":"mock-lb","serviceClassPath":"cloud/apprun/dedicated/lb/1vcpu_2gb","nameServers":["210.188.224.10"],"interfaces":[{"interfaceIndex":0,"upstream":"shared","ipPool":[]}]}`), &createdLB)
+	decodeOutput(t, mustCall(t, LoadBalancerCreateInput{
+		ClusterID: clusterID, AutoScalingGroupID: groupID,
+		PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"name":"mock-lb","serviceClassPath":"cloud/apprun/dedicated/lb/1vcpu_2gb","nameServers":["210.188.224.10"],"interfaces":[{"interfaceIndex":0,"upstream":"shared","ipPool":[]}]}`)},
+	}), &createdLB)
 	lbID := jsonString(t, createdLB.LoadBalancerID)
-	mustRun(t, "read-load-balancer", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID, "--load-balancer-id", lbID)
+	mustCall(t, LoadBalancerReadInput{ClusterID: clusterID, AutoScalingGroupID: groupID, LoadBalancerID: lbID})
 	var loadBalancers struct {
 		Items []v1.ReadLoadBalancerSummary `json:"items"`
 	}
-	decodeOutput(t, mustRun(t, "list-load-balancers", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID), &loadBalancers)
+	decodeOutput(t, mustCall(t, LoadBalancerListInput{ClusterID: clusterID, AutoScalingGroupID: groupID, MaxItems: 20}), &loadBalancers)
 	require.Len(t, loadBalancers.Items, 1)
-	mustRun(t, "list-load-balancer-nodes", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID, "--load-balancer-id", lbID)
+	mustCall(t, LoadBalancerNodeListInput{ClusterID: clusterID, AutoScalingGroupID: groupID, LoadBalancerID: lbID, MaxItems: 20})
 
 	var createdCertificate v1.CertificateIdentifier
 	certificateFile := t.TempDir() + "/certificate.json"
 	certificateJSON := `{"name":"mock-cert","certificatePem":"-----BEGIN CERTIFICATE-----\nMIItest\n-----END CERTIFICATE-----","privatekeyPem":"-----BEGIN PRIVATE KEY-----\nMIItest\n-----END PRIVATE KEY-----"}`
 	require.NoError(t, os.WriteFile(certificateFile, []byte(certificateJSON), 0o600))
-	decodeOutput(t, mustRun(t, "create-certificate", "--cluster-id", clusterID, "--request", "@"+certificateFile), &createdCertificate)
+	decodeOutput(t, mustCall(t, CertificateCreateInput{ClusterID: clusterID, ProtectedRequestFlag: core.ProtectedRequestFlag{Request: new("@" + certificateFile)}}), &createdCertificate)
 	certificateID := jsonString(t, createdCertificate.CertificateID)
-	mustRun(t, "read-certificate", "--cluster-id", clusterID, "--certificate-id", certificateID)
+	mustCall(t, CertificateReadInput{ClusterID: clusterID, CertificateID: certificateID})
 	require.NoError(t, os.WriteFile(certificateFile, []byte(strings.ReplaceAll(certificateJSON, "mock-cert", "mock-cert-updated")), 0o600))
-	mustRun(t, "update-certificate", "--cluster-id", clusterID, "--certificate-id", certificateID, "--request", "@"+certificateFile)
-	mustRun(t, "delete-certificate", "--cluster-id", clusterID, "--certificate-id", certificateID)
-	mustRun(t, "list-load-balancer-service-classes")
-	mustRun(t, "list-worker-service-classes")
+	mustCall(t, CertificateUpdateInput{ClusterID: clusterID, CertificateID: certificateID, ProtectedRequestFlag: core.ProtectedRequestFlag{Request: new("@" + certificateFile)}})
+	mustCall(t, CertificateDeleteInput{ClusterID: clusterID, CertificateID: certificateID})
+	mustCall(t, ServiceClassListLBInput{})
+	mustCall(t, ServiceClassListWorkerInput{})
 
 	var createdApp v1.ApplicationIdentifier
-	decodeOutput(t, mustRun(t, "create-application", "--name", "mock-app", "--cluster-id", clusterID), &createdApp)
+	decodeOutput(t, mustCall(t, ApplicationCreateInput{Name: "mock-app", ClusterID: clusterID}), &createdApp)
 	appID := jsonString(t, createdApp.ApplicationID)
 	var app applicationOutput
-	decodeOutput(t, mustRun(t, "read-application", appID), &app)
+	decodeOutput(t, mustCall(t, ApplicationReadInput{ID: appID}), &app)
 	require.Equal(t, "mock-app", app.Name)
 
 	requestPath := t.TempDir() + "/version.json"
@@ -304,13 +275,13 @@ func TestCommandsWithSakumock(t *testing.T) {
 	// envVars は環境変数の入力フィールドで、API のリクエストでは env に変換されます。
 	require.NoError(t, os.WriteFile(requestPath, []byte(`{"cpu":1000,"memory":2048,"scalingMode":"manual","fixedScale":1,"image":"nginx:latest","registryPasswordAction":"keep","exposedPorts":[{"targetPort":80}],"envVars":[{"key":"EXAMPLE","value":"value1","secret":false}]}`), 0o600))
 	var createdVersion v1.ApplicationVersionIdentifier
-	decodeOutput(t, mustRun(t, "create-application-version", "--application-id", appID, "--request", "@"+requestPath), &createdVersion)
+	decodeOutput(t, mustCall(t, VersionCreateInput{ApplicationID: appID, ProtectedRequestFlag: core.ProtectedRequestFlag{Request: new("@" + requestPath)}}), &createdVersion)
 	require.Positive(t, createdVersion.Version, "created version should be positive")
 
 	var versions struct {
 		Items []v1.ApplicationVersionSummary `json:"items"`
 	}
-	decodeOutput(t, mustRun(t, "list-application-versions", "--application-id", appID, "--max-items", "30"), &versions)
+	decodeOutput(t, mustCall(t, VersionListInput{ApplicationID: appID, MaxItems: 30}), &versions)
 	require.Len(t, versions.Items, 1)
 	require.Equal(t, createdVersion.Version, versions.Items[0].Version)
 
@@ -322,19 +293,19 @@ func TestCommandsWithSakumock(t *testing.T) {
 			Value string `json:"value"`
 		} `json:"envVars"`
 	}
-	decodeOutput(t, mustRun(t, "read-application-version", "--application-id", appID, strconv.Itoa(int(createdVersion.Version))), &versionDetail)
+	decodeOutput(t, mustCall(t, VersionReadInput{ApplicationID: appID, Version: strconv.Itoa(int(createdVersion.Version))}), &versionDetail)
 	require.Len(t, versionDetail.EnvVars, 1)
 	require.Equal(t, "EXAMPLE", versionDetail.EnvVars[0].Key)
 	require.Equal(t, "value1", versionDetail.EnvVars[0].Value)
 
-	mustRun(t, "update-application", appID, "--active-version", "1")
-	mustRun(t, "list-application-containers", appID)
-	mustRun(t, "update-application", appID, "--deactivate")
-	mustRun(t, "delete-application-version", "--application-id", appID, "1")
-	mustRun(t, "delete-application", appID)
-	mustRun(t, "delete-load-balancer", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID, "--load-balancer-id", lbID)
-	mustRun(t, "delete-auto-scaling-group", "--cluster-id", clusterID, "--auto-scaling-group-id", groupID)
-	mustRun(t, "delete-cluster", clusterID)
+	mustCall(t, ApplicationUpdateInput{ID: appID, ActiveVersion: new(int32(1))})
+	mustCall(t, ApplicationContainersInput{ID: appID})
+	mustCall(t, ApplicationUpdateInput{ID: appID, Deactivate: true})
+	mustCall(t, VersionDeleteInput{ApplicationID: appID, Version: "1"})
+	mustCall(t, ApplicationDeleteInput{ID: appID})
+	mustCall(t, LoadBalancerDeleteInput{ClusterID: clusterID, AutoScalingGroupID: groupID, LoadBalancerID: lbID})
+	mustCall(t, AutoScalingGroupDeleteInput{ClusterID: clusterID, AutoScalingGroupID: groupID})
+	mustCall(t, ClusterDeleteInput{ID: clusterID})
 
 	violations := server.SpecViolations()
 	require.Empty(t, violations, "sakumock recorded OpenAPI response violations: %+v", violations)
@@ -402,9 +373,7 @@ func TestApplicationListCommandCursorRoundtrip(t *testing.T) {
 	defer server.Close()
 	setAppRunTestEndpoint(t, server.URL)
 
-	outputs := mustRun(t, "list-applications", "--max-items", "1")
-	require.Len(t, outputs, 1)
-	first, ok := outputs[0].(page[v1.ReadApplication])
+	first, ok := mustCall(t, ApplicationListInput{MaxItems: 1}).(page[v1.ReadApplication])
 	require.True(t, ok, "出力は page 形式であるべきです")
 	require.Len(t, first.Items, 1)
 	require.Equal(t, "app-1", first.Items[0].Name)
@@ -413,9 +382,7 @@ func TestApplicationListCommandCursorRoundtrip(t *testing.T) {
 	require.Equal(t, app1ID, uuid.UUID(*nextCursor).String())
 
 	// 応答の nextCursor を次ページ取得に引き渡す。
-	outputs = mustRun(t, "list-applications", "--max-items", "1", "--cursor", app1ID)
-	require.Len(t, outputs, 1)
-	second, ok := outputs[0].(page[v1.ReadApplication])
+	second, ok := mustCall(t, ApplicationListInput{MaxItems: 1, Cursor: new(app1ID)}).(page[v1.ReadApplication])
 	require.True(t, ok)
 	require.Len(t, second.Items, 1)
 	require.Equal(t, "app-2", second.Items[0].Name)
@@ -457,10 +424,8 @@ func TestLoadBalancerNodeListCommandCursorRoundtrip(t *testing.T) {
 	defer server.Close()
 	setAppRunTestEndpoint(t, server.URL)
 
-	scope := []string{"--cluster-id", clusterID, "--auto-scaling-group-id", asgID, "--load-balancer-id", lbID}
-	outputs := mustRun(t, append([]string{"list-load-balancer-nodes", "--max-items", "1"}, scope...)...)
-	require.Len(t, outputs, 1)
-	first, ok := outputs[0].(page[v1.LoadBalancerNode])
+	input := LoadBalancerNodeListInput{ClusterID: clusterID, AutoScalingGroupID: asgID, LoadBalancerID: lbID, MaxItems: 1}
+	first, ok := mustCall(t, input).(page[v1.LoadBalancerNode])
 	require.True(t, ok)
 	require.Len(t, first.Items, 1)
 	require.Equal(t, node1ID, uuid.UUID(first.Items[0].LoadBalancerNodeID).String())
@@ -469,9 +434,8 @@ func TestLoadBalancerNodeListCommandCursorRoundtrip(t *testing.T) {
 	require.Equal(t, node1ID, uuid.UUID(*nextCursor).String())
 
 	// 応答の nextCursor を次ページ取得に引き渡す。
-	outputs = mustRun(t, append([]string{"list-load-balancer-nodes", "--max-items", "1", "--cursor", node1ID}, scope...)...)
-	require.Len(t, outputs, 1)
-	second, ok := outputs[0].(page[v1.LoadBalancerNode])
+	input.Cursor = new(node1ID)
+	second, ok := mustCall(t, input).(page[v1.LoadBalancerNode])
 	require.True(t, ok)
 	require.Len(t, second.Items, 1)
 	require.Equal(t, node2ID, uuid.UUID(second.Items[0].LoadBalancerNodeID).String())
@@ -485,77 +449,77 @@ func TestLoadBalancerNodeListCommandCursorRoundtrip(t *testing.T) {
 	require.Equal(t, "1", requests[1].MaxItems)
 }
 
-// 不正なカーソルは API クライアントを生成する前に拒否されることを確認します。
-func TestListCommandsRejectInvalidCursorBeforeClientCreation(t *testing.T) {
+// 不正なカーソルは、リクエストの組み立てで拒否されることを確認します。
+func TestListCommandsRejectInvalidCursor(t *testing.T) {
 	const id = "13b9ea83-ddb0-4385-9533-3d693a6a310f"
-	tests := map[string][]string{
-		"application list": {"list-applications", "--cursor", "invalid"},
-		"load-balancer node list": {"list-load-balancer-nodes",
-			"--cluster-id", id, "--auto-scaling-group-id", id, "--load-balancer-id", id, "--cursor", "invalid"},
+	tests := map[string]func() error{
+		"application list": func() error {
+			_, err := ApplicationListInput{Cursor: new("invalid")}.Request()
+			return err
+		},
+		"load-balancer node list": func() error {
+			_, err := LoadBalancerNodeListInput{
+				ClusterID: id, AutoScalingGroupID: id, LoadBalancerID: id, Cursor: new("invalid"),
+			}.Request()
+			return err
+		},
 	}
-	for name, args := range tests {
+	for name, request := range tests {
 		t.Run(name, func(t *testing.T) {
-			clientCreated := false
-			_, err := runCommands(t, func() (*v1.Client, error) {
-				clientCreated = true
-				return nil, errors.New("クライアントは生成されません")
-			}, args...)
-			require.Error(t, err)
-			require.Contains(t, err.Error(), "カーソル")
-			require.False(t, clientCreated, "不正なカーソルはクライアント生成前に拒否されるべきです")
+			require.ErrorContains(t, request(), "カーソル")
 		})
 	}
 }
 
-// TestListCommandsSendDefaultMaxItems は、一覧操作を引数なしで実行したときに
-// kong の既定値 (20) が API リクエストの maxItems として送られることを確認します。
-// 明示した値がそのまま送られることも合わせて確認します。
-func TestListCommandsSendDefaultMaxItems(t *testing.T) {
+// TestListCommandsSendMaxItems は、一覧操作の --max-items の値が
+// API リクエストの maxItems として送られることを確認します。
+func TestListCommandsSendMaxItems(t *testing.T) {
 	const (
 		clusterID = "13b9ea83-ddb0-4385-9533-3d693a6a310f"
 		appID     = "3f3f6f61-6df3-4f0e-8b9f-63d4d24b31a1"
 		asgID     = "9f4b8b62-9a45-4b7e-9b1e-2f5cf0a5a1b2"
 		lbID      = "57f7a1a0-6e5a-4b1f-9c0e-3c5e6e0f0e01"
+		maxItems  = 7
 	)
 
-	tests := map[string]struct {
-		args      []string
-		wantQuery string
-	}{
-		"list-clusters":             {args: []string{"list-clusters"}},
-		"list-applications":         {args: []string{"list-applications"}},
-		"list-application-versions": {args: []string{"list-application-versions", "--application-id", appID}},
-		"list-auto-scaling-groups":  {args: []string{"list-auto-scaling-groups", "--cluster-id", clusterID}},
-		"list-worker-nodes": {args: []string{"list-worker-nodes",
-			"--cluster-id", clusterID, "--auto-scaling-group-id", asgID}},
-		"list-load-balancers": {args: []string{"list-load-balancers",
-			"--cluster-id", clusterID, "--auto-scaling-group-id", asgID}},
-		"list-load-balancer-nodes": {args: []string{"list-load-balancer-nodes",
-			"--cluster-id", clusterID, "--auto-scaling-group-id", asgID, "--load-balancer-id", lbID}},
-		"list-certificates": {args: []string{"list-certificates", "--cluster-id", clusterID}},
-		"明示した --max-items で既定を上書きする": {
-			args:      []string{"list-clusters", "--max-items", "5"},
-			wantQuery: "5",
+	tests := map[string]func(*testing.T){
+		"list-clusters":     func(t *testing.T) { mustCall(t, ClusterListInput{MaxItems: maxItems}) },
+		"list-applications": func(t *testing.T) { mustCall(t, ApplicationListInput{MaxItems: maxItems}) },
+		"list-application-versions": func(t *testing.T) {
+			mustCall(t, VersionListInput{ApplicationID: appID, MaxItems: maxItems})
+		},
+		"list-auto-scaling-groups": func(t *testing.T) {
+			mustCall(t, AutoScalingGroupListInput{ClusterID: clusterID, MaxItems: maxItems})
+		},
+		"list-worker-nodes": func(t *testing.T) {
+			mustCall(t, WorkerNodeListInput{ClusterID: clusterID, AutoScalingGroupID: asgID, MaxItems: maxItems})
+		},
+		"list-load-balancers": func(t *testing.T) {
+			mustCall(t, LoadBalancerListInput{ClusterID: clusterID, AutoScalingGroupID: asgID, MaxItems: maxItems})
+		},
+		"list-load-balancer-nodes": func(t *testing.T) {
+			mustCall(t, LoadBalancerNodeListInput{
+				ClusterID: clusterID, AutoScalingGroupID: asgID, LoadBalancerID: lbID, MaxItems: maxItems,
+			})
+		},
+		"list-certificates": func(t *testing.T) {
+			mustCall(t, CertificateListInput{ClusterID: clusterID, MaxItems: maxItems})
 		},
 	}
 
-	for name, test := range tests {
+	for name, list := range tests {
 		t.Run(name, func(t *testing.T) {
-			var maxItems []string
+			var got []string
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				maxItems = append(maxItems, r.URL.Query().Get("maxItems"))
+				got = append(got, r.URL.Query().Get("maxItems"))
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(listResponseJSON(r.URL.Path)))
 			}))
 			defer server.Close()
 			setAppRunTestEndpoint(t, server.URL)
 
-			want := test.wantQuery
-			if want == "" {
-				want = "20"
-			}
-			mustRun(t, test.args...)
-			require.Equal(t, []string{want}, maxItems, "maxItems を期待値どおり 1 回だけ送ること")
+			list(t)
+			require.Equal(t, []string{strconv.Itoa(maxItems)}, got, "maxItems を期待値どおり 1 回だけ送ること")
 		})
 	}
 }
@@ -618,7 +582,7 @@ func TestListWorkerNodesPreservesAPIAddress(t *testing.T) {
 			} `json:"networkInterfaces"`
 		} `json:"items"`
 	}
-	decodeOutput(t, mustRun(t, "list-worker-nodes", "--cluster-id", clusterID, "--auto-scaling-group-id", asgID), &out)
+	decodeOutput(t, mustCall(t, WorkerNodeListInput{ClusterID: clusterID, AutoScalingGroupID: asgID, MaxItems: 20}), &out)
 	require.NotEmpty(t, out.Items, "list-worker-nodes should return one node")
 	require.NotEmpty(t, out.Items[0].NetworkInterfaces, "the node should have one network interface")
 	require.Equal(t, []struct {
