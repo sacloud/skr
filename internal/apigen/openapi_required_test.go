@@ -53,6 +53,10 @@ func TestConfigRequiredMatchesOpenAPI(t *testing.T) {
 	require.NoError(t, err)
 	sdkAPIDir := sdkAPIDirectory(t, root)
 
+	for key, reason := range requiredDifferencesFromOpenAPI {
+		require.NotEmpty(t, strings.TrimSpace(reason), "requiredDifferencesFromOpenAPI の %q に理由がありません", key)
+	}
+
 	documents := make(map[string][]map[string]any)
 	compared := 0
 	usedDifferences := make(map[string]bool)
