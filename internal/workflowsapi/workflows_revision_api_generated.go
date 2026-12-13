@@ -61,7 +61,7 @@ type WorkflowRevisionUpdateAliasInput struct {
 	WorkflowID     string "arg:\"\" name:\"workflow-id\" help:\"エイリアスを設定するリビジョンが属するワークフロー ID。\""
 	RevisionNumber int    "arg:\"\" name:\"revision-number\" help:\"エイリアスを設定するリビジョン番号。\""
 	core.PlainRequestFlag
-	RevisionAlias *string "name:\"revision-alias\" help:\"設定するエイリアス名。\""
+	RevisionAlias *string "name:\"revision-alias\" help:\"必須: 設定するエイリアス名。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -76,6 +76,9 @@ func (in WorkflowRevisionUpdateAliasInput) Request() (*v1.UpdateRevisionAliasReq
 	if !decoded {
 		if !flagsSet {
 			return nil, fmt.Errorf("--request または個別フラグが必要です")
+		}
+		if in.RevisionAlias == nil {
+			return nil, fmt.Errorf("--revision-alias が必要です")
 		}
 		if in.RevisionAlias != nil {
 			request.RevisionAlias = *in.RevisionAlias

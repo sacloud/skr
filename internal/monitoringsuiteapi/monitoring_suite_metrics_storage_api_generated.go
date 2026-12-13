@@ -228,7 +228,7 @@ func (in MetricsStorageReadDailyStatsInput) Call(ctx context.Context, api Metric
 // MetricsStorageReadMonthlyStatsInput は ReadMonthlyStats の入力です。
 type MetricsStorageReadMonthlyStatsInput struct {
 	ID   string "arg:\"\" name:\"id\" help:\"利用量を取得するメトリクスストレージのリソース ID。\""
-	Year int    "name:\"year\" help:\"必須: 取得する年。\""
+	Year int    "name:\"year\" help:\"必須: 取得する年。\" required:\"\""
 	core.NoRequestJSON
 }
 

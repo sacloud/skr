@@ -82,7 +82,8 @@
           "name": "revision-alias",
           "field": "RevisionAlias",
           "type": "string",
-          "help": "設定するエイリアス名。"
+          "required": true,
+          "help": "必須: 設定するエイリアス名。"
         }
       ],
       "command_name": "update-revision-alias"

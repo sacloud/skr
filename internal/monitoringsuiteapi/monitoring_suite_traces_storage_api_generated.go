@@ -273,7 +273,7 @@ func (in TracesStorageReadDailyStatsInput) Call(ctx context.Context, api TracesS
 // TracesStorageReadMonthlyStatsInput は ReadMonthlyStats の入力です。
 type TracesStorageReadMonthlyStatsInput struct {
 	ID   string "arg:\"\" name:\"id\" help:\"利用量を取得するトレースストレージのリソース ID。\""
-	Year int    "name:\"year\" help:\"必須: 取得する年。\""
+	Year int    "name:\"year\" help:\"必須: 取得する年。\" required:\"\""
 	core.NoRequestJSON
 }
 

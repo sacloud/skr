@@ -190,6 +190,7 @@
           "field": "Year",
           "type": "int",
           "flag": true,
+          "required": true,
           "help": "必須: 取得する年。"
         }
       ],

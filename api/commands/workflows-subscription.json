@@ -32,7 +32,8 @@
           "name": "plan-id",
           "field": "PlanId",
           "type": "int",
-          "help": "契約するプランの ID。list-plans の出力にある ID。"
+          "required": true,
+          "help": "必須: 契約するプランの ID。list-plans の出力にある ID。"
         }
       ],
       "command_name": "create-subscription"
