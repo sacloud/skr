@@ -29,27 +29,36 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// newSwitchTestCLI は、Switch API を sakumock に差し替えた CLI を返します。
+// 出力に関するグローバルフラグを、代表のコマンド 1 つで確認するために使います。
+func newSwitchTestCLI(t *testing.T) *cli {
+	t.Helper()
+	server := iaasmock.NewTestServer(iaasmock.Config{})
+	t.Cleanup(server.Close)
+	commandLine := newCLI()
+	setSwitchAPIFactory(commandLine, func() (switchapi.API, error) { return switchapi.NewAPI(server), nil })
+	return commandLine
+}
+
+// newSwitchTestCLIWithoutAPI は、API クライアントの構築をテストの失敗にする CLI を返します。
+func newSwitchTestCLIWithoutAPI(t *testing.T) *cli {
+	t.Helper()
+	commandLine := newCLI()
+	setSwitchAPIFactory(commandLine, func() (switchapi.API, error) {
+		t.Fatal("API factory called for invalid output flags")
+		return nil, nil
+	})
+	return commandLine
+}
+
+// 廃止した --output は、形式や --query の有無によらず kong が未定義のフラグとして拒否します。
 func TestOutputFlagIsRejectedBeforeAPICall(t *testing.T) {
-	for _, format := range []string{"json", "table", "yaml"} {
-		for _, query := range []bool{false, true} {
-			t.Run(format+map[bool]string{false: "", true: "-query"}[query], func(t *testing.T) {
-				commandLine := newCLI()
-				setSwitchAPIFactory(commandLine, func() (switchapi.API, error) {
-					t.Fatal("API factory called for unsupported --output")
-					return nil, nil
-				})
-				args := []string{"iaas-api", "switch", "create", "--zone", "test-zone", "--name", "test", "--output", format}
-				if query {
-					args = append(args, "--query", ".Name")
-				}
-				var stdout, stderr bytes.Buffer
-				code := runCLI(args, &stdout, &stderr, commandLine)
-				require.NotEqual(t, 0, code, "removed flag: code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
-				require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-				require.Contains(t, stderr.String(), "--output", "missing expected text %q", "--output")
-			})
-		}
-	}
+	var stdout, stderr bytes.Buffer
+	args := []string{"iaas-api", "switch", "create", "--zone", "test-zone", "--name", "test", "--output", "json"}
+	code := runCLI(args, &stdout, &stderr, newSwitchTestCLIWithoutAPI(t))
+	require.NotEqual(t, 0, code, "removed flag: stdout %q, stderr %q", stdout.String(), stderr.String())
+	require.Empty(t, stdout.String())
+	require.Contains(t, stderr.String(), "--output")
 }
 
 func TestJSONOutputIgnoresLegacyProfileFormat(t *testing.T) {
@@ -63,85 +72,76 @@ func TestJSONOutputIgnoresLegacyProfileFormat(t *testing.T) {
 			profileDir := t.TempDir()
 			t.Setenv("SAKURA_PROFILE_DIR", profileDir)
 			profilePath := filepath.Join(profileDir, "example")
-			err := os.Mkdir(profilePath, 0o700)
-			require.NoError(t, err)
-			err2 := os.WriteFile(filepath.Join(profileDir, "current"), []byte("example\n"), 0o600)
-			require.NoError(t, err2)
-			err3 := os.WriteFile(filepath.Join(profilePath, test.filename), []byte(test.contents), 0o600)
-			require.NoError(t, err3)
-			server := iaasmock.NewTestServer(iaasmock.Config{})
-			t.Cleanup(server.Close)
-			runCommand := func(args ...string) []byte {
-				t.Helper()
-				commandLine := newCLI()
-				setSwitchAPIFactory(commandLine, func() (switchapi.API, error) { return switchapi.NewAPI(server), nil })
-				var stdout, stderr bytes.Buffer
-				require.Equal(t, 0, runCLI(args, &stdout, &stderr, commandLine), "stderr: %s", stderr.String())
-				return stdout.Bytes()
-			}
+			require.NoError(t, os.Mkdir(profilePath, 0o700))
+			require.NoError(t, os.WriteFile(filepath.Join(profileDir, "current"), []byte("example\n"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(profilePath, test.filename), []byte(test.contents), 0o600))
+
+			var stdout, stderr bytes.Buffer
+			args := []string{"iaas-api", "switch", "create", "--zone", "test-zone", "--name", "output-test"}
+			require.Equal(t, 0, runCLI(args, &stdout, &stderr, newSwitchTestCLI(t)), "stderr: %s", stderr.String())
 			var created iaas.Switch
-			err4 := json.Unmarshal(runCommand("iaas-api", "switch", "create", "--zone", "test-zone", "--name", "output-test"), &created)
-			require.NoError(t, err4)
+			require.NoError(t, json.Unmarshal(stdout.Bytes(), &created))
 			require.Equal(t, "output-test", created.Name, "JSON create returned %+v", created)
-			output := runCommand("iaas-api", "switch", "find", "--zone", "test-zone", "--query", "map({ID,Name})")
-			var projected []map[string]json.RawMessage
-			err5 := json.Unmarshal(output, &projected)
-			require.NoError(t, err5)
-			if len(projected) != 1 || len(projected[0]) != 2 || string(projected[0]["Name"]) != `"output-test"` {
-				t.Fatalf("projected output = %s", output)
-			}
 		})
 	}
 }
 
-func TestQueryRawOutputThroughCLI(t *testing.T) {
-	profileDir := t.TempDir()
-	t.Setenv("SAKURA_PROFILE_DIR", profileDir)
-	profilePath := filepath.Join(profileDir, "example")
-	err := os.Mkdir(profilePath, 0o700)
-	require.NoError(t, err)
-	err2 := os.WriteFile(filepath.Join(profileDir, "current"), []byte("example\n"), 0o600)
-	require.NoError(t, err2)
-	server := iaasmock.NewTestServer(iaasmock.Config{})
-	t.Cleanup(server.Close)
-	runCommand := func(args ...string) string {
-		t.Helper()
-		commandLine := newCLI()
-		setSwitchAPIFactory(commandLine, func() (switchapi.API, error) { return switchapi.NewAPI(server), nil })
-		var stdout, stderr bytes.Buffer
-		require.Equal(t, 0, runCLI(args, &stdout, &stderr, commandLine), "stderr: %s", stderr.String())
-		return stdout.String()
+// --query と --query-raw が CLI の出力に適用されることを確認します。
+// 式の評価と出力形式の詳細は TestWriteQueryOutput で確認します。
+func TestQueryFlagsThroughCLI(t *testing.T) {
+	for _, test := range []struct {
+		flag, expression, want string
+	}{
+		{"--query", "{Name}", "{\n  \"Name\": \"query-test\"\n}\n"},
+		// 文字列は引用符なしで取り込めます。
+		{"--query-raw", ".Name", "query-test\n"},
+	} {
+		t.Run(test.flag, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			args := []string{"iaas-api", "switch", "create", "--zone", "test-zone", "--name", "query-test", test.flag, test.expression}
+			require.Equal(t, 0, runCLI(args, &stdout, &stderr, newSwitchTestCLI(t)), "stderr: %s", stderr.String())
+			require.Equal(t, test.want, stdout.String())
+		})
 	}
-	runCommand("iaas-api", "switch", "create", "--zone", "test-zone", "--name", "query-raw-test")
-	// 文字列は引用符なしで取り込めます。
-	got := runCommand("iaas-api", "switch", "find", "--zone", "test-zone", "--query-raw", "map(select(.Name == \"query-raw-test\")) | .[0].Name")
-	require.Equal(t, "query-raw-test\n", got, "--query-raw output = %q, want raw string", got)
-	// 文字列以外は --query と同じ JSON 出力です。
-	gotJSON := runCommand("iaas-api", "switch", "find", "--zone", "test-zone", "--query-raw", "map({ID,Name})")
-	var projected []map[string]json.RawMessage
-	err3 := json.Unmarshal([]byte(gotJSON), &projected)
-	require.NoError(t, err3)
-	require.Len(t, projected, 1, "projected output = %s", gotJSON)
-	require.JSONEq(t, `"query-raw-test"`, string(projected[0]["Name"]), "unexpected value")
 }
 
+// 不正なクエリ式は、API クライアントを構築する前に報告します。
 func TestQueryErrorsBeforeAPICall(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	args := []string{"iaas-api", "switch", "create", "--zone", "test-zone", "--name", "test", "--query", "("}
+	code := runCLI(args, &stdout, &stderr, newSwitchTestCLIWithoutAPI(t))
+	require.NotEqual(t, 0, code, "invalid query: stdout %q, stderr %q", stdout.String(), stderr.String())
+	require.Empty(t, stdout.String())
+	require.Contains(t, stderr.String(), "--query expression")
+}
+
+// validateOutput は、セットされたフラグの名前を付けて、式の構文エラーとコンパイルエラーを報告します。
+func TestValidateOutputReportsInvalidExpression(t *testing.T) {
 	for _, flag := range []string{"query", "query-raw"} {
 		for _, expression := range []string{"(", "unknown_function"} {
 			t.Run(flag+"/"+expression, func(t *testing.T) {
-				commandLine := newCLI()
-				setSwitchAPIFactory(commandLine, func() (switchapi.API, error) {
-					t.Fatal("API factory called with invalid query")
-					return nil, nil
-				})
-				var stdout, stderr bytes.Buffer
-				code := runCLI([]string{"iaas-api", "switch", "create", "--zone", "test-zone", "--name", "test", "--" + flag, expression}, &stdout, &stderr, commandLine)
-				require.NotEqual(t, 0, code, "invalid query: code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
-				require.EqualValues(t, 0, stdout.Len(), "unexpected value")
-				require.Contains(t, stderr.String(), "--"+flag+" expression", "missing expected text %q", "--"+flag+" expression")
+				var parsed struct {
+					Query    *string `name:"query"`
+					QueryRaw *string `name:"query-raw"`
+				}
+				parser, err := kong.New(&parsed, kong.Name("skr"), kong.Writers(io.Discard, io.Discard), kong.Exit(func(int) {}))
+				require.NoError(t, err)
+				ctx, err := parser.Parse([]string{"--" + flag, expression})
+				require.NoError(t, err)
+				require.ErrorContains(t, validateOutput(ctx), "--"+flag+" expression")
 			})
 		}
 	}
+	t.Run("valid", func(t *testing.T) {
+		var parsed struct {
+			Query *string `name:"query"`
+		}
+		parser, err := kong.New(&parsed, kong.Name("skr"), kong.Writers(io.Discard, io.Discard), kong.Exit(func(int) {}))
+		require.NoError(t, err)
+		ctx, err := parser.Parse([]string{"--query", "map({ID,Name})"})
+		require.NoError(t, err)
+		require.NoError(t, validateOutput(ctx))
+	})
 }
 
 func TestQueryFlagFromContextRejectsUnexpectedValueType(t *testing.T) {

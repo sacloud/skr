@@ -76,7 +76,7 @@ v0.16.0 (2026-12-01) は `sacloud-sdk-go` v0.8.0 への追従が主な変更で�
 | ドメイン | 現状 | 移行候補 |
 | --- | --- | --- |
 | security-control | sakumock v0.13.0 にはサーバーが無かったため、`internal/cli/securitycontrol_test.go` は `httptest` と `SAKURA_ENDPOINTS_SECURITY_CONTROL` による自前モックで実装している | v0.14.0 (2026-11-07) で sakumock に `securitycontrol` モックが追加された。応答形式と操作範囲の整合を確認できたら自前モックから移行する (未確認) |
-| simple-notification | sakumock には `simplenotification` モックが存在するが、`internal/cli/simplenotification_test.go` は `httptest` による自前モックで実装している | 同上。整合を確認できたら移行する (未確認) |
+| simple-notification | sakumock には `simplenotification` モックが存在するが、`internal/simplenotificationapi` のテストは `httptest` による自前モックで実装している | 同上。整合を確認できたら移行する (未確認) |
 
 ### SimpleMQ
 
