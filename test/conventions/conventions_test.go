@@ -113,6 +113,25 @@ func TestDomainPackagesDoNotImportCLI(t *testing.T) {
 	require.Empty(t, violations, "internal/cli に依存できるのは internal/cli 自身と cmd/、test/ だけです")
 }
 
+// TestKongIsImportedOnlyByCLILayer は、kong を import するのが internal/core と internal/cli だけで
+// あることを確認する。kong は CLI のインターフェースなので、コマンドの package はテストを含めて
+// 依存しない。入力の型は構造体タグでフラグを宣言し、テストは Request と Call を直接呼び出す。
+func TestKongIsImportedOnlyByCLILayer(t *testing.T) {
+	var violations []string
+	for _, dir := range []string{"internal", "service", "cmd"} {
+		for file, imports := range goImports(t, dir) {
+			if strings.HasPrefix(file, "internal/core/") || strings.HasPrefix(file, "internal/cli/") {
+				continue
+			}
+			if slices.Contains(imports, "github.com/alecthomas/kong") {
+				violations = append(violations, file)
+			}
+		}
+	}
+	slices.Sort(violations)
+	require.Empty(t, violations, "kong を import できるのは internal/core と internal/cli だけです。テストは Request と Call を直接呼び出してください")
+}
+
 // TestCommandsDoNotDefineRun は、コマンドごとの Run を手書きしていないことを確認する。
 // コマンドは入力の型と共通の実行処理 core.Command で構成し、kong から呼ばれる Run を持つのは
 // core.Command だけにする。入力の型は Request と Call を実装し、kong を使わずにテストできる。
