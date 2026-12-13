@@ -132,7 +132,9 @@ func TestKongIsImportedOnlyByCLILayer(t *testing.T) {
 		file, err := parser.ParseFile(fset, filepath.Join(repoRoot, path), nil, parser.ImportsOnly)
 		require.NoError(t, err)
 		for _, spec := range file.Imports {
-			if spec.Path.Value == `"github.com/alecthomas/kong"` {
+			importPath, err := strconv.Unquote(spec.Path.Value)
+			require.NoError(t, err)
+			if importPath == "github.com/alecthomas/kong" {
 				violations = append(violations, path)
 			}
 		}
