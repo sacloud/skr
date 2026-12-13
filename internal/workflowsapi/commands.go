@@ -289,6 +289,9 @@ func readArgsValue(input string) (string, error) {
 	var data []byte
 	switch {
 	case input == "-":
+		if err := core.ClaimStdin(os.Stdin, "--args"); err != nil {
+			return "", err
+		}
 		read, err := io.ReadAll(os.Stdin)
 		if err != nil {
 			return "", fmt.Errorf("read args from standard input: %w", err)

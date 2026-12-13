@@ -138,6 +138,9 @@ func (c httpInput) Call(ctx context.Context, doer authenticatedHTTPDoer, input h
 	if input.hasBody {
 		data := input.body
 		if input.bodyFromStdin {
+			if err := core.ClaimStdin(console.Stdin, "--data"); err != nil {
+				return nil, err
+			}
 			read, err := io.ReadAll(console.Stdin)
 			if err != nil {
 				return nil, fmt.Errorf("read HTTP request body from standard input: %w", err)

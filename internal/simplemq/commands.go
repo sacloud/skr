@@ -116,6 +116,9 @@ func (in SendInput) Call(ctx context.Context, api MessageAPI, request sendReques
 	case "":
 		input = strings.NewReader(request.content)
 	case "-":
+		if err := core.ClaimStdin(console.Stdin, "--content-file"); err != nil {
+			return nil, err
+		}
 		input = console.Stdin
 	default:
 		file, err := os.Open(request.contentFile)
