@@ -282,7 +282,7 @@ func (in LogStorageReadDailyStatsInput) Call(ctx context.Context, api LogStorage
 // LogStorageReadMonthlyStatsInput は ReadMonthlyStats の入力です。
 type LogStorageReadMonthlyStatsInput struct {
 	ID   string "arg:\"\" name:\"id\" help:\"利用量を取得するログストレージのリソース ID。\""
-	Year int    "name:\"year\" help:\"必須: 取得する年。\""
+	Year int    "name:\"year\" help:\"必須: 取得する年。\" required:\"\""
 	core.NoRequestJSON
 }
 

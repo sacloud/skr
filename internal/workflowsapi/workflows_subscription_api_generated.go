@@ -69,7 +69,7 @@ func (in WorkflowSubscriptionReadInput) Call(ctx context.Context, api WorkflowSu
 // WorkflowSubscriptionCreateInput は Create の入力です。
 type WorkflowSubscriptionCreateInput struct {
 	core.PlainRequestFlag
-	PlanId *int "name:\"plan-id\" help:\"契約するプランの ID。list-plans の出力にある ID。\""
+	PlanId *int "name:\"plan-id\" help:\"必須: 契約するプランの ID。list-plans の出力にある ID。\""
 }
 
 // Request は入力を検証して API リクエストを組み立てます。
@@ -84,6 +84,9 @@ func (in WorkflowSubscriptionCreateInput) Request() (*v1.CreateSubscriptionReq, 
 	if !decoded {
 		if !flagsSet {
 			return nil, fmt.Errorf("--request または個別フラグが必要です")
+		}
+		if in.PlanId == nil {
+			return nil, fmt.Errorf("--plan-id が必要です")
 		}
 		if in.PlanId != nil {
 			request.PlanId = *in.PlanId
