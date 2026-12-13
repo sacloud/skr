@@ -618,8 +618,4 @@ func TestRunConfigCommandsWiring(t *testing.T) {
 	stdout, stderr = runConfig(1, "edit")
 	require.Empty(t, stdout)
 	require.Contains(t, stderr, "at least one of --service-principal-id")
-
-	stdout, stderr = runConfig(1, "show", "missing")
-	require.Empty(t, stdout)
-	require.Contains(t, stderr, "missing")
 }

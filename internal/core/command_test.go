@@ -169,6 +169,24 @@ func TestRequestFlagDecodeRequest(t *testing.T) {
 	})
 }
 
+// DecodeRequest は、destination の型にないフィールドを無視してデコードします。
+func TestDecodeRequestIgnoresUnknownFields(t *testing.T) {
+	type request struct{ Name string }
+
+	var inline request
+	require.NoError(t, DecodeRequest(`{"Name":"inline","Unknown":1}`, &inline))
+	require.Equal(t, "inline", inline.Name)
+
+	path := filepath.Join(t.TempDir(), "request.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"Name":"file"}`), 0o600))
+	var fromFile request
+	require.NoError(t, DecodeRequest("@"+path, &fromFile))
+	require.Equal(t, "file", fromFile.Name)
+
+	var invalid request
+	require.ErrorContains(t, DecodeRequest("{", &invalid), "decode request JSON")
+}
+
 func TestProtectedRequestFlagRejectsInlineJSON(t *testing.T) {
 	type request struct{ Name string }
 

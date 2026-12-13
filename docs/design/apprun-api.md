@@ -34,7 +34,7 @@ Application / Version の一覧で指定する `sort-order` は、SDK の enum �
 
 ## テスト
 
-`internal/apprunapi/` の単体テストは、一覧の `sort-order` の検証を対象にします。`--request` の読み込みとデコードは共通の処理のため、`internal/core` のテストで確認します。`internal/cli/apprun_test.go` は help と秘密情報のインライン拒否、sakumock AppRun サーバーを使った CLI 操作、出力に Secret 値を含めないこと、削除後の不在を検証します。
+`internal/apprunapi/` の単体テストは、一覧の `sort-order` の検証を対象にします。`--request` の読み込みとデコードは共通の処理のため、`internal/core` のテストで確認します。生成したコマンドの共通処理は `internal/apigen` のテストで確認し、コマンドごとに CLI を起動するテストは置きません。sakumock AppRun サーバーを使った一連の操作は `test/e2e/apprun` のシナリオで確認します。
 
 `test/e2e/apprun/` は testing.T ベースのシナリオテストです。`SKR_E2E` を設定して `go test` を実行すると `skr-e2e` プロファイルでライブ実行し、通常の `go test` では実行環境を変更しません。シナリオは一意名の Application を1件作成し、一覧・詳細・ステータス・公開 URL の応答を検証してから、その実行で作成した ID と設定が一致する場合だけ削除します。ステータスが `Healthy` になるまで期限付きで待機し、`UnHealthy` は失敗として扱います。公開 URL へのリクエストが課金対象のインスタンスを起動する可能性があるため、実行前にライブ環境のプロファイルとプロジェクトを確認してください。
 

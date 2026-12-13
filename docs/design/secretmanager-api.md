@@ -53,7 +53,7 @@ $ SKR_E2E=1 go test ./test/e2e/secretmanager-api/ -run TestScenarioSecretManager
 
 実行には `SKR_E2E` の設定と `skr-e2e` プロファイルが必要です。シナリオは作成前に同名 Vault が存在しないことを確認します。Vault 作成に必要な KMS キーはテスト専用の生成モードで作成します。後片付けでは Vault とシークレットを削除します。その後、KMS キーの ID・名前・状態を再確認して削除を予約し、`pending_destruction` を確認します。既存の KMS キーは変更しません。2026-10-30 のライブ記録は変更前の実装に対する結果です。当時の実装は KMS キー即時削除コマンドを含みます。この設計変更後のシナリオもライブ実行し、KMS キーの削除予約と `pending_destruction` の確認まで成功しています。ライブ実行では、実 API が存在しないシークレットの削除に 422 を返すことを確認しました。そのため後片付けでは、削除前に不在を確認し、不在なら変更せず終了します。
 
-sakumock を使った CLI と SDK の統合テストは `internal/cli/secretmanager_test.go` で、手書き処理の単体テストは `internal/secretmanagerapi/commands_test.go` で確認します。
+手書き処理の単体テストは `internal/secretmanagerapi/commands_test.go` で確認します。
 
 ## 高レベルコマンド (`skr secretmanager`)
 

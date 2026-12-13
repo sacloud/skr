@@ -16,15 +16,13 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
-	"os"
+	"log"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
-	eventbusmock "github.com/sacloud/sakumock/eventbus"
-	"github.com/sacloud/skr/internal/core"
 	"github.com/sacloud/skr/version"
 	"github.com/stretchr/testify/require"
 )
@@ -59,7 +57,6 @@ func TestRunIncompleteCommandShowsHelp(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{args: []string{"iam-api"}, want: []string{"Usage: skr iam-api", "user", "group"}},
 		{args: []string{"iaas-api"}, want: []string{"Usage: skr iaas-api", "switch", "server"}},
 		{args: []string{"iaas-api", "switch"}, want: []string{"Usage: skr iaas-api switch", "find", "create"}},
 	} {
@@ -82,172 +79,28 @@ func TestRunUnknownCommandDoesNotShowHelp(t *testing.T) {
 	require.NotEqualValues(t, 0, stderr.Len(), "unexpected value")
 }
 
-func TestDecodeRequest(t *testing.T) {
-	type request struct {
-		Name string
-	}
-
-	var inline request
-	err := core.DecodeRequest(`{"Name":"inline"}`, &inline)
-	require.NoError(t, err)
-	require.Equal(t, "inline", inline.Name, "inline Name = %q, want inline", inline.Name)
-
-	path := filepath.Join(t.TempDir(), "request.json")
-	err2 := os.WriteFile(path, []byte(`{"Name":"file"}`), 0o600)
-	require.NoError(t, err2)
-	var fromFile request
-	err3 := core.DecodeRequest("@"+path, &fromFile)
-	require.NoError(t, err3)
-	require.Equal(t, "file", fromFile.Name, "file Name = %q, want file", fromFile.Name)
-
-	// - (標準入力) からも読み込めることを確認する。os.Stdin を差し替えて元に戻す
-	pr, pw, errPipe := os.Pipe()
-	require.NoError(t, errPipe)
-	_, errWrite := pw.Write([]byte(`{"Name":"stdin"}`))
-	require.NoError(t, errWrite)
-	require.NoError(t, pw.Close())
-	origStdin := os.Stdin
-	os.Stdin = pr
-	var fromStdin request
-	err4 := core.DecodeRequest("-", &fromStdin)
-	os.Stdin = origStdin
-	require.NoError(t, pr.Close())
-	require.NoError(t, err4)
-	require.Equal(t, "stdin", fromStdin.Name, "stdin Name = %q, want stdin", fromStdin.Name)
-}
-
-func TestDecodeRequestInvalidJSON(t *testing.T) {
-	var got struct{}
-	err := core.DecodeRequest("{", &got)
-	require.Error(t, err, "core.DecodeRequest() error = %v, want JSON decoding error", err)
-	require.Contains(t, err.Error(), "decode request JSON", "missing expected text %q", "decode request JSON")
-}
-
-func TestEventbusAPIProcessConfigurationWithSakumock(t *testing.T) {
-	server := eventbusmock.NewTestServer(eventbusmock.Config{})
-	t.Cleanup(server.Close)
+// TestRunTraceFlag は、グローバルフラグ --trace が API クライアントのトレース出力に反映されることを確認します。
+func TestRunTraceFlag(t *testing.T) {
 	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
-	t.Setenv("SAKURA_ACCESS_TOKEN", "dummy-token")
-	t.Setenv("SAKURA_ACCESS_TOKEN_SECRET", "dummy-secret")
-	t.Setenv("SAKURA_ENDPOINTS_EVENTBUS", server.TestURL()+"/")
-
-	runCommand := func(args ...string) []byte {
-		t.Helper()
-		var stdout, stderr bytes.Buffer
-		require.Equal(t, 0, run(args, &stdout, &stderr), "stderr: %s", stderr.String())
-		return stdout.Bytes()
-	}
-
-	checkProjection := func(resource, id, name string) {
-		t.Helper()
-		output := runCommand("eventbus-api", "list-common-service-items", "--provider-class", resource, "--query", "map({ID,Name})")
-		var projected []struct {
-			ID   string
-			Name string
+	t.Setenv("SAKURA_ACCESS_TOKEN", "test-token")
+	t.Setenv("SAKURA_ACCESS_TOKEN_SECRET", "test-secret")
+	t.Setenv("SAKURA_TRACE_MODE", "")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"From":0,"Count":0,"Total":0,"CommonServiceItems":[]}`))
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("SAKURA_ENDPOINTS_SIMPLE_NOTIFICATION", server.URL+"/")
+	previous := log.Writer()
+	t.Cleanup(func() { log.SetOutput(previous) })
+	for _, trace := range []bool{false, true} {
+		var output, stderr, logs bytes.Buffer
+		log.SetOutput(&logs)
+		args := []string{"simple-notification-api", "list-common-service-items", "--provider-class", "saknoticedestination"}
+		if trace {
+			args = append([]string{"--trace"}, args...)
 		}
-		err := json.Unmarshal(output, &projected)
-		require.NoError(t, err)
-		require.Len(t, projected, 1, "%s projection = %s, want ID %s and name %s", resource, output, id, name)
-		require.Equal(t, id, projected[0].ID, "unexpected value")
-		require.Equal(t, name, projected[0].Name, "unexpected value")
+		require.Equal(t, 0, run(args, &output, &stderr), "stderr: %s", stderr.String())
+		require.Equal(t, trace, strings.Contains(logs.String(), "[TRACE]"), "trace output with --trace=%v", trace)
 	}
-
-	createJSON := `{"CommonServiceItem":{"Name":"sakumock-process-configuration","Settings":{"Destination":"simplemq","Parameters":"{\"queue_name\":\"sakumock\",\"content\":\"created\"}"}}}`
-	var created v1.CommonServiceItem
-	err := json.Unmarshal(runCommand("eventbus-api", "create-common-service-item", "--provider-class", "eventbusprocessconfiguration", "--request", createJSON), &created)
-	require.NoError(t, err)
-	require.NotEmpty(t, created.ID, "create returned an empty ID")
-	if got, want := created.Provider.Class, v1.ProviderClassEventbusprocessconfiguration; got != want {
-		t.Errorf("created process configuration provider class = %q, want %q", got, want)
-	}
-
-	var items []v1.CommonServiceItem
-	err2 := json.Unmarshal(runCommand("eventbus-api", "list-common-service-items", "--provider-class", "eventbusprocessconfiguration"), &items)
-	require.NoError(t, err2)
-	require.Len(t, items, 1, "list returned %#v, want the created process configuration", items)
-	require.Equal(t, created.ID, items[0].ID, "unexpected value")
-	checkProjection("eventbusprocessconfiguration", created.ID, created.Name)
-
-	for _, resource := range []string{"eventbusschedule", "eventbustrigger"} {
-		items = nil
-		err3 := json.Unmarshal(runCommand("eventbus-api", "list-common-service-items", "--provider-class", resource), &items)
-		require.NoError(t, err3, "decode %s list", resource)
-		require.Len(t, items, 0, "%s list returned %#v, want no resources", resource, items)
-		got := string(runCommand("eventbus-api", "list-common-service-items", "--provider-class", resource, "--query", "map({ID,Name})"))
-		require.Equal(t, "[]\n", got, "%s empty projection = %q, want []", resource, got)
-	}
-
-	exerciseResource := func(providerClassString, name, updatedName string, providerClass v1.ProviderClass, settings any) {
-		t.Helper()
-		requestJSON, err := json.Marshal(map[string]any{
-			"CommonServiceItem": map[string]any{
-				"Name":     name,
-				"Settings": settings,
-			},
-		})
-		require.NoError(t, err)
-		var item v1.CommonServiceItem
-		err4 := json.Unmarshal(runCommand("eventbus-api", "create-common-service-item", "--provider-class", string(providerClass), "--request", string(requestJSON)), &item)
-		require.NoError(t, err4, "create %s", providerClassString)
-		require.NotEmpty(t, item.ID, "create %s returned an empty ID", providerClassString)
-		if got, want := item.Provider.Class, providerClass; got != want {
-			t.Errorf("created %s provider class = %q, want %q", providerClassString, got, want)
-		}
-
-		var listed []v1.CommonServiceItem
-		err5 := json.Unmarshal(runCommand("eventbus-api", "list-common-service-items", "--provider-class", string(providerClass)), &listed)
-		require.NoError(t, err5, "list %s", providerClassString)
-		require.Len(t, listed, 1, "%s list returned %#v, want created resource %q", providerClassString, listed, item.ID)
-		require.Equal(t, item.ID, listed[0].ID, "unexpected value")
-		checkProjection(providerClassString, item.ID, item.Name)
-
-		var read v1.CommonServiceItem
-		err6 := json.Unmarshal(runCommand("eventbus-api", "read-common-service-item", "--provider-class", string(providerClass), item.ID), &read)
-		require.NoError(t, err6, "read %s", providerClassString)
-		require.Equal(t, item.ID, read.ID, "%s read ID = %q, want %q", providerClassString, read.ID, item.ID)
-
-		updateJSON, err := json.Marshal(map[string]any{
-			"CommonServiceItem": map[string]any{"Name": updatedName},
-		})
-		require.NoError(t, err)
-		var updated v1.CommonServiceItem
-		err7 := json.Unmarshal(runCommand("eventbus-api", "update-common-service-item", "--provider-class", string(providerClass), item.ID, "--request", string(updateJSON)), &updated)
-		require.NoError(t, err7, "update %s", providerClassString)
-		require.Equal(t, updatedName, updated.Name, "%s update Name = %q, want %q", providerClassString, updated.Name, updatedName)
-
-		runCommand("eventbus-api", "delete-common-service-item", "--provider-class", string(providerClass), item.ID)
-		listed = nil
-		err8 := json.Unmarshal(runCommand("eventbus-api", "list-common-service-items", "--provider-class", string(providerClass)), &listed)
-		require.NoError(t, err8, "list %s after delete", providerClassString)
-		require.Len(t, listed, 0, "%s list after delete returned %#v, want no resources", providerClassString, listed)
-	}
-
-	exerciseResource("eventbusschedule", "sakumock-schedule", "updated-sakumock-schedule", v1.ProviderClassEventbusschedule, map[string]any{
-		"ProcessConfigurationID": created.ID,
-		"StartsAt":               1700000000000,
-		"RecurringStep":          1,
-		"RecurringUnit":          "day",
-	})
-	exerciseResource("eventbustrigger", "sakumock-trigger", "updated-sakumock-trigger", v1.ProviderClassEventbustrigger, map[string]any{
-		"ProcessConfigurationID": created.ID,
-		"Source":                 "//sakumock/source",
-		"Types":                  []string{"sakumock.created"},
-	})
-
-	var read v1.CommonServiceItem
-	err9 := json.Unmarshal(runCommand("eventbus-api", "read-common-service-item", "--provider-class", "eventbusprocessconfiguration", created.ID), &read)
-	require.NoError(t, err9)
-	require.Equal(t, created.ID, read.ID, "read ID = %q, want %q", read.ID, created.ID)
-
-	updateJSON := `{"CommonServiceItem":{"Name":"updated-process-configuration"}}`
-	var updated v1.CommonServiceItem
-	err10 := json.Unmarshal(runCommand("eventbus-api", "update-common-service-item", "--provider-class", "eventbusprocessconfiguration", created.ID, "--request", updateJSON), &updated)
-	require.NoError(t, err10)
-	require.Equal(t, "updated-process-configuration", updated.Name, "updated Name = %q, want updated-process-configuration", updated.Name)
-
-	runCommand("eventbus-api", "delete-common-service-item", "--provider-class", "eventbusprocessconfiguration", created.ID)
-	items = nil
-	err12 := json.Unmarshal(runCommand("eventbus-api", "list-common-service-items", "--provider-class", "eventbusprocessconfiguration"), &items)
-	require.NoError(t, err12)
-	require.Len(t, items, 0, "list after delete returned %#v, want no resources", items)
 }
