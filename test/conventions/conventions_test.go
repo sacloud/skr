@@ -118,16 +118,26 @@ func TestDomainPackagesDoNotImportCLI(t *testing.T) {
 // 依存しない。入力の型は構造体タグでフラグを宣言し、テストは Request と Call を直接呼び出す。
 func TestKongIsImportedOnlyByCLILayer(t *testing.T) {
 	var violations []string
-	for _, dir := range []string{"internal", "service", "cmd", "test"} {
-		for file, imports := range goImports(t, dir) {
-			if strings.HasPrefix(file, "internal/core/") || strings.HasPrefix(file, "internal/cli/") {
-				continue
-			}
-			if slices.Contains(imports, "github.com/alecthomas/kong") {
-				violations = append(violations, file)
+	checked := 0
+	fset := token.NewFileSet()
+	// 特定のディレクトリに限らず、リポジトリのすべての Go ファイルを対象にする
+	for _, path := range repositoryFiles(t) {
+		if !strings.HasSuffix(path, ".go") {
+			continue
+		}
+		checked++
+		if strings.HasPrefix(path, "internal/core/") || strings.HasPrefix(path, "internal/cli/") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, filepath.Join(repoRoot, path), nil, parser.ImportsOnly)
+		require.NoError(t, err)
+		for _, spec := range file.Imports {
+			if spec.Path.Value == `"github.com/alecthomas/kong"` {
+				violations = append(violations, path)
 			}
 		}
 	}
+	require.NotZero(t, checked)
 	slices.Sort(violations)
 	require.Empty(t, violations, "kong を import できるのは internal/core と internal/cli だけです。テストは Request と Call を直接呼び出してください")
 }
