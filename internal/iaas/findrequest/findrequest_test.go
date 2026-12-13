@@ -20,6 +20,7 @@ import (
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/search"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -157,4 +158,39 @@ func TestFindConditionAcceptsValuesSetWithoutJSON(t *testing.T) {
 func TestFindConditionWithoutFilter(t *testing.T) {
 	require.Equal(t, &iaas.FindCondition{}, (&Request{}).FindCondition())
 	require.Equal(t, &iaas.FindCondition{}, (&ZoneRequest{Zone: "is1b"}).FindCondition())
+}
+
+// --request の厳密なデコードを通しても、Filter の任意のキーを受け付けて数値の桁を保ち、
+// 型にないフィールドを拒否することを確認します。
+func TestStrictRequestDecodeKeepsFilterAndRejectsUnknownFields(t *testing.T) {
+	input := `{"Count":2,"Filter":{"ID":1234567890123456789,"IDs":[1234567890123456789,1234567890123456790],"CPU>=":4,"Name":"plan"}}`
+	wantFilter := map[string]any{
+		"ID":    json.Number("1234567890123456789"),
+		"IDs":   []any{json.Number("1234567890123456789"), json.Number("1234567890123456790")},
+		"CPU>=": json.Number("4"),
+		"Name":  "plan",
+	}
+	wantCondition := search.Filter{
+		search.Key("ID"):  search.OrEqual("1234567890123456789"),
+		search.Key("IDs"): search.OrEqual("1234567890123456789", "1234567890123456790"),
+		search.KeyWithOp("CPU", search.OpGreaterEqual): "4",
+		search.Key("Name"): search.AndEqual("plan"),
+	}
+
+	var request Request
+	require.NoError(t, core.DecodeStrictRequest(input, &request))
+	require.Equal(t, 2, request.Count)
+	require.Equal(t, wantFilter, request.Filter)
+	require.Equal(t, wantCondition, request.FindCondition().Filter)
+
+	var zoneRequest ZoneRequest
+	require.NoError(t, core.DecodeStrictRequest(`{"Zone":"is1b",`+input[1:], &zoneRequest))
+	require.Equal(t, "is1b", zoneRequest.Zone)
+	require.Equal(t, wantFilter, zoneRequest.Filter)
+	require.Equal(t, wantCondition, zoneRequest.FindCondition().Filter)
+
+	// Zone を持たない Request では、Zone も型にないフィールドです
+	require.ErrorContains(t, core.DecodeStrictRequest(`{"Zone":"is1b"}`, &Request{}), "Zone")
+	require.ErrorContains(t, core.DecodeStrictRequest(`{"Zone":"is1b","Unknown":"value"}`, &ZoneRequest{}), "Unknown")
+	require.Error(t, core.DecodeStrictRequest(`{"Zone":"is1b"} {}`, &ZoneRequest{}))
 }
