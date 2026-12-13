@@ -118,7 +118,7 @@ func TestDomainPackagesDoNotImportCLI(t *testing.T) {
 // 依存しない。入力の型は構造体タグでフラグを宣言し、テストは Request と Call を直接呼び出す。
 func TestKongIsImportedOnlyByCLILayer(t *testing.T) {
 	var violations []string
-	for _, dir := range []string{"internal", "service", "cmd"} {
+	for _, dir := range []string{"internal", "service", "cmd", "test"} {
 		for file, imports := range goImports(t, dir) {
 			if strings.HasPrefix(file, "internal/core/") || strings.HasPrefix(file, "internal/cli/") {
 				continue

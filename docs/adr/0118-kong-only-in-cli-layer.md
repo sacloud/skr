@@ -22,7 +22,7 @@ kong を import できるのは `internal/core` と `internal/cli` だけにし�
 
 - コマンドの package のテストは、引数の文字列ではなく入力の型の値で書きます。フラグ名の誤りはコンパイルエラーになります。
 - 引数の解析、`default` や `enum`、`required` などのタグの効果は、コマンドの package のテストでは確かめません。既定値に依存するロジックのテストは、既定値と同じ値を入力に設定します。
-- `core.Command.Run` の流れ (リクエストの組み立てに失敗したら API クライアントを構築しないことなど) は `internal/core` のテストで 1 回だけ確認し、コマンドの package ごとには確かめません。
+- `core.Command.Run` の流れ (リクエストの組み立てに失敗したら API クライアントを構築しないこと、構築や出力のエラーを返すことなど) は `internal/core` のテストで 1 回だけ確認し、コマンドの package ごとには確かめません。
 - 構造体タグは kong の記法のままです。タグは文字列なので import の依存にはなりませんが、CLI のフレームワークを替える場合はタグの書き換えが必要です。
 
 ## Alternatives considered
