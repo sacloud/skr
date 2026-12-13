@@ -82,14 +82,41 @@ jobs:
       - name: Unshallow
         run: git fetch --prune --unshallow
 
+      # setup-go の既定のキャッシュは、全ジョブが go.sum だけのキーを共有し、一致すると保存し直しません。
+      # -race 付きのテストのビルド結果が入らないため、このジョブでは専用のキーで保存と復元を行います。
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
+          cache: false
 
+      # 直近のコミットのキャッシュを前方一致で復元します。変更のない package のビルド結果を再利用できます。
+      - name: Restore Go cache
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-test-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.sha }}
+          restore-keys: |
+            go-test-${{ runner.os }}-${{ hashFiles('go.mod') }}-
+            go-test-${{ runner.os }}-
+
+      # キャッシュにはテスト結果も含まれます。前回の結果を再利用せず、毎回すべてのテストを実行します。
       - name: make test
         run: |
-          make test
+          make test TESTARGS=-count=1
+
+      # キャッシュの容量を圧迫しないよう、保存はブランチへの push のときだけ行います。Pull Request は復元だけです。
+      - name: Save Go cache
+        if: github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
       - name: make docs-site
         run: |
