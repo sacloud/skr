@@ -19,7 +19,7 @@
 
 ## パッケージと生成
 
-操作の大半は `api/commands/iaas-database.json` で明示します。コマンドコードは `make generate` で `internal/iaas/databaseapi/iaas_database_api_generated.go` に生成します。生成するのは `find`、`read`、`delete`、`boot`、`shutdown`、`reset`、`monitor-cpu`、`monitor-disk`、`monitor-interface`、`monitor-database`、`list-parameter` です。API interface、factory、Runtime も生成します。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
+操作の大半は `api/commands/iaas-database.json` で明示します。コマンドコードは `make generate` で `internal/iaas/databaseapi/iaas_database_api_generated.go` に生成します。生成するのは `find`、`read`、`delete`、`boot`、`shutdown`、`reset`、`monitor-cpu`、`monitor-disk`、`monitor-interface`、`monitor-database`、`list-parameter` です。API interface と factory も生成します。出力などの共通処理は、共有の `core.Runtime` で受け取ります。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
 
 `create` と `update` は設定で `handwritten_input` を指定し、入力の型 `CreateInput` / `UpdateInput` を `internal/iaas/databaseapi/create.go` と `update.go` に手書きします。生成される `core.Command` の構成は `internal/kmsapi` と同じです。api 層の操作 (`iaas.DatabaseOp` の `Create` / `Update`) は、生成される API interface 経由で直接呼び出します。`create` は作成リクエストにパスワードという秘密情報を含むため、`--request` は保護したファイルまたは標準入力に限定する方針 ([ADR 0070](../adr/0070-service-endpoint-gateway-create-input.md)) に従い、個別フラグと `--request` JSON の両経路を設けるためです。`update` もパスワードを含む JSON を受け付けるため、同じ経路に限定します。
 

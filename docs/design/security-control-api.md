@@ -20,7 +20,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/tk1b/api/se
 
 ## パッケージと生成
 
-操作は `api/commands/` 配下の 3 つの設定ファイルで明示し、`make generate` から `internal/securitycontrolapi/` に生成します。設定ファイルは `security-control-activation.json`、`security-control-evaluation-rule.json`、`security-control-automated-action.json` です。生成するのは `activation` の全操作と、`list-evaluation-rules`、`read-evaluation-rule`、`list-automated-actions`、`read-automated-action`、`delete-automated-action` です。API interface、factory、Runtime も生成対象です。`internal/cli/` の配線は `make generate` から生成します。
+操作は `api/commands/` 配下の 3 つの設定ファイルで明示し、`make generate` から `internal/securitycontrolapi/` に生成します。設定ファイルは `security-control-activation.json`、`security-control-evaluation-rule.json`、`security-control-automated-action.json` です。生成するのは `activation` の全操作と、`list-evaluation-rules`、`read-evaluation-rule`、`list-automated-actions`、`read-automated-action`、`delete-automated-action` です。API interface と factory も生成対象です。出力などの共通処理は、共有の `core.Runtime` で受け取ります。`internal/cli/` の配線は `make generate` から生成します。
 
 次の操作は設定で `handwritten_input: true` を指定し、入力の型 (`<操作名>Input`) だけを `internal/securitycontrolapi/commands.go` に手書きします。
 

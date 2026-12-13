@@ -18,7 +18,7 @@
 
 ## パッケージと生成
 
-操作の大半は `api/commands/nfs.json` で明示します。コマンドコードは `make generate` で `internal/iaas/nfsapi/nfs_api_generated.go` に生成します。生成するのは `find`、`read`、`delete`、`boot`、`shutdown`、`reset`、`monitor-cpu`、`monitor-free-disk-size`、`monitor-interface` です。API interface、factory、Runtime も生成します。`internal/cli/` の配線は `make generate` から生成し (`internal/cli/nfsapi_wiring_generated.go`)、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
+操作の大半は `api/commands/nfs.json` で明示します。コマンドコードは `make generate` で `internal/iaas/nfsapi/nfs_api_generated.go` に生成します。生成するのは `find`、`read`、`delete`、`boot`、`shutdown`、`reset`、`monitor-cpu`、`monitor-free-disk-size`、`monitor-interface` です。API interface と factory も生成します。出力などの共通処理は、共有の `core.Runtime` で受け取ります。`internal/cli/` の配線は `make generate` から生成し (`internal/cli/nfsapi_wiring_generated.go`)、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
 
 `create` と `update` は手書きで `internal/iaas/nfsapi/commands.go` と `requests.go` に実装し、api 層の操作 (`iaas.NFSOp` の `Create` / `Update`) を直接呼び出します。
 

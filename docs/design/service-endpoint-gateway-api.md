@@ -18,7 +18,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 
 ## パッケージと生成
 
-操作の大半は `api/commands/service-endpoint-gateway.json` で明示します。コマンドコードは `make generate` から `internal/serviceendpointgatewayapi/service_endpoint_gateway_api_generated.go` に生成します。生成するのは `list-service-endpoint-gateways`、`read-service-endpoint-gateway`、`update-service-endpoint-gateway`、`apply-service-endpoint-gateway-config`、`delete-service-endpoint-gateway`、`read-service-endpoint-gateway-interface` と、電源操作の 4 操作です。API interface、factory、Runtime も生成します。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
+操作の大半は `api/commands/service-endpoint-gateway.json` で明示します。コマンドコードは `make generate` から `internal/serviceendpointgatewayapi/service_endpoint_gateway_api_generated.go` に生成します。生成するのは `list-service-endpoint-gateways`、`read-service-endpoint-gateway`、`update-service-endpoint-gateway`、`apply-service-endpoint-gateway-config`、`delete-service-endpoint-gateway`、`read-service-endpoint-gateway-interface` と、電源操作の 4 操作です。API interface と factory も生成します。出力などの共通処理は、共有の `core.Runtime` で受け取ります。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
 
 次の操作は設定で `handwritten_input: true` を指定し、入力の型 `<操作名>Input` を `internal/serviceendpointgatewayapi/commands.go` に手書きします。
 
