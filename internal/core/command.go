@@ -77,6 +77,8 @@ func BindWithInput[A, Req any, Op Operation[A, Req]](command *Command[A, Req, Op
 
 // Run は、入力からリクエストを組み立て、API を呼び出し、結果を出力します。
 func (c *Command[A, Req, Op]) Run(ctx *kong.Context) error {
+	// 標準入力を読み込んだ項目の記録は、コマンドの実行ごとに始めます。
+	resetStdinClaims()
 	request, err := c.Input.Request()
 	if err != nil {
 		return err
@@ -120,7 +122,7 @@ func (c *Command[A, Req, Op]) console(callCtx context.Context, ctx *kong.Context
 	stdin := c.runtime.Stdin
 	stdinIsTerminal := false
 	if stdin == nil {
-		stdin = os.Stdin
+		stdin = Stdin
 		stdinIsTerminal = isTerminal(os.Stdin)
 	}
 	stdoutIsTerminal := false

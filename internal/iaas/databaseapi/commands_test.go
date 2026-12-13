@@ -296,6 +296,16 @@ func TestCreateInputRequestRequestInput(t *testing.T) {
 }
 
 func TestCreateInputRequestSecretInput(t *testing.T) {
+	t.Run("rejects standard input for both passwords", func(t *testing.T) {
+		input := baseCreateInput(t)
+		input.Password = new("-")
+		input.EnableReplication = new(true)
+		input.ReplicaUserPassword = new("-")
+		_, err := input.buildRequest(strings.NewReader("stdin-password\n"))
+		require.ErrorContains(t, err, "--replica-user-password: 標準入力は --password がすでに読み込んでいます")
+		require.NotContains(t, err.Error(), "stdin-password")
+	})
+
 	t.Run("rejects inline password", func(t *testing.T) {
 		input := baseCreateInput(t)
 		input.Password = new("inline-secret")

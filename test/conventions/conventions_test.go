@@ -154,6 +154,53 @@ func TestCommandsDoNotDefineRun(t *testing.T) {
 	require.Empty(t, violations, "コマンドごとの Run は書かず、入力の型と core.Command で構成します")
 }
 
+// TestCommandsDoNotReadOSStdin は、internal/core 以外が os.Stdin を直接参照していないことを確認する。
+// 標準入力は core.Stdin から読み込む。core.Stdin は、最後まで読み込んだあとの読み込みを
+// エラーにするため、複数の項目に - (標準入力) を指定した誤りを検出できる。
+// 子プロセスへ標準入力をそのまま引き継ぐ箇所だけを例外にする。
+func TestCommandsDoNotReadOSStdin(t *testing.T) {
+	allowed := map[string]bool{
+		"internal/secretmanager/exec_other.go": true,
+	}
+	var violations []string
+	for _, dir := range []string{"internal", "cmd"} {
+		err := filepath.WalkDir(filepath.Join(repoRoot, dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			rel, err := filepath.Rel(repoRoot, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			if strings.HasPrefix(rel, "internal/core/") || allowed[rel] {
+				return nil
+			}
+			file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			ast.Inspect(file, func(node ast.Node) bool {
+				selector, ok := node.(*ast.SelectorExpr)
+				if !ok || selector.Sel.Name != "Stdin" {
+					return true
+				}
+				if pkg, ok := selector.X.(*ast.Ident); ok && pkg.Name == "os" {
+					violations = append(violations, rel)
+				}
+				return true
+			})
+			return nil
+		})
+		require.NoError(t, err)
+	}
+	slices.Sort(violations)
+	require.Empty(t, violations, "標準入力は os.Stdin ではなく core.Stdin から読み込みます")
+}
+
 // TestE2ELayout は、E2E の配置と命名を確認する。ディレクトリ名は kebab-case、
 // Go ファイル名は snake_case にする。シナリオの後片付けは defer で行い、
 // t.Cleanup は使わない。t.Cleanup はテスト終了後に t.Context() がキャンセルされた

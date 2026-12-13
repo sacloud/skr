@@ -121,7 +121,7 @@ func validateConcurrencyModeValue(value string) error {
 
 // readRunbookFile は --runbook-file の内容を読み込みます。- で標準入力から読み込めます。
 func readRunbookFile(path string) (string, error) {
-	return readRunbook(path, os.Stdin)
+	return readRunbook(path, core.Stdin)
 }
 
 // readRunbook は、標準入力の読み込み元を受け取って Runbook を読み込みます。
@@ -289,7 +289,7 @@ func readArgsValue(input string) (string, error) {
 	var data []byte
 	switch {
 	case input == "-":
-		read, err := io.ReadAll(os.Stdin)
+		read, err := io.ReadAll(core.Stdin)
 		if err != nil {
 			return "", fmt.Errorf("read args from standard input: %w", err)
 		}

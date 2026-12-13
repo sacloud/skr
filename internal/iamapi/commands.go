@@ -17,7 +17,6 @@ package iamapi
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iam"
 	"github.com/sacloud/sacloud-sdk-go/api/iam/apis/group"
@@ -370,7 +369,7 @@ func (in ServicePrincipalUploadKeyInput) Call(ctx context.Context, api ServicePr
 // readTextInput は、ファイルまたは標準入力 (-) から値を読み込みます。
 // 前後の空白を除去し、空の値を拒否します。
 func readTextInput(path, flag string) (string, error) {
-	data, err := core.SecretFile{Flag: flag, Trim: core.SecretTrimSpace, RejectBlank: true}.Read(path, os.Stdin)
+	data, err := core.SecretFile{Flag: flag, Trim: core.SecretTrimSpace, RejectBlank: true}.Read(path, core.Stdin)
 	if err != nil {
 		return "", err
 	}

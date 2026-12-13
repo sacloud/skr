@@ -170,7 +170,10 @@ func (e *UnknownRequestFieldsError) Error() string {
 
 func readRequest(input string) ([]byte, error) {
 	if input == "-" {
-		data, err := io.ReadAll(os.Stdin)
+		if err := claimStdin(Stdin, "--request"); err != nil {
+			return nil, err
+		}
+		data, err := io.ReadAll(Stdin)
 		if err != nil {
 			return nil, fmt.Errorf("read request from standard input: %w", err)
 		}

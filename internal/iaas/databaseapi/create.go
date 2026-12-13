@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"os"
 	"strings"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -92,7 +91,7 @@ func (in CreateInput) Request() (*iaas.DatabaseCreateRequest, error) {
 	if !flagsSet {
 		return nil, fmt.Errorf("--request または個別フラグが必要です")
 	}
-	return in.buildRequest(os.Stdin)
+	return in.buildRequest(core.Stdin)
 }
 
 // Call はデータベースアプライアンスを作成します。起動の完了は待ちません。

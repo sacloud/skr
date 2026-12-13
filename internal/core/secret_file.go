@@ -88,6 +88,9 @@ func (s SecretFile) read(input string, stdin io.Reader) ([]byte, error) {
 		if stdin == nil {
 			stdin = strings.NewReader("")
 		}
+		if err := claimStdin(stdin, s.Flag); err != nil {
+			return nil, err
+		}
 		data, err := io.ReadAll(s.limit(stdin))
 		if err != nil {
 			return nil, fmt.Errorf("%s: 標準入力を読み込めません: %w", s.Flag, err)
