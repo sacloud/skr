@@ -97,3 +97,22 @@ func TestRequestAndSecretFileShareStdin(t *testing.T) {
 	_, err := SecretFile{Flag: "--value-file"}.Read("-", Stdin)
 	require.ErrorContains(t, err, "--value-file: 標準入力は --request がすでに読み込んでいます")
 }
+
+type sliceReader []byte
+
+func (r sliceReader) Read([]byte) (int, error) { return 0, io.EOF }
+
+type wrappedReader struct{ io.Reader }
+
+func TestClaimStdinIgnoresIncomparableReader(t *testing.T) {
+	stdin := wrappedReader{Reader: sliceReader("content")}
+	require.NoError(t, claimStdin(stdin, "--first"))
+	require.NoError(t, claimStdin(stdin, "--second"))
+}
+
+func TestResetStdinClaims(t *testing.T) {
+	stdin := strings.NewReader("content")
+	require.NoError(t, claimStdin(stdin, "--first"))
+	resetStdinClaims()
+	require.NoError(t, claimStdin(stdin, "--first"))
+}

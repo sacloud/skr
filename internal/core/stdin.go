@@ -62,10 +62,19 @@ func (r *processStdin) Read(p []byte) (int, error) {
 }
 
 // stdinClaims は、読み込み元ごとに、その内容を最後まで読み込む項目の名前を記録します。
+// 記録は 1 回のコマンドの実行の間だけ保持します。
 var stdinClaims = struct {
 	sync.Mutex
 	flags map[io.Reader]string
 }{flags: map[io.Reader]string{}}
+
+// resetStdinClaims は、標準入力を読み込んだ項目の記録を消去します。
+// 記録をコマンドの実行単位にするため、core.Command が実行の最初に呼び出します。
+func resetStdinClaims() {
+	stdinClaims.Lock()
+	defer stdinClaims.Unlock()
+	clear(stdinClaims.flags)
+}
 
 // claimStdin は、flag が stdin の内容を最後まで読み込むことを記録します。
 // 同じ stdin をすでに別の項目が読み込んでいる場合は、両方の項目の名前を示すエラーを返します。
@@ -78,7 +87,8 @@ func claimStdin(stdin io.Reader, flag string) error {
 	if _, ok := stdin.(*processStdin); ok {
 		stdin = os.Stdin
 	}
-	if stdin == nil || !reflect.TypeOf(stdin).Comparable() {
+	// 型が比較可能でも、interface のフィールドに比較できない値を持つ場合があるため、値で判定します。
+	if stdin == nil || !reflect.ValueOf(stdin).Comparable() {
 		return nil
 	}
 	stdinClaims.Lock()
