@@ -62,3 +62,46 @@ func TestDecodeExpressionsRejectsNonArray(t *testing.T) {
 	_, err := decodeExpressions([]string{`{"Protocol":"tcp"}`})
 	require.Error(t, err)
 }
+
+// TestTransformRequestsKeepExpressionWhenOmitted は、--expressions を省略した場合に
+// API リクエストの Expression を変更しないことを確認します。
+func TestTransformRequestsKeepExpressionWhenOmitted(t *testing.T) {
+	createRequest := &CreateRequest{}
+	require.NoError(t, TransformCreateRequest(&CreateInput{}, createRequest))
+	require.Nil(t, createRequest.Expression)
+
+	updateRequest := &UpdateRequest{}
+	require.NoError(t, TransformUpdateRequest(&UpdateInput{}, updateRequest))
+	require.Nil(t, updateRequest.Expression)
+}
+
+// TestTransformUpdateRequestKeepsEmptyExpressions は、空の JSON 配列を「ルールをすべて消す」指定として
+// 省略 (nil) と区別して API リクエストへ設定することを確認します。
+func TestTransformUpdateRequestKeepsEmptyExpressions(t *testing.T) {
+	request := &UpdateRequest{}
+	require.NoError(t, TransformUpdateRequest(&UpdateInput{Expression: []string{`[]`}}, request))
+	require.NotNil(t, request.Expression)
+	require.Empty(t, request.Expression)
+}
+
+func TestTransformRequestsReturnDecodeErrors(t *testing.T) {
+	require.Error(t, TransformCreateRequest(&CreateInput{Expression: []string{"{"}}, &CreateRequest{}))
+	require.Error(t, TransformUpdateRequest(&UpdateInput{Expression: []string{"{"}}, &UpdateRequest{}))
+}
+
+// TestUpdateInputRequestWithFlags は、個別フラグから組み立てた更新リクエストが、省略した項目を補完せず、
+// --expressions のルールと --original-expression-hash を含むことを確認します。
+func TestUpdateInputRequestWithFlags(t *testing.T) {
+	request, err := UpdateInput{Zone: new("is1b"), ID: new(int64(123))}.Request()
+	require.NoError(t, err)
+	require.Equal(t, &UpdateRequest{Zone: "is1b", ID: 123}, request)
+
+	request, err = UpdateInput{
+		Zone: new("is1b"), ID: new(int64(123)), OriginalExpressionHash: new("hash"),
+		Expression: []string{`[{"Protocol":"tcp","DestinationPort":"8443","Action":"allow"}]`},
+	}.Request()
+	require.NoError(t, err)
+	require.Equal(t, "hash", request.OriginalExpressionHash)
+	require.Len(t, request.Expression, 1)
+	require.Equal(t, "8443", string(request.Expression[0].DestinationPort))
+}

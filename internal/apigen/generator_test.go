@@ -243,6 +243,38 @@ func TestGenerateFileOnlyRequestInput(t *testing.T) {
 	}
 }
 
+// TestGenerateFlagConversion は、conversion を指定したフラグの値を変換してから API リクエストへ設定し、
+// pointer の指定に応じて値またはポインターを代入するコードを生成することを確認します。
+func TestGenerateFlagConversion(t *testing.T) {
+	config := Config{
+		Package: "exampleapi", Resource: "Example",
+		Operations: []Operation{{
+			Name: "Update", Help: "更新します。",
+			Method: "Update", RequestType: "UpdateRequest", RequestInput: "plain",
+			Flags: []Flag{
+				{Name: "id", Field: "ID", Type: "int64", Help: "ID です。", Required: true, Conversion: "types.ID"},
+				{Name: "icon-id", Field: "IconID", Type: "int64", Help: "アイコンの ID です。", Conversion: "types.ID", Pointer: true},
+				{Name: "os-type", Field: "OSType", Type: "string", Help: "OS 種別です。", Conversion: "parseOSType"},
+				{Name: "name", Field: "Name", Type: "string", Help: "名前です。", Pointer: true},
+			},
+		}},
+	}
+	source, err := Generate(config, ModeIaaS)
+	require.NoError(t, err)
+	_, err = parser.ParseFile(token.NewFileSet(), "generated.go", source, parser.AllErrors)
+	require.NoError(t, err, "generated source does not parse")
+	text := strings.Join(strings.Fields(string(source)), " ")
+	for _, want := range []string{
+		"if in.ID != nil { value := types.ID(*in.ID) request.ID = value }",
+		"if in.IconID != nil { value := types.ID(*in.IconID) request.IconID = &value }",
+		"if in.OSType != nil { value := parseOSType(*in.OSType) request.OSType = value }",
+		// 未指定と空の値の明示を区別できるよう、pointer のフラグはポインターのまま代入します。
+		"if in.Name != nil { request.Name = in.Name }",
+	} {
+		require.Contains(t, text, want)
+	}
+}
+
 func TestGenerateZoneValidation(t *testing.T) {
 	config := Config{
 		Package: "exampleapi", Resource: "Example",
