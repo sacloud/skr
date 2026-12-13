@@ -20,7 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
@@ -37,8 +36,8 @@ import (
 // 末尾の余分なデータを拒否します。
 // 読み込んだ値や入力本文をエラーメッセージへ含めません。
 func LoadSecretInput(input string) (v1.SetSecretRequestSecret, error) {
-	// 入力の検証は Request で行うため、標準入力は os.Stdin から読み込みます。
-	data, err := core.SecretFile{Flag: "--secret-file", AtPath: true}.Read(input, os.Stdin)
+	// 入力の検証は Request で行うため、標準入力は core.Stdin から読み込みます。
+	data, err := core.SecretFile{Flag: "--secret-file", AtPath: true}.Read(input, core.Stdin)
 	if err != nil {
 		return v1.SetSecretRequestSecret{}, err
 	}

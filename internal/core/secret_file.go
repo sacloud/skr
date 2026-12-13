@@ -88,7 +88,7 @@ func (s SecretFile) read(input string, stdin io.Reader) ([]byte, error) {
 		if stdin == nil {
 			stdin = strings.NewReader("")
 		}
-		if err := ClaimStdin(stdin, s.Flag); err != nil {
+		if err := claimStdin(stdin, s.Flag); err != nil {
 			return nil, err
 		}
 		data, err := io.ReadAll(s.limit(stdin))

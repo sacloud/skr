@@ -19,7 +19,6 @@ package secretmanagerapi
 import (
 	"context"
 	"fmt"
-	"os"
 
 	secretmanager "github.com/sacloud/sacloud-sdk-go/api/secretmanager"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/secretmanager/apis/v1"
@@ -52,7 +51,7 @@ func (in SecretCreateInput) Request() (*secretmanager.CreateSecretParams, error)
 		return nil, fmt.Errorf("--value-file が必要です")
 	}
 	// 前後の空白を除去し、空の値を拒否します。
-	value, err := core.SecretFile{Flag: "--value-file", Trim: core.SecretTrimSpace, RejectBlank: true}.Read(*in.ValueFile, os.Stdin)
+	value, err := core.SecretFile{Flag: "--value-file", Trim: core.SecretTrimSpace, RejectBlank: true}.Read(*in.ValueFile, core.Stdin)
 	if err != nil {
 		return nil, err
 	}

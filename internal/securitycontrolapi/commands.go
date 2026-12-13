@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 
 	securitycontrol "github.com/sacloud/sacloud-sdk-go/api/security-control"
@@ -232,7 +231,7 @@ type AutomatedActionCreateInput struct {
 // Request は --request と個別フラグのどちらの経路でも API リクエストを組み立てます。
 // 両経路は相互排他です。
 func (in AutomatedActionCreateInput) Request() (*v1.AutomatedActionInput, error) {
-	return automatedActionRequest(in.DecodeRequest, &in.automatedActionFlags, os.Stdin)
+	return automatedActionRequest(in.DecodeRequest, &in.automatedActionFlags, core.Stdin)
 }
 
 // Call は自動アクションを作成します。
@@ -252,7 +251,7 @@ type AutomatedActionUpdateInput struct {
 // Request は --request と個別フラグのどちらの経路でも API リクエストを組み立てます。
 // 両経路は相互排他です。
 func (in AutomatedActionUpdateInput) Request() (*v1.AutomatedActionInput, error) {
-	return automatedActionRequest(in.DecodeRequest, &in.automatedActionFlags, os.Stdin)
+	return automatedActionRequest(in.DecodeRequest, &in.automatedActionFlags, core.Stdin)
 }
 
 // Call は自動アクションを更新します。

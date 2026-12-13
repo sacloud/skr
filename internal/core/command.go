@@ -120,7 +120,7 @@ func (c *Command[A, Req, Op]) console(callCtx context.Context, ctx *kong.Context
 	stdin := c.runtime.Stdin
 	stdinIsTerminal := false
 	if stdin == nil {
-		stdin = os.Stdin
+		stdin = Stdin
 		stdinIsTerminal = isTerminal(os.Stdin)
 	}
 	stdoutIsTerminal := false

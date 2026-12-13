@@ -17,7 +17,6 @@ package containerregistryapi
 import (
 	"context"
 	"fmt"
-	"os"
 	"regexp"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
@@ -272,7 +271,7 @@ func (in UserAddInput) Request() (*iaas.ContainerRegistryUserCreateRequest, erro
 	if err != nil {
 		return nil, err
 	}
-	data, err := passwordFile.Read(in.PasswordFile, os.Stdin)
+	data, err := passwordFile.Read(in.PasswordFile, core.Stdin)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +311,7 @@ func (in UserUpdateInput) Request() (*iaas.ContainerRegistryUserUpdateRequest, e
 	}
 	request := &iaas.ContainerRegistryUserUpdateRequest{}
 	if in.PasswordFile != nil {
-		data, err := passwordFile.Read(*in.PasswordFile, os.Stdin)
+		data, err := passwordFile.Read(*in.PasswordFile, core.Stdin)
 		if err != nil {
 			return nil, err
 		}

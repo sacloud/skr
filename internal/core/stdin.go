@@ -15,11 +15,51 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"reflect"
 	"sync"
 )
+
+// Stdin は、コマンドが読み込む標準入力です。internal/core 以外は、os.Stdin の代わりにこの値を使います。
+// 内容を最後まで読み込んだあとの読み込みは、空の結果ではなく ErrStdinConsumed になります。
+// 複数の項目に - (標準入力) を指定すると、最初の読み込みが入力全体を消費し、後続の項目が空になるためです。
+var Stdin io.Reader = &processStdin{}
+
+// ErrStdinConsumed は、最後まで読み込んだ標準入力を、もう一度読み込もうとした場合のエラーです。
+var ErrStdinConsumed = errors.New("標準入力はすでに最後まで読み込んでいます。- (標準入力) は 1 回の実行で 1 つの項目にだけ指定できます")
+
+// processStdin は、読み込みのたびに os.Stdin を参照し、EOF を 1 回返したあとの読み込みを ErrStdinConsumed にします。
+// テストが os.Stdin を差し替えた場合は、差し替え後のファイルを新しい入力として扱います。
+type processStdin struct {
+	mu       sync.Mutex
+	file     *os.File
+	consumed bool
+}
+
+func (r *processStdin) Read(p []byte) (int, error) {
+	r.mu.Lock()
+	if r.file != os.Stdin {
+		r.file = os.Stdin
+		r.consumed = false
+	}
+	file, consumed := r.file, r.consumed
+	r.mu.Unlock()
+	if consumed {
+		return 0, ErrStdinConsumed
+	}
+	n, err := file.Read(p)
+	if errors.Is(err, io.EOF) {
+		r.mu.Lock()
+		if r.file == file {
+			r.consumed = true
+		}
+		r.mu.Unlock()
+	}
+	return n, err
+}
 
 // stdinClaims は、読み込み元ごとに、その内容を最後まで読み込む項目の名前を記録します。
 var stdinClaims = struct {
@@ -27,14 +67,16 @@ var stdinClaims = struct {
 	flags map[io.Reader]string
 }{flags: map[io.Reader]string{}}
 
-// ClaimStdin は、flag が stdin の内容を最後まで読み込むことを記録します。
-// 同じ stdin をすでに別の項目が読み込んでいる場合はエラーを返します。
-// 最初の読み込みが入力全体を消費し、後続の項目が空になるためです。
-// - (標準入力) を受け付ける項目は、読み込む前に必ず呼び出します。
-// SecretFile と --request の読み込みは、内部で呼び出します。
-func ClaimStdin(stdin io.Reader, flag string) error {
+// claimStdin は、flag が stdin の内容を最後まで読み込むことを記録します。
+// 同じ stdin をすでに別の項目が読み込んでいる場合は、両方の項目の名前を示すエラーを返します。
+// 読み込みの二重指定そのものは Stdin が拒否します。この関数は、SecretFile と --request の
+// エラーメッセージに、先に読み込んだ項目の名前を示すためのものです。
+func claimStdin(stdin io.Reader, flag string) error {
 	if reader, ok := stdin.(*cancelableReader); ok {
 		stdin = reader.reader
+	}
+	if _, ok := stdin.(*processStdin); ok {
+		stdin = os.Stdin
 	}
 	if stdin == nil || !reflect.TypeOf(stdin).Comparable() {
 		return nil

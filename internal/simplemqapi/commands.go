@@ -18,7 +18,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/sacloud/sacloud-sdk-go/api/simplemq"
@@ -216,8 +215,8 @@ func NewQueueAPI(trace bool) (QueueAPI, error) {
 }
 
 func NewMessageAPI(queueName, apiKeyFile string, trace bool) (MessageAPI, error) {
-	// API クライアントの構築は Request と Call の外で行われるため、標準入力は os.Stdin から読み込みます。
-	data, err := core.SecretFile{Flag: "--api-key-file", Trim: core.SecretTrimSpace, RejectBlank: true}.Read(apiKeyFile, os.Stdin)
+	// API クライアントの構築は Request と Call の外で行われるため、標準入力は core.Stdin から読み込みます。
+	data, err := core.SecretFile{Flag: "--api-key-file", Trim: core.SecretTrimSpace, RejectBlank: true}.Read(apiKeyFile, core.Stdin)
 	if err != nil {
 		return nil, err
 	}

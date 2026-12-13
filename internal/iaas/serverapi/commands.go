@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
 	"github.com/sacloud/skr/internal/core"
@@ -68,7 +67,7 @@ func (in BootInput) Request() (*BootRequest, error) {
 		ID:   types.ID(in.ID),
 	}
 	if in.UserData != nil {
-		userData, err := readUserData(*in.UserData, os.Stdin)
+		userData, err := readUserData(*in.UserData, core.Stdin)
 		if err != nil {
 			return nil, err
 		}

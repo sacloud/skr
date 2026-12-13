@@ -16,6 +16,8 @@ package core
 
 import (
 	"context"
+	"io"
+	"os"
 	"strings"
 	"testing"
 
@@ -25,20 +27,20 @@ import (
 func TestClaimStdin(t *testing.T) {
 	t.Run("同じ読み込み元の 2 回目を拒否する", func(t *testing.T) {
 		stdin := strings.NewReader("content")
-		require.NoError(t, ClaimStdin(stdin, "--first"))
-		err := ClaimStdin(stdin, "--second")
+		require.NoError(t, claimStdin(stdin, "--first"))
+		err := claimStdin(stdin, "--second")
 		require.ErrorContains(t, err, "--second: 標準入力は --first がすでに読み込んでいます")
 	})
 
 	t.Run("別の読み込み元は拒否しない", func(t *testing.T) {
-		require.NoError(t, ClaimStdin(strings.NewReader("a"), "--first"))
-		require.NoError(t, ClaimStdin(strings.NewReader("b"), "--second"))
+		require.NoError(t, claimStdin(strings.NewReader("a"), "--first"))
+		require.NoError(t, claimStdin(strings.NewReader("b"), "--second"))
 	})
 
 	t.Run("Console の Stdin と元の読み込み元を同じものとして扱う", func(t *testing.T) {
 		stdin := strings.NewReader("content")
-		require.NoError(t, ClaimStdin(newCancelableReader(context.Background(), stdin), "--first"))
-		require.Error(t, ClaimStdin(stdin, "--second"))
+		require.NoError(t, claimStdin(newCancelableReader(context.Background(), stdin), "--first"))
+		require.Error(t, claimStdin(stdin, "--second"))
 	})
 }
 
@@ -51,4 +53,47 @@ func TestSecretFileRejectsSecondStdinRead(t *testing.T) {
 	_, err = SecretFile{Flag: "--second-file"}.Read("-", stdin)
 	require.ErrorContains(t, err, "--second-file: 標準入力は --first-file がすでに読み込んでいます")
 	require.NotContains(t, err.Error(), "secret-value")
+}
+
+func replaceOSStdin(t *testing.T, content string) {
+	t.Helper()
+	reader, writer, err := os.Pipe()
+	require.NoError(t, err)
+	_, err = writer.WriteString(content)
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
+	original := os.Stdin
+	os.Stdin = reader
+	t.Cleanup(func() {
+		os.Stdin = original
+		require.NoError(t, reader.Close())
+	})
+}
+
+func TestStdinRejectsReadAfterEOF(t *testing.T) {
+	replaceOSStdin(t, "content")
+	data, err := io.ReadAll(Stdin)
+	require.NoError(t, err)
+	require.Equal(t, "content", string(data))
+
+	_, err = io.ReadAll(Stdin)
+	require.ErrorIs(t, err, ErrStdinConsumed)
+}
+
+func TestStdinAllowsReadsBeforeEOF(t *testing.T) {
+	replaceOSStdin(t, "y\nrest")
+	buffer := make([]byte, 2)
+	_, err := io.ReadFull(Stdin, buffer)
+	require.NoError(t, err)
+	rest, err := io.ReadAll(Stdin)
+	require.NoError(t, err)
+	require.Equal(t, "rest", string(rest))
+}
+
+func TestRequestAndSecretFileShareStdin(t *testing.T) {
+	replaceOSStdin(t, `{"Name":"stdin"}`)
+	var request struct{ Name string }
+	require.NoError(t, DecodeRequest("-", &request))
+	_, err := SecretFile{Flag: "--value-file"}.Read("-", Stdin)
+	require.ErrorContains(t, err, "--value-file: 標準入力は --request がすでに読み込んでいます")
 }

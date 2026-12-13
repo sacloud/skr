@@ -18,7 +18,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 
 	"github.com/sacloud/sacloud-sdk-go/api/eventbus"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/eventbus/apis/v1"
@@ -53,7 +52,7 @@ func (in CommonServiceItemUpdateSecretInput) FactoryArguments() string {
 
 // Request は --secret-file の内容を読み込み、シークレットの更新リクエストを組み立てます。
 func (in CommonServiceItemUpdateSecretInput) Request() (*v1.SetSecretRequest, error) {
-	data, err := core.SecretFile{Flag: "--secret-file"}.Read(in.SecretFile, os.Stdin)
+	data, err := core.SecretFile{Flag: "--secret-file"}.Read(in.SecretFile, core.Stdin)
 	if err != nil {
 		return nil, err
 	}

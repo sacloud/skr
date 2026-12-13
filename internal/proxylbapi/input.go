@@ -17,7 +17,6 @@ package proxylbapi
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -599,7 +598,7 @@ func decodeProtectedJSON(input string, destination any) error {
 }
 
 func readProtectedBytes(input, flag string) ([]byte, error) {
-	return core.SecretFile{Flag: flag, AtPath: true}.Read(input, os.Stdin)
+	return core.SecretFile{Flag: flag, AtPath: true}.Read(input, core.Stdin)
 }
 
 func buildMonitorConnectionCondition(command *MonitorConnectionInput, request *proxylb.MonitorConnectionRequest) error {
