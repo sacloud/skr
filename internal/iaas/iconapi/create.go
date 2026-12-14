@@ -20,72 +20,51 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 )
 
-type CreateCommand struct {
-	Request   *string   `name:"request" help:"CreateRequest JSON を直接または @path.json で指定します。必須: Name、Base64 形式の Image。任意: Tags 配列。個別フラグとは併用できません。例: --request @icon-create.json"`
-	Name      *string   `name:"name" help:"必須: 作成するアイコンの名前。"`
-	ImageFile *string   `name:"image-file" help:"必須: PNG または JPEG の画像ファイル。API 用に Base64 形式へ変換します。画像データを引数に直接指定しないでください。"`
-	Tags      *[]string `name:"tags" sep:"," help:"任意: タグ。カンマ区切りで指定します。"`
-	factory   APIFactory
-	runtime   Runtime
+// CreateInput は Create の入力です。
+type CreateInput struct {
+	core.PlainRequestFlag `set:"request_help=CreateRequest JSON を直接または @path.json で指定します。必須: Name、Base64 形式の Image。任意: Tags 配列。個別フラグとは併用できません。例: --request @icon-create.json"`
+	Name                  *string   `name:"name" help:"必須: 作成するアイコンの名前。"`
+	ImageFile             *string   `name:"image-file" help:"必須: PNG または JPEG の画像ファイル。API 用に Base64 形式へ変換します。画像データを引数に直接指定しないでください。"`
+	Tags                  *[]string `name:"tags" sep:"," help:"任意: タグ。カンマ区切りで指定します。"`
 }
 
-func (c *CreateCommand) Run(ctx *kong.Context) error {
-	flagsSet := c.Name != nil || c.ImageFile != nil || c.Tags != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-
+// Request は、--request の JSON または個別フラグから作成リクエストを組み立てます。
+// 個別フラグを使う場合は、画像ファイルを読み込んで Base64 形式に変換します。
+func (in CreateInput) Request() (*CreateRequest, error) {
 	request := &CreateRequest{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です (--request JSON も指定できます)")
-		}
-		if c.ImageFile == nil {
-			return fmt.Errorf("--image-file が必要です (--request JSON も指定できます)")
-		}
-		image, err := readImageFile(*c.ImageFile)
-		if err != nil {
-			return err
-		}
-		request.Name = *c.Name
-		request.Image = image
-		if c.Tags != nil {
-			request.Tags = types.Tags(*c.Tags)
-		}
+	flagsSet := in.Name != nil || in.ImageFile != nil || in.Tags != nil
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
 	}
+	if decoded {
+		return request, nil
+	}
+	if in.Name == nil {
+		return nil, fmt.Errorf("--name が必要です (--request JSON も指定できます)")
+	}
+	if in.ImageFile == nil {
+		return nil, fmt.Errorf("--image-file が必要です (--request JSON も指定できます)")
+	}
+	image, err := readImageFile(*in.ImageFile)
+	if err != nil {
+		return nil, err
+	}
+	request.Name = *in.Name
+	request.Image = image
+	if in.Tags != nil {
+		request.Tags = types.Tags(*in.Tags)
+	}
+	return request, nil
+}
 
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	api, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := api.CreateWithContext(context.Background(), request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Call はアイコンを作成します。
+func (in CreateInput) Call(ctx context.Context, api API, request *CreateRequest) (any, error) {
+	return api.CreateWithContext(ctx, request)
 }
 
 func readImageFile(path string) (string, error) {

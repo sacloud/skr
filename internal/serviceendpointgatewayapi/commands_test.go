@@ -16,13 +16,10 @@ package serviceendpointgatewayapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"os"
+	"math"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	"github.com/stretchr/testify/require"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/service-endpoint-gateway/apis/v1"
@@ -82,198 +79,116 @@ func (f *fakeApplianceAPI) Reset(context.Context, string) error {
 	return errors.New("not implemented")
 }
 
-// testRuntime は出力処理をスタブに差し替えた ApplianceRuntime です。
-func testRuntime() ApplianceRuntime {
-	return ApplianceRuntime{
-		// decodeRequest と同じ共有処理の動作を模擬します (@path 形式に対応)
-		DecodeRequest:  decodeTestRequest,
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput: func(ctx *kong.Context, value any) error {
-			encoder := json.NewEncoder(ctx.Stdout)
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(value)
-		},
-	}
+// requestInput は --request の JSON を指定した入力を返します。
+func requestInput(value string) ApplianceCreateInput {
+	var input ApplianceCreateInput
+	input.PlainRequestFlag.Request = &value
+	return input
 }
 
-// decodeTestRequest は --request JSON を復号するテスト用ヘルパーです。inline JSON と
-// @path 形式に対応し、internal/cli の decodeRequest と同じ動作を模擬します。
-func decodeTestRequest(input string, destination any) error {
-	data := []byte(input)
-	if len(input) > 0 && input[0] == '@' {
-		read, err := os.ReadFile(input[1:])
-		if err != nil {
-			return fmt.Errorf("read request file: %w", err)
+func TestApplianceCreateInputRequest(t *testing.T) {
+	t.Run("builds request from flags", func(t *testing.T) {
+		input := ApplianceCreateInput{
+			SwitchID:       new("112900500001"),
+			NetworkMaskLen: new(24),
+			ServerIPs:      []string{"192.168.2.100", "192.168.2.101"},
 		}
-		data = read
-	}
-	if err := json.Unmarshal(data, destination); err != nil {
-		return fmt.Errorf("decode request JSON: %w", err)
-	}
-	return nil
-}
-
-func parseCommand(t *testing.T, command any, args ...string) *kong.Context {
-	t.Helper()
-	parser, err := kong.New(command, kong.Exit(func(int) {}))
-	require.NoError(t, err)
-	ctx, err := parser.Parse(args)
-	require.NoError(t, err)
-	return ctx
-}
-
-func TestApplianceCreateCommandRun(t *testing.T) {
-	t.Run("creates appliance with flags", func(t *testing.T) {
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--switch-id", "112900500001", "--network-mask-len", "24", "--server-ip", "192.168.2.100", "--server-ip", "192.168.2.101")
-		require.NoError(t, command.Run(kongCtx))
-		remark := fake.createRequest.Appliance.Remark
+		request, err := input.Request()
+		require.NoError(t, err)
+		remark := request.Appliance.Remark
 		require.Equal(t, "112900500001", remark.Switch.ID)
 		require.EqualValues(t, 24, remark.Network.NetworkMaskLen)
 		require.Equal(t, []v1.ModelsRemarkServerRemark{{IPAddress: "192.168.2.100"}, {IPAddress: "192.168.2.101"}}, remark.Servers)
 	})
 
-	t.Run("creates appliance without server ip", func(t *testing.T) {
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--switch-id", "112900500001", "--network-mask-len", "24")
-		require.NoError(t, command.Run(kongCtx))
-		remark := fake.createRequest.Appliance.Remark
-		require.Equal(t, "112900500001", remark.Switch.ID)
-		require.EqualValues(t, 24, remark.Network.NetworkMaskLen)
+	t.Run("sends empty servers without server ip", func(t *testing.T) {
+		input := ApplianceCreateInput{SwitchID: new("112900500001"), NetworkMaskLen: new(24)}
+		request, err := input.Request()
+		require.NoError(t, err)
 		// Servers は API のリクエストで必須のため、未指定でも空配列を送る
-		require.Equal(t, []v1.ModelsRemarkServerRemark{}, remark.Servers)
+		require.Equal(t, []v1.ModelsRemarkServerRemark{}, request.Appliance.Remark.Servers)
 	})
 
-	t.Run("creates appliance from request json", func(t *testing.T) {
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
+	t.Run("rejects network mask len out of range", func(t *testing.T) {
+		for _, mask := range []int{-1, math.MaxInt32 + 1} {
+			_, err := ApplianceCreateInput{SwitchID: new("112900500001"), NetworkMaskLen: &mask}.Request()
+			require.ErrorContains(t, err, "--network-mask-len は 0 から")
 		}
+	})
+
+	t.Run("builds request from request json", func(t *testing.T) {
 		requestJSON := `{"Appliance":{"Remark":{"Switch":{"ID":"112900500001"},"Network":{"NetworkMaskLen":28},"Servers":[{"IPAddress":"192.168.2.100"}]}}}`
-		kongCtx := parseCommand(t, command, "--request", requestJSON)
-		require.NoError(t, command.Run(kongCtx))
-		remark := fake.createRequest.Appliance.Remark
+		request, err := requestInput(requestJSON).Request()
+		require.NoError(t, err)
+		remark := request.Appliance.Remark
 		require.Equal(t, "112900500001", remark.Switch.ID)
 		require.EqualValues(t, 28, remark.Network.NetworkMaskLen)
 		require.Equal(t, []v1.ModelsRemarkServerRemark{{IPAddress: "192.168.2.100"}}, remark.Servers)
 	})
 
-	t.Run("creates appliance from request file", func(t *testing.T) {
-		requestFile := "testdata/create-request.json"
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--request", "@"+requestFile)
-		require.NoError(t, command.Run(kongCtx))
-		remark := fake.createRequest.Appliance.Remark
+	t.Run("builds request from request file", func(t *testing.T) {
+		input := ApplianceCreateInput{}
+		input.PlainRequestFlag.Request = new("@testdata/create-request.json")
+		request, err := input.Request()
+		require.NoError(t, err)
+		remark := request.Appliance.Remark
 		require.Equal(t, "112900500001", remark.Switch.ID)
 		require.EqualValues(t, 24, remark.Network.NetworkMaskLen)
 		require.Equal(t, []v1.ModelsRemarkServerRemark{{IPAddress: "192.168.2.100"}}, remark.Servers)
 	})
 
+	t.Run("rejects fields the API sets automatically", func(t *testing.T) {
+		// Class と Plan は SDK が設定するため、利用者の指定は未知のフィールドとして拒否します
+		_, err := requestInput(`{"Appliance":{"Class":"x","Remark":{"Switch":{"ID":"112900500001"}}}}`).Request()
+		require.ErrorContains(t, err, "Class")
+	})
+
 	t.Run("request and flags are mutually exclusive", func(t *testing.T) {
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--request", "{}", "--switch-id", "112900500001")
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "--request と個別フラグは併用できません")
+		input := requestInput("{}")
+		input.SwitchID = new("112900500001")
+		_, err := input.Request()
+		require.ErrorContains(t, err, "--request と個別フラグは併用できません")
 	})
 
 	t.Run("missing switch id", func(t *testing.T) {
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--network-mask-len", "24")
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "--switch-id が必要です")
+		_, err := ApplianceCreateInput{NetworkMaskLen: new(24)}.Request()
+		require.ErrorContains(t, err, "--switch-id が必要です")
 	})
 
 	t.Run("missing network mask len", func(t *testing.T) {
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--switch-id", "112900500001")
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "--network-mask-len が必要です")
+		_, err := ApplianceCreateInput{SwitchID: new("112900500001")}.Request()
+		require.ErrorContains(t, err, "--network-mask-len が必要です")
 	})
 
 	t.Run("no input", func(t *testing.T) {
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command)
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "--request または個別フラグが必要です")
+		_, err := ApplianceCreateInput{}.Request()
+		require.ErrorContains(t, err, "--request または個別フラグが必要です")
 	})
 
 	t.Run("missing request file", func(t *testing.T) {
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--request", "@missing-request.json")
-		err := command.Run(kongCtx)
+		_, err := requestInput("@missing-request.json").Request()
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "read request file")
 	})
 
 	t.Run("invalid request json", func(t *testing.T) {
-		fake := &fakeApplianceAPI{}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--request", "{invalid")
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "decode request JSON")
+		_, err := requestInput("{invalid").Request()
+		require.ErrorContains(t, err, "decode request JSON")
 	})
+}
 
-	t.Run("factory error", func(t *testing.T) {
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return nil, errors.New("client error") },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--switch-id", "112900500001", "--network-mask-len", "24")
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "client error")
+func TestApplianceCreateInputCall(t *testing.T) {
+	t.Run("passes request to api", func(t *testing.T) {
+		fake := &fakeApplianceAPI{}
+		request := &v1.ModelsApplianceCreateServiceEndpointGatewayRequest{}
+		request.Appliance.Remark.Switch.ID = "112900500001"
+		_, err := ApplianceCreateInput{}.Call(t.Context(), fake, request)
+		require.NoError(t, err)
+		require.Equal(t, *request, fake.createRequest)
 	})
 
 	t.Run("api error", func(t *testing.T) {
 		fake := &fakeApplianceAPI{createErr: errors.New("api error")}
-		command := &ApplianceCreateCommand{
-			factory: func() (ApplianceAPI, error) { return fake, nil },
-			runtime: testRuntime(),
-		}
-		kongCtx := parseCommand(t, command, "--switch-id", "112900500001", "--network-mask-len", "24")
-		err := command.Run(kongCtx)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "api error")
+		_, err := ApplianceCreateInput{}.Call(t.Context(), fake, &v1.ModelsApplianceCreateServiceEndpointGatewayRequest{})
+		require.ErrorContains(t, err, "api error")
 	})
 }

@@ -16,99 +16,82 @@ package regionapi
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/stretchr/testify/require"
 )
 
-func TestFindCommandSupportsNoInputAndOptionalFlags(t *testing.T) {
+func TestFindInputRequestSupportsNoInputAndOptionalFlags(t *testing.T) {
 	for _, test := range []struct {
 		name  string
-		count *int
-		from  *int
+		input FindInput
 		want  FindRequest
 	}{
 		{name: "no input", want: FindRequest{}},
-		{name: "explicit zero count", count: intPointer(0), want: FindRequest{Count: 0}},
-		{name: "optional flags", count: intPointer(10), from: intPointer(2), want: FindRequest{Count: 10, From: 2}},
+		{name: "explicit zero count", input: FindInput{Count: new(0)}, want: FindRequest{Count: 0}},
+		{name: "optional flags", input: FindInput{Count: new(10), From: new(2)}, want: FindRequest{Count: 10, From: 2}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			api := &findAPITestDouble{}
-			command := newFindCommand(api)
-			command.Count = test.count
-			command.From = test.from
-			require.NoError(t, command.Run(&kong.Context{}))
-			require.NotNil(t, api.request)
-			require.Equal(t, test.want.Count, api.request.Count)
-			require.Equal(t, test.want.From, api.request.From)
+			request, err := test.input.Request()
+			require.NoError(t, err)
+			require.Equal(t, test.want.Count, request.Count)
+			require.Equal(t, test.want.From, request.From)
 		})
 	}
 }
 
-func TestFindCommandDecodesJSONWithoutMergingAndRejectsFlagCombination(t *testing.T) {
-	api := &findAPITestDouble{}
-	command := newFindCommand(api)
-	requestJSON := `{"Names":["region"],"Sort":["Name"]}`
-	command.Request = &requestJSON
-	require.NoError(t, command.Run(&kong.Context{}))
-	require.NotNil(t, api.request)
-	require.Equal(t, []string{"region"}, api.request.Names)
-	require.Len(t, api.request.Sort, 1)
-	require.Equal(t, "Name", api.request.Sort[0].Key)
+func TestFindInputRequestDecodesJSONWithoutMergingAndRejectsFlagCombination(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "find.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"Names":["region"],"Sort":["Name"]}`), 0o600))
 
-	command = newFindCommand(api)
-	command.Request = &requestJSON
-	command.Count = intPointer(0)
-	require.Error(t, command.Run(&kong.Context{}))
+	input := FindInput{}
+	input.PlainRequestFlag.Request = new("@" + path)
+	request, err := input.Request()
+	require.NoError(t, err)
+	require.Equal(t, []string{"region"}, request.Names)
+	require.Len(t, request.Sort, 1)
+	require.Equal(t, "Name", request.Sort[0].Key)
+
+	input = FindInput{Count: new(0)}
+	input.PlainRequestFlag.Request = new(`{"Names":["region"]}`)
+	_, err = input.Request()
+	require.ErrorContains(t, err, "併用できません")
+}
+
+func TestFindInputRequestRejectsUnknownJSONFields(t *testing.T) {
+	input := FindInput{}
+	input.PlainRequestFlag.Request = new(`{"Unknown":1}`)
+	_, err := input.Request()
+	require.Error(t, err)
+}
+
+func TestFindInputCallPassesRequestToAPI(t *testing.T) {
+	api := &findAPITestDouble{regions: []*iaas.Region{{ID: 1}}}
+	request := &FindRequest{Count: 3}
+	result, err := FindInput{}.Call(context.Background(), api, request)
+	require.NoError(t, err)
 	require.Equal(t, 1, api.calls)
-}
-
-func TestFindCommandReturnsDecodeAndOutputValidationErrors(t *testing.T) {
-	decodeErr := errors.New("decode failure")
-	command := newFindCommand(&findAPITestDouble{})
-	command.runtime.DecodeRequest = func(string, any) error { return decodeErr }
-	input := "invalid"
-	command.Request = &input
-	require.ErrorIs(t, command.Run(&kong.Context{}), decodeErr)
-
-	validateErr := errors.New("query validation failure")
-	command = newFindCommand(&findAPITestDouble{})
-	command.runtime.ValidateOutput = func(*kong.Context) error { return validateErr }
-	require.ErrorIs(t, command.Run(&kong.Context{}), validateErr)
-}
-
-func intPointer(value int) *int {
-	return &value
-}
-
-func newFindCommand(api *findAPITestDouble) *FindCommand {
-	return &FindCommand{
-		factory: func() (API, error) { return api, nil },
-		runtime: Runtime{
-			DecodeRequest: func(input string, request any) error {
-				return json.Unmarshal([]byte(input), request)
-			},
-			ValidateOutput: func(*kong.Context) error { return nil },
-			WriteOutput:    func(*kong.Context, any) error { return nil },
-		},
-	}
+	require.Same(t, request, api.request)
+	require.Equal(t, api.regions, result)
 }
 
 type findAPITestDouble struct {
 	request *FindRequest
+	regions []*iaas.Region
 	calls   int
 }
 
 func (api *findAPITestDouble) FindWithContext(_ context.Context, request *FindRequest) ([]*iaas.Region, error) {
 	api.calls++
 	api.request = request
-	return nil, nil
+	return api.regions, nil
 }
 
 func (*findAPITestDouble) ReadWithContext(context.Context, *ReadRequest) (*iaas.Region, error) {
 	return nil, nil
 }
+
+var _ API = (*findAPITestDouble)(nil)

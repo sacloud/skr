@@ -14,14 +14,12 @@
 
 package cli
 
-import "github.com/sacloud/skr/internal/objectstorageapi"
+import (
+	"github.com/sacloud/skr/internal/objectstorageapi"
+)
 
 func (c *cli) initObjectStorageAPI() {
-	c.ObjectStorageAPI = objectstorageapi.NewCommands(objectstorageapi.Runtime{
-		DecodeRequest:  decodeRequest,
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
-	}, func(siteID string) (objectstorageapi.API, error) {
+	c.ObjectStorageAPI = objectstorageapi.NewCommands(apiRuntime(), func(siteID string) (objectstorageapi.API, error) {
 		return objectstorageapi.NewAPI(siteID, c.Trace)
 	})
 }

@@ -17,8 +17,6 @@ package monitoringsuiteapi
 
 import (
 	"context"
-	"fmt"
-	"net/url"
 	"time"
 
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
@@ -118,12 +116,9 @@ type notificationTargetAPI struct {
 
 // Create は通知先 URL を検証して通知先を作成します。
 func (a *notificationTargetAPI) Create(ctx context.Context, projectID, serviceType, rawURL string, description *string) (*v1.NotificationTarget, error) {
-	parsed, err := url.Parse(rawURL)
+	parsed, err := parseNotificationTargetURL(rawURL)
 	if err != nil {
-		return nil, fmt.Errorf("--url: %w", err)
-	}
-	if parsed.Scheme == "" || parsed.Host == "" {
-		return nil, fmt.Errorf("--url: スキームとホストを含む URL を指定してください")
+		return nil, err
 	}
 	return a.NotificationTargetAPI.Create(ctx, projectID, monitoringsuite.NotificationTargetCreateParams{
 		ServiceType: v1.NotificationTargetServiceType(serviceType),

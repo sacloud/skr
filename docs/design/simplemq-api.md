@@ -43,8 +43,8 @@ skr simplemq-api delete-message --queue-name ... --api-key-file ... <message-id>
 
 `QueueAPI` は queue API クライアントで作成し、メッセージ操作ではキュー名と API キーを使って
 message API クライアントを作成します。キュー管理の API 認証とメッセージ API のキー認証は
-SDK が行います。認証情報を含む値を CLI のフラグとして受け取らず、API キー入力は既存の
-秘密ファイル／標準入力読み込み関数を利用します。
+SDK が行います。認証情報を含む値を CLI のフラグとして受け取らず、API キーは共有の
+`core.SecretFile` でファイルまたは標準入力から読み込みます。前後の空白を除去し、空の内容を拒否します。
 
 ## 入力と出力
 
@@ -63,9 +63,12 @@ SDK が行います。認証情報を含む値を CLI のフラグとして受�
 
 ## 検証
 
-`github.com/sacloud/sakumock/simplemq` のテストサーバーに両方の SDK エンドポイントを向け、
-実際の CLI パスから queue と message の操作を検証します。テストでは SDK の認証情報にダミー値を
-使い、message API は strict モードでキュー発行キーを確認します。
+`internal/simplemqapi` のテストは、手書きの入力の型 (`QueueCreateInput`、`QueueConfigInput`、
+`QueueCountMessagesInput`、`QueueRotateAPIKeyInput`) の `Request` と `Call` を fake API で直接呼び出して確認します。
+queue の作成では、JSON の Provider の設定、個別フラグと JSON の相互排他、未知のフィールドの扱いを確認します。
+設定の変更では、個別フラグの 0 を明示的な値として保持することを確認します。API キーファイルの読み込み失敗と
+空のファイルは `NewMessageAPI` で確認します。SDK や sakumock の応答内容そのものは検証しません。
+コマンド名の一覧は `internal/cli` の `api_command_operation_names_test.go` で確認します。
 
 ## ライブ E2E
 
@@ -80,7 +83,5 @@ SimpleMQ API のライブ E2E は `test/e2e/simplemq` の `scenario_simplemq_tes
 照合してから、メッセージを消去してキューを削除し、一覧から消えたことを確認します。識別情報の不一致、
 読み取り失敗、または削除後の残存を検知した場合は推測で削除せず、エラーを返します。CLI 呼び出しのたびに
 説明を付けて実行し、実行記録は helper が Git 管理外の `e2e-output/` 配下の Markdown に保存します。
-API キーの出力は CLI テストで redact を確認し、メッセージ操作用のキーはテスト終了時に削除する一時
-ファイル経由で扱います。CLI の入力エラーと sakumock を使った API 操作の確認は `internal/cli` の
-単体テストで行います。2026-10-05 に承認済みプロファイルでライブ E2E を実行し、キュー作成から
+メッセージ操作用のキーはテスト終了時に削除する一時ファイル経由で扱います。2026-10-05 に承認済みプロファイルでライブ E2E を実行し、キュー作成から
 メッセージ操作、キュー削除までのシナリオが成功することを確認しました。

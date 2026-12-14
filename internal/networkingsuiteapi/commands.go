@@ -16,16 +16,13 @@ package networkingsuiteapi
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
-	"github.com/alecthomas/kong"
 	networkingsuite "github.com/sacloud/sacloud-sdk-go/api/networking-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/networking-suite/apis/v1"
 	"github.com/sacloud/sacloud-sdk-go/srn"
+	"github.com/sacloud/skr/internal/core"
 	clientconfig "github.com/sacloud/skr/internal/saclient"
 )
 
@@ -37,6 +34,10 @@ const (
 	interfaceResource           = "sakura.iaas.interface"
 )
 
+// ClientFactory は SDK の API クライアントを構築する関数です。
+type ClientFactory func() (*v1.Client, error)
+
+// Commands は networking-suite-api のコマンドです。各コマンドは、入力の型を core.Command に渡して定義します。
 type Commands struct {
 	// operationId 派生名への移行 (ADR 0074) に合わせ、subnet-group / subnet /
 	// interface-connection / address のグループ階層を Kong の embed で展開して
@@ -47,21 +48,27 @@ type Commands struct {
 	Address             AddressCommands             `embed:""`
 }
 
-type Runtime struct {
-	NewClient      func() (*v1.Client, error)
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewCommands(runtime Runtime) Commands {
+// NewCommands は runtime と factory を各コマンドへ一括注入します。
+func NewCommands(runtime core.Runtime, factory ClientFactory) Commands {
 	var commands Commands
-	commands.SubnetGroup.setRuntime(runtime)
-	commands.Subnet.setRuntime(runtime)
-	commands.InterfaceConnection.setRuntime(runtime)
-	commands.Address.setRuntime(runtime)
+	core.Bind(&commands.SubnetGroup.List, runtime, factory)
+	core.Bind(&commands.SubnetGroup.Read, runtime, factory)
+	core.Bind(&commands.SubnetGroup.Create, runtime, factory)
+	core.Bind(&commands.SubnetGroup.Update, runtime, factory)
+	core.Bind(&commands.SubnetGroup.Delete, runtime, factory)
+	core.Bind(&commands.Subnet.List, runtime, factory)
+	core.Bind(&commands.Subnet.Read, runtime, factory)
+	core.Bind(&commands.Subnet.Create, runtime, factory)
+	core.Bind(&commands.Subnet.Update, runtime, factory)
+	core.Bind(&commands.Subnet.Delete, runtime, factory)
+	core.Bind(&commands.InterfaceConnection.Create, runtime, factory)
+	core.Bind(&commands.InterfaceConnection.Delete, runtime, factory)
+	core.Bind(&commands.Address.List, runtime, factory)
+	core.Bind(&commands.Address.Read, runtime, factory)
 	return commands
 }
 
+// NewClient は SDK の設定から networking-suite の API クライアントを構築します。
 func NewClient(trace bool) (*v1.Client, error) {
 	client, err := clientconfig.New(trace)
 	if err != nil {
@@ -70,73 +77,18 @@ func NewClient(trace bool) (*v1.Client, error) {
 	return networkingsuite.NewClient(client)
 }
 
-func runValue[T any](ctx *kong.Context, runtime Runtime, call func(context.Context, *v1.Client) (T, error)) error {
-	if runtime.ValidateOutput == nil || runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if runtime.NewClient == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	client, err := runtime.NewClient()
-	if err != nil {
-		return err
-	}
-	result, err := call(context.Background(), client)
-	if err != nil {
-		return err
-	}
-	return runtime.WriteOutput(ctx, result)
+// resourceUpdate は SRN で指定したリソースへ送る更新リクエストです。
+type resourceUpdate[T any] struct {
+	resource srn.SRN
+	body     T
 }
 
-func runNoOutput(ctx context.Context, runtime Runtime, call func(context.Context, *v1.Client) error) error {
-	if runtime.NewClient == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	client, err := runtime.NewClient()
+// outputOf は SDK の戻り値を出力用の値へ変換します。エラーの場合は出力しません。
+func outputOf[T any](value T, err error) (any, error) {
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return call(ctx, client)
-}
-
-func decodeRequest(input string, destination any) error {
-	var data []byte
-	var err error
-	switch {
-	case input == "-":
-		data, err = io.ReadAll(os.Stdin)
-		if err != nil {
-			return fmt.Errorf("標準入力からリクエストを読み込めません: %w", err)
-		}
-	case strings.HasPrefix(input, "@"):
-		data, err = os.ReadFile(strings.TrimPrefix(input, "@"))
-		if err != nil {
-			return fmt.Errorf("リクエストファイルを読み込めません: %w", err)
-		}
-	default:
-		data = []byte(input)
-	}
-	if err := json.Unmarshal(data, destination); err != nil {
-		return fmt.Errorf("リクエスト JSON を読み込めません: %w", err)
-	}
-	return nil
-}
-
-func requestFromInput[T any](input *string, flagsSet bool, build func() (T, error)) (T, error) {
-	var result T
-	if input != nil {
-		if flagsSet {
-			return result, fmt.Errorf("--request と個別フラグは併用できません")
-		}
-		if err := decodeRequest(*input, &result); err != nil {
-			return result, err
-		}
-		return result, nil
-	}
-	return build()
+	return value, nil
 }
 
 type requiredFlag struct {
@@ -169,351 +121,363 @@ func parseSRN(value, expectedResource string) (srn.SRN, error) {
 }
 
 type SubnetGroupCommands struct {
-	List   SubnetGroupListCommand   `cmd:"" name:"list-subnet-groups" help:"サブネットグループを一覧表示します。例: skr networking-suite-api list-subnet-groups"`
-	Read   SubnetGroupReadCommand   `cmd:"" name:"read-subnet-group" help:"SRN を指定してサブネットグループを参照します。例: skr networking-suite-api read-subnet-group SUBNET-GROUP-SRN"`
-	Create SubnetGroupCreateCommand `cmd:"" name:"create-subnet-group" help:"リージョン単位のサブネットグループを作成します。例: skr networking-suite-api create-subnet-group --name NAME --description DESCRIPTION --ipv4-address-range-cidr 10.0.0.0/16 --region is1"`
-	Update SubnetGroupUpdateCommand `cmd:"" name:"update-subnet-group" help:"サブネットグループの名前と説明を更新します。両方の値を指定してください。例: skr networking-suite-api update-subnet-group SUBNET-GROUP-SRN --name NAME --description DESCRIPTION"`
-	Delete SubnetGroupDeleteCommand `cmd:"" name:"delete-subnet-group" help:"サブネットグループを削除します。配下のサブネットを先に削除してください。例: skr networking-suite-api delete-subnet-group SUBNET-GROUP-SRN"`
+	List   core.Command[*v1.Client, core.NoRequest, SubnetGroupListInput]                         `cmd:"" name:"list-subnet-groups" help:"サブネットグループを一覧表示します。例: skr networking-suite-api list-subnet-groups"`
+	Read   core.Command[*v1.Client, srn.SRN, SubnetGroupReadInput]                                `cmd:"" name:"read-subnet-group" help:"SRN を指定してサブネットグループを参照します。例: skr networking-suite-api read-subnet-group SUBNET-GROUP-SRN"`
+	Create core.Command[*v1.Client, v1.CreateSubnetGroup, SubnetGroupCreateInput]                 `cmd:"" name:"create-subnet-group" help:"リージョン単位のサブネットグループを作成します。例: skr networking-suite-api create-subnet-group --name NAME --description DESCRIPTION --ipv4-address-range-cidr 10.0.0.0/16 --region is1"`
+	Update core.Command[*v1.Client, resourceUpdate[v1.UpdateSubnetGroup], SubnetGroupUpdateInput] `cmd:"" name:"update-subnet-group" help:"サブネットグループの名前と説明を更新します。両方の値を指定してください。例: skr networking-suite-api update-subnet-group SUBNET-GROUP-SRN --name NAME --description DESCRIPTION"`
+	Delete core.Command[*v1.Client, srn.SRN, SubnetGroupDeleteInput]                              `cmd:"" name:"delete-subnet-group" help:"サブネットグループを削除します。配下のサブネットを先に削除してください。例: skr networking-suite-api delete-subnet-group SUBNET-GROUP-SRN"`
 }
 
-func (c *SubnetGroupCommands) setRuntime(runtime Runtime) {
-	c.List.runtime = runtime
-	c.Read.runtime = runtime
-	c.Create.runtime = runtime
-	c.Update.runtime = runtime
-	c.Delete.runtime = runtime
+// SubnetGroupListInput は list-subnet-groups の入力です。
+type SubnetGroupListInput struct {
+	core.NoRequestJSON
 }
 
-type SubnetGroupListCommand struct{ runtime Runtime }
-
-func (c *SubnetGroupListCommand) Run(ctx *kong.Context) error {
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) ([]v1.ReadSubnetGroup, error) {
-		return networkingsuite.NewSubnetGroupsOp(client).List(ctx)
-	})
+// Request は入力を検証します。この操作は API リクエストを持ちません。
+func (SubnetGroupListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type SubnetGroupReadCommand struct {
-	SRN     string `arg:"" help:"参照するサブネットグループの SRN。list-subnet-groups の出力に含まれます。"`
-	runtime Runtime
+// Call はサブネットグループの一覧を取得します。
+func (SubnetGroupListInput) Call(ctx context.Context, api *v1.Client, _ core.NoRequest) (any, error) {
+	return outputOf(networkingsuite.NewSubnetGroupsOp(api).List(ctx))
 }
 
-func (c *SubnetGroupReadCommand) Run(ctx *kong.Context) error {
-	resource, err := parseSRN(c.SRN, subnetGroupResource)
-	if err != nil {
-		return err
+// SubnetGroupReadInput は read-subnet-group の入力です。
+type SubnetGroupReadInput struct {
+	core.NoRequestJSON
+	SRN string `arg:"" help:"参照するサブネットグループの SRN。list-subnet-groups の出力に含まれます。"`
+}
+
+// Request は SRN を検証します。
+func (in SubnetGroupReadInput) Request() (srn.SRN, error) {
+	return parseSRN(in.SRN, subnetGroupResource)
+}
+
+// Call はサブネットグループを参照します。
+func (SubnetGroupReadInput) Call(ctx context.Context, api *v1.Client, resource srn.SRN) (any, error) {
+	return outputOf(networkingsuite.NewSubnetGroupsOp(api).Read(ctx, resource))
+}
+
+// SubnetGroupCreateInput は create-subnet-group の入力です。
+type SubnetGroupCreateInput struct {
+	core.PlainRequestFlag `set:"request_help=Name、Description、IPv4AddressRangeCIDR、Region.Code が必要です。"`
+	Name                  *string `help:"必須: サブネットグループ名。"`
+	Description           *string `help:"必須: サブネットグループの説明。"`
+	IPv4AddressRange      *string `name:"ipv4-address-range-cidr" help:"必須: サブネットグループの IPv4 CIDR。10.0.0.0/8、172.16.0.0/12、192.168.0.0/16、100.64.0.0/10 の範囲内で /16 から /28 を指定します。"`
+	Region                *string `help:"必須: Region.Code に対応するリージョンコード (例: is1)。"`
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in SubnetGroupCreateInput) Request() (v1.CreateSubnetGroup, error) {
+	var request v1.CreateSubnetGroup
+	flagsSet := in.Name != nil || in.Description != nil || in.IPv4AddressRange != nil || in.Region != nil
+	if decoded, err := in.DecodeRequest(&request, flagsSet); decoded || err != nil {
+		return request, err
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.ReadSubnetGroup, error) {
-		return networkingsuite.NewSubnetGroupsOp(client).Read(ctx, resource)
-	})
-}
-
-type SubnetGroupCreateCommand struct {
-	Request          *string `help:"個別フラグと併用できません。CreateSubnetGroup JSON を直接、@path.json、または - (標準入力) で指定します。Name、Description、IPv4AddressRangeCIDR、Region.Code が必要です。"`
-	Name             *string `help:"必須: サブネットグループ名。"`
-	Description      *string `help:"必須: サブネットグループの説明。"`
-	IPv4AddressRange *string `name:"ipv4-address-range-cidr" help:"必須: サブネットグループの IPv4 CIDR。10.0.0.0/8、172.16.0.0/12、192.168.0.0/16、100.64.0.0/10 の範囲内で /16 から /28 を指定します。"`
-	Region           *string `help:"必須: Region.Code に対応するリージョンコード (例: is1)。"`
-	runtime          Runtime
-}
-
-func (c *SubnetGroupCreateCommand) Run(ctx *kong.Context) error {
-	flagsSet := c.Name != nil || c.Description != nil || c.IPv4AddressRange != nil || c.Region != nil
-	request, err := requestFromInput(c.Request, flagsSet, func() (v1.CreateSubnetGroup, error) {
-		if err := requireFlags(
-			requiredFlag{"name", c.Name},
-			requiredFlag{"description", c.Description},
-			requiredFlag{"ipv4-address-range-cidr", c.IPv4AddressRange},
-			requiredFlag{"region", c.Region},
-		); err != nil {
-			return v1.CreateSubnetGroup{}, err
-		}
-		return v1.CreateSubnetGroup{
-			Name:                 *c.Name,
-			Description:          *c.Description,
-			IPv4AddressRangeCIDR: *c.IPv4AddressRange,
-			Region:               v1.Region{Code: *c.Region},
-		}, nil
-	})
-	if err != nil {
-		return err
+	if err := requireFlags(
+		requiredFlag{"name", in.Name},
+		requiredFlag{"description", in.Description},
+		requiredFlag{"ipv4-address-range-cidr", in.IPv4AddressRange},
+		requiredFlag{"region", in.Region},
+	); err != nil {
+		return v1.CreateSubnetGroup{}, err
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.ReadSubnetGroup, error) {
-		return networkingsuite.NewSubnetGroupsOp(client).Create(ctx, request)
-	})
+	return v1.CreateSubnetGroup{
+		Name:                 *in.Name,
+		Description:          *in.Description,
+		IPv4AddressRangeCIDR: *in.IPv4AddressRange,
+		Region:               v1.Region{Code: *in.Region},
+	}, nil
 }
 
-type SubnetGroupUpdateCommand struct {
-	SRN         string  `arg:"" help:"更新するサブネットグループの SRN。"`
-	Request     *string `help:"個別フラグと併用できません。UpdateSubnetGroup JSON を直接、@path.json、または - (標準入力) で指定します。Name と Description が必要です。"`
-	Name        *string `help:"必須: 更新後の名前。"`
-	Description *string `help:"必須: 更新後の説明。"`
-	runtime     Runtime
+// Call はサブネットグループを作成します。
+func (SubnetGroupCreateInput) Call(ctx context.Context, api *v1.Client, request v1.CreateSubnetGroup) (any, error) {
+	return outputOf(networkingsuite.NewSubnetGroupsOp(api).Create(ctx, request))
 }
 
-func (c *SubnetGroupUpdateCommand) Run(ctx *kong.Context) error {
-	resource, err := parseSRN(c.SRN, subnetGroupResource)
+// SubnetGroupUpdateInput は update-subnet-group の入力です。
+type SubnetGroupUpdateInput struct {
+	core.PlainRequestFlag `set:"request_help=Name と Description が必要です。"`
+	SRN                   string  `arg:"" help:"更新するサブネットグループの SRN。"`
+	Name                  *string `help:"必須: 更新後の名前。"`
+	Description           *string `help:"必須: 更新後の説明。"`
+}
+
+// Request は SRN を検証して API リクエストを組み立てます。
+func (in SubnetGroupUpdateInput) Request() (resourceUpdate[v1.UpdateSubnetGroup], error) {
+	resource, err := parseSRN(in.SRN, subnetGroupResource)
 	if err != nil {
-		return err
+		return resourceUpdate[v1.UpdateSubnetGroup]{}, err
 	}
-	request, err := requestFromInput(c.Request, c.Name != nil || c.Description != nil, func() (v1.UpdateSubnetGroup, error) {
-		if err := requireFlags(requiredFlag{"name", c.Name}, requiredFlag{"description", c.Description}); err != nil {
-			return v1.UpdateSubnetGroup{}, err
-		}
-		return v1.UpdateSubnetGroup{Name: *c.Name, Description: *c.Description}, nil
-	})
-	if err != nil {
-		return err
+	var body v1.UpdateSubnetGroup
+	flagsSet := in.Name != nil || in.Description != nil
+	if decoded, err := in.DecodeRequest(&body, flagsSet); decoded || err != nil {
+		return resourceUpdate[v1.UpdateSubnetGroup]{resource: resource, body: body}, err
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.ReadSubnetGroup, error) {
-		return networkingsuite.NewSubnetGroupsOp(client).Update(ctx, resource, request)
-	})
+	if err := requireFlags(requiredFlag{"name", in.Name}, requiredFlag{"description", in.Description}); err != nil {
+		return resourceUpdate[v1.UpdateSubnetGroup]{}, err
+	}
+	return resourceUpdate[v1.UpdateSubnetGroup]{
+		resource: resource,
+		body:     v1.UpdateSubnetGroup{Name: *in.Name, Description: *in.Description},
+	}, nil
 }
 
-type SubnetGroupDeleteCommand struct {
-	SRN     string `arg:"" help:"削除するサブネットグループの SRN。配下のサブネットがないことを確認してください。"`
-	runtime Runtime
+// Call はサブネットグループを更新します。
+func (SubnetGroupUpdateInput) Call(ctx context.Context, api *v1.Client, request resourceUpdate[v1.UpdateSubnetGroup]) (any, error) {
+	return outputOf(networkingsuite.NewSubnetGroupsOp(api).Update(ctx, request.resource, request.body))
 }
 
-func (c *SubnetGroupDeleteCommand) Run(_ *kong.Context) error {
-	resource, err := parseSRN(c.SRN, subnetGroupResource)
-	if err != nil {
-		return err
-	}
-	return runNoOutput(context.Background(), c.runtime, func(ctx context.Context, client *v1.Client) error {
-		return networkingsuite.NewSubnetGroupsOp(client).Delete(ctx, resource)
-	})
+// SubnetGroupDeleteInput は delete-subnet-group の入力です。
+type SubnetGroupDeleteInput struct {
+	core.NoRequestJSON
+	SRN string `arg:"" help:"削除するサブネットグループの SRN。配下のサブネットがないことを確認してください。"`
+}
+
+// Request は SRN を検証します。
+func (in SubnetGroupDeleteInput) Request() (srn.SRN, error) {
+	return parseSRN(in.SRN, subnetGroupResource)
+}
+
+// Call はサブネットグループを削除します。出力はありません。
+func (SubnetGroupDeleteInput) Call(ctx context.Context, api *v1.Client, resource srn.SRN) (any, error) {
+	return nil, networkingsuite.NewSubnetGroupsOp(api).Delete(ctx, resource)
 }
 
 type SubnetCommands struct {
-	List   SubnetListCommand   `cmd:"" name:"list-subnets" help:"サブネットグループの SRN を指定してサブネットを一覧表示します。例: skr networking-suite-api list-subnets SUBNET-GROUP-SRN"`
-	Read   SubnetReadCommand   `cmd:"" name:"read-subnet" help:"SRN を指定してサブネットを参照します。例: skr networking-suite-api read-subnet SUBNET-SRN"`
-	Create SubnetCreateCommand `cmd:"" name:"create-subnet" help:"サブネットグループにゾーン別サブネットを作成します。例: skr networking-suite-api create-subnet --name NAME --description DESCRIPTION --ipv4-address-range-cidr 10.0.1.0/24 --zone is1b --subnet-group-srn SUBNET-GROUP-SRN"`
-	Update SubnetUpdateCommand `cmd:"" name:"update-subnet" help:"サブネットの名前と説明を更新します。両方の値を指定してください。例: skr networking-suite-api update-subnet SUBNET-SRN --name NAME --description DESCRIPTION"`
-	Delete SubnetDeleteCommand `cmd:"" name:"delete-subnet" help:"サブネットを削除します。接続中の NIC がないことを確認してください。例: skr networking-suite-api delete-subnet SUBNET-SRN"`
+	List   core.Command[*v1.Client, srn.SRN, SubnetListInput]                           `cmd:"" name:"list-subnets" help:"サブネットグループの SRN を指定してサブネットを一覧表示します。例: skr networking-suite-api list-subnets SUBNET-GROUP-SRN"`
+	Read   core.Command[*v1.Client, srn.SRN, SubnetReadInput]                           `cmd:"" name:"read-subnet" help:"SRN を指定してサブネットを参照します。例: skr networking-suite-api read-subnet SUBNET-SRN"`
+	Create core.Command[*v1.Client, v1.CreateSubnet, SubnetCreateInput]                 `cmd:"" name:"create-subnet" help:"サブネットグループにゾーン別サブネットを作成します。例: skr networking-suite-api create-subnet --name NAME --description DESCRIPTION --ipv4-address-range-cidr 10.0.1.0/24 --zone is1b --subnet-group-srn SUBNET-GROUP-SRN"`
+	Update core.Command[*v1.Client, resourceUpdate[v1.UpdateSubnet], SubnetUpdateInput] `cmd:"" name:"update-subnet" help:"サブネットの名前と説明を更新します。両方の値を指定してください。例: skr networking-suite-api update-subnet SUBNET-SRN --name NAME --description DESCRIPTION"`
+	Delete core.Command[*v1.Client, srn.SRN, SubnetDeleteInput]                         `cmd:"" name:"delete-subnet" help:"サブネットを削除します。接続中の NIC がないことを確認してください。例: skr networking-suite-api delete-subnet SUBNET-SRN"`
 }
 
-func (c *SubnetCommands) setRuntime(runtime Runtime) {
-	c.List.runtime = runtime
-	c.Read.runtime = runtime
-	c.Create.runtime = runtime
-	c.Update.runtime = runtime
-	c.Delete.runtime = runtime
-}
-
-type SubnetListCommand struct {
+// SubnetListInput は list-subnets の入力です。
+type SubnetListInput struct {
+	core.NoRequestJSON
 	SubnetGroupSRN string `arg:"" help:"一覧を取得する親サブネットグループの SRN。"`
-	runtime        Runtime
 }
 
-func (c *SubnetListCommand) Run(ctx *kong.Context) error {
-	group, err := parseSRN(c.SubnetGroupSRN, subnetGroupResource)
-	if err != nil {
-		return err
+// Request は親サブネットグループの SRN を検証します。
+func (in SubnetListInput) Request() (srn.SRN, error) {
+	return parseSRN(in.SubnetGroupSRN, subnetGroupResource)
+}
+
+// Call は親サブネットグループのサブネットを一覧表示します。
+func (SubnetListInput) Call(ctx context.Context, api *v1.Client, group srn.SRN) (any, error) {
+	return outputOf(networkingsuite.NewSubnetsOp(api).List(ctx, group))
+}
+
+// SubnetReadInput は read-subnet の入力です。
+type SubnetReadInput struct {
+	core.NoRequestJSON
+	SRN string `arg:"" help:"参照するサブネットの SRN。list-subnets SUBNET-GROUP-SRN の出力に含まれます。"`
+}
+
+// Request は SRN を検証します。
+func (in SubnetReadInput) Request() (srn.SRN, error) {
+	return parseSRN(in.SRN, subnetResource)
+}
+
+// Call はサブネットを参照します。
+func (SubnetReadInput) Call(ctx context.Context, api *v1.Client, resource srn.SRN) (any, error) {
+	return outputOf(networkingsuite.NewSubnetsOp(api).Read(ctx, resource))
+}
+
+// SubnetCreateInput は create-subnet の入力です。
+type SubnetCreateInput struct {
+	core.PlainRequestFlag `set:"request_help=Name、Description、IPv4AddressRangeCIDR、Zone.Code、SubnetGroup.SRN が必要です。"`
+	Name                  *string `help:"必須: サブネット名。"`
+	Description           *string `help:"必須: サブネットの説明。"`
+	IPv4AddressRange      *string `name:"ipv4-address-range-cidr" help:"必須: 親範囲内で他のサブネットと重複しない IPv4 CIDR (/16 から /28)。"`
+	Zone                  *string `help:"必須: Zone.Code に対応する配置先ゾーンコード (例: is1c)。"`
+	SubnetGroupSRN        *string `name:"subnet-group-srn" help:"必須: API の SubnetGroup.SRN に対応する親サブネットグループの SRN。"`
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in SubnetCreateInput) Request() (v1.CreateSubnet, error) {
+	var request v1.CreateSubnet
+	flagsSet := in.Name != nil || in.Description != nil || in.IPv4AddressRange != nil || in.Zone != nil || in.SubnetGroupSRN != nil
+	if decoded, err := in.DecodeRequest(&request, flagsSet); decoded || err != nil {
+		return request, err
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) ([]v1.ReadSubnet, error) {
-		return networkingsuite.NewSubnetsOp(client).List(ctx, group)
-	})
-}
-
-type SubnetReadCommand struct {
-	SRN     string `arg:"" help:"参照するサブネットの SRN。list-subnets SUBNET-GROUP-SRN の出力に含まれます。"`
-	runtime Runtime
-}
-
-func (c *SubnetReadCommand) Run(ctx *kong.Context) error {
-	resource, err := parseSRN(c.SRN, subnetResource)
-	if err != nil {
-		return err
+	if err := requireFlags(
+		requiredFlag{"name", in.Name},
+		requiredFlag{"description", in.Description},
+		requiredFlag{"ipv4-address-range-cidr", in.IPv4AddressRange},
+		requiredFlag{"zone", in.Zone},
+		requiredFlag{"subnet-group-srn", in.SubnetGroupSRN},
+	); err != nil {
+		return v1.CreateSubnet{}, err
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.ReadSubnet, error) {
-		return networkingsuite.NewSubnetsOp(client).Read(ctx, resource)
-	})
-}
-
-type SubnetCreateCommand struct {
-	Request          *string `help:"個別フラグと併用できません。CreateSubnet JSON を直接、@path.json、または - (標準入力) で指定します。Name、Description、IPv4AddressRangeCIDR、Zone.Code、SubnetGroup.SRN が必要です。"`
-	Name             *string `help:"必須: サブネット名。"`
-	Description      *string `help:"必須: サブネットの説明。"`
-	IPv4AddressRange *string `name:"ipv4-address-range-cidr" help:"必須: 親範囲内で他のサブネットと重複しない IPv4 CIDR (/16 から /28)。"`
-	Zone             *string `help:"必須: Zone.Code に対応する配置先ゾーンコード (例: is1c)。"`
-	SubnetGroupSRN   *string `name:"subnet-group-srn" help:"必須: API の SubnetGroup.SRN に対応する親サブネットグループの SRN。"`
-	runtime          Runtime
-}
-
-func (c *SubnetCreateCommand) Run(ctx *kong.Context) error {
-	flagsSet := c.Name != nil || c.Description != nil || c.IPv4AddressRange != nil || c.Zone != nil || c.SubnetGroupSRN != nil
-	request, err := requestFromInput(c.Request, flagsSet, func() (v1.CreateSubnet, error) {
-		if err := requireFlags(
-			requiredFlag{"name", c.Name},
-			requiredFlag{"description", c.Description},
-			requiredFlag{"ipv4-address-range-cidr", c.IPv4AddressRange},
-			requiredFlag{"zone", c.Zone},
-			requiredFlag{"subnet-group-srn", c.SubnetGroupSRN},
-		); err != nil {
-			return v1.CreateSubnet{}, err
-		}
-		if _, err := parseSRN(*c.SubnetGroupSRN, subnetGroupResource); err != nil {
-			return v1.CreateSubnet{}, fmt.Errorf("--subnet-group-srn: %w", err)
-		}
-		return v1.CreateSubnet{
-			Name:                 *c.Name,
-			Description:          *c.Description,
-			IPv4AddressRangeCIDR: *c.IPv4AddressRange,
-			Zone:                 v1.Zone{Code: *c.Zone},
-			SubnetGroup:          v1.SakuraResourceNameRef{SRN: *c.SubnetGroupSRN},
-		}, nil
-	})
-	if err != nil {
-		return err
+	if _, err := parseSRN(*in.SubnetGroupSRN, subnetGroupResource); err != nil {
+		return v1.CreateSubnet{}, fmt.Errorf("--subnet-group-srn: %w", err)
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.ReadSubnet, error) {
-		return networkingsuite.NewSubnetsOp(client).Create(ctx, request)
-	})
+	return v1.CreateSubnet{
+		Name:                 *in.Name,
+		Description:          *in.Description,
+		IPv4AddressRangeCIDR: *in.IPv4AddressRange,
+		Zone:                 v1.Zone{Code: *in.Zone},
+		SubnetGroup:          v1.SakuraResourceNameRef{SRN: *in.SubnetGroupSRN},
+	}, nil
 }
 
-type SubnetUpdateCommand struct {
-	SRN         string  `arg:"" help:"更新するサブネットの SRN。"`
-	Request     *string `help:"個別フラグと併用できません。UpdateSubnet JSON を直接、@path.json、または - (標準入力) で指定します。Name と Description が必要です。"`
-	Name        *string `help:"必須: 更新後の名前。"`
-	Description *string `help:"必須: 更新後の説明。"`
-	runtime     Runtime
+// Call はサブネットを作成します。
+func (SubnetCreateInput) Call(ctx context.Context, api *v1.Client, request v1.CreateSubnet) (any, error) {
+	return outputOf(networkingsuite.NewSubnetsOp(api).Create(ctx, request))
 }
 
-func (c *SubnetUpdateCommand) Run(ctx *kong.Context) error {
-	resource, err := parseSRN(c.SRN, subnetResource)
+// SubnetUpdateInput は update-subnet の入力です。
+type SubnetUpdateInput struct {
+	core.PlainRequestFlag `set:"request_help=Name と Description が必要です。"`
+	SRN                   string  `arg:"" help:"更新するサブネットの SRN。"`
+	Name                  *string `help:"必須: 更新後の名前。"`
+	Description           *string `help:"必須: 更新後の説明。"`
+}
+
+// Request は SRN を検証して API リクエストを組み立てます。
+func (in SubnetUpdateInput) Request() (resourceUpdate[v1.UpdateSubnet], error) {
+	resource, err := parseSRN(in.SRN, subnetResource)
 	if err != nil {
-		return err
+		return resourceUpdate[v1.UpdateSubnet]{}, err
 	}
-	request, err := requestFromInput(c.Request, c.Name != nil || c.Description != nil, func() (v1.UpdateSubnet, error) {
-		if err := requireFlags(requiredFlag{"name", c.Name}, requiredFlag{"description", c.Description}); err != nil {
-			return v1.UpdateSubnet{}, err
-		}
-		return v1.UpdateSubnet{Name: *c.Name, Description: *c.Description}, nil
-	})
-	if err != nil {
-		return err
+	var body v1.UpdateSubnet
+	flagsSet := in.Name != nil || in.Description != nil
+	if decoded, err := in.DecodeRequest(&body, flagsSet); decoded || err != nil {
+		return resourceUpdate[v1.UpdateSubnet]{resource: resource, body: body}, err
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.ReadSubnet, error) {
-		return networkingsuite.NewSubnetsOp(client).Update(ctx, resource, request)
-	})
+	if err := requireFlags(requiredFlag{"name", in.Name}, requiredFlag{"description", in.Description}); err != nil {
+		return resourceUpdate[v1.UpdateSubnet]{}, err
+	}
+	return resourceUpdate[v1.UpdateSubnet]{
+		resource: resource,
+		body:     v1.UpdateSubnet{Name: *in.Name, Description: *in.Description},
+	}, nil
 }
 
-type SubnetDeleteCommand struct {
-	SRN     string `arg:"" help:"削除するサブネットの SRN。接続中の NIC がないことを確認してください。"`
-	runtime Runtime
+// Call はサブネットを更新します。
+func (SubnetUpdateInput) Call(ctx context.Context, api *v1.Client, request resourceUpdate[v1.UpdateSubnet]) (any, error) {
+	return outputOf(networkingsuite.NewSubnetsOp(api).Update(ctx, request.resource, request.body))
 }
 
-func (c *SubnetDeleteCommand) Run(_ *kong.Context) error {
-	resource, err := parseSRN(c.SRN, subnetResource)
-	if err != nil {
-		return err
-	}
-	return runNoOutput(context.Background(), c.runtime, func(ctx context.Context, client *v1.Client) error {
-		return networkingsuite.NewSubnetsOp(client).Delete(ctx, resource)
-	})
+// SubnetDeleteInput は delete-subnet の入力です。
+type SubnetDeleteInput struct {
+	core.NoRequestJSON
+	SRN string `arg:"" help:"削除するサブネットの SRN。接続中の NIC がないことを確認してください。"`
+}
+
+// Request は SRN を検証します。
+func (in SubnetDeleteInput) Request() (srn.SRN, error) {
+	return parseSRN(in.SRN, subnetResource)
+}
+
+// Call はサブネットを削除します。出力はありません。
+func (SubnetDeleteInput) Call(ctx context.Context, api *v1.Client, resource srn.SRN) (any, error) {
+	return nil, networkingsuite.NewSubnetsOp(api).Delete(ctx, resource)
 }
 
 type InterfaceConnectionCommands struct {
-	Create InterfaceConnectionCreateCommand `cmd:"" name:"create-interface-connection" help:"指定したサーバ NIC をサブネットへ接続します。例: skr networking-suite-api create-interface-connection --interface-srn INTERFACE-SRN --subnet-srn SUBNET-SRN"`
-	Delete InterfaceConnectionDeleteCommand `cmd:"" name:"delete-interface-connection" help:"NIC とサブネットの接続を解除します。サーバは停止状態にしてください。例: skr networking-suite-api delete-interface-connection INTERFACE-CONNECTION-SRN"`
+	Create core.Command[*v1.Client, networkingsuite.CreateInterfaceConnectionParams, InterfaceConnectionCreateInput] `cmd:"" name:"create-interface-connection" help:"指定したサーバ NIC をサブネットへ接続します。例: skr networking-suite-api create-interface-connection --interface-srn INTERFACE-SRN --subnet-srn SUBNET-SRN"`
+	Delete core.Command[*v1.Client, srn.SRN, InterfaceConnectionDeleteInput]                                         `cmd:"" name:"delete-interface-connection" help:"NIC とサブネットの接続を解除します。サーバは停止状態にしてください。例: skr networking-suite-api delete-interface-connection INTERFACE-CONNECTION-SRN"`
 }
 
-func (c *InterfaceConnectionCommands) setRuntime(runtime Runtime) {
-	c.Create.runtime = runtime
-	c.Delete.runtime = runtime
-}
-
-type InterfaceConnectionCreateCommand struct {
+// InterfaceConnectionCreateInput は create-interface-connection の入力です。
+// 入力は個別フラグだけで受け付け、--request は持ちません。
+type InterfaceConnectionCreateInput struct {
+	core.NoRequestJSON
 	InterfaceSRN         *string `name:"interface-srn" help:"必須: 接続するサーバ NIC の SRN。Server read の NIC ID とゾーンから srnv1:sakura-ZONE:sakura.iaas.interface:ID の形式で構成します。"`
 	SubnetSRN            *string `name:"subnet-srn" help:"必須: 接続先サブネットの SRN。"`
 	EphemeralIPv4Address *string `name:"ephemeral-ipv4-address" help:"任意: API の EphemeralIPv4Address に対応する、サブネット内で未使用の IPv4 アドレス。省略すると自動割り当てです。"`
-	runtime              Runtime
 }
 
-func (c *InterfaceConnectionCreateCommand) Run(ctx *kong.Context) error {
-	if err := requireFlags(requiredFlag{"interface-srn", c.InterfaceSRN}, requiredFlag{"subnet-srn", c.SubnetSRN}); err != nil {
-		return err
+// Request は個別フラグを検証して API リクエストを組み立てます。
+func (in InterfaceConnectionCreateInput) Request() (networkingsuite.CreateInterfaceConnectionParams, error) {
+	if err := requireFlags(requiredFlag{"interface-srn", in.InterfaceSRN}, requiredFlag{"subnet-srn", in.SubnetSRN}); err != nil {
+		return networkingsuite.CreateInterfaceConnectionParams{}, err
 	}
-	iface, err := parseSRN(*c.InterfaceSRN, interfaceResource)
+	iface, err := parseSRN(*in.InterfaceSRN, interfaceResource)
 	if err != nil {
-		return fmt.Errorf("--interface-srn: %w", err)
+		return networkingsuite.CreateInterfaceConnectionParams{}, fmt.Errorf("--interface-srn: %w", err)
 	}
-	subnet, err := parseSRN(*c.SubnetSRN, subnetResource)
+	subnet, err := parseSRN(*in.SubnetSRN, subnetResource)
 	if err != nil {
-		return fmt.Errorf("--subnet-srn: %w", err)
+		return networkingsuite.CreateInterfaceConnectionParams{}, fmt.Errorf("--subnet-srn: %w", err)
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.ReadInterfaceConnection, error) {
-		return networkingsuite.NewInterfaceConnectionOp(client).Create(ctx, networkingsuite.CreateInterfaceConnectionParams{
-			InterfaceSRN: iface,
-			SubnetSRN:    subnet,
-			IPAddress:    c.EphemeralIPv4Address,
-		})
-	})
+	return networkingsuite.CreateInterfaceConnectionParams{
+		InterfaceSRN: iface,
+		SubnetSRN:    subnet,
+		IPAddress:    in.EphemeralIPv4Address,
+	}, nil
 }
 
-type InterfaceConnectionDeleteCommand struct {
-	SRN     string `arg:"" help:"削除するインターフェースコネクションの SRN。"`
-	runtime Runtime
+// Call はサーバ NIC をサブネットへ接続します。
+func (InterfaceConnectionCreateInput) Call(ctx context.Context, api *v1.Client, params networkingsuite.CreateInterfaceConnectionParams) (any, error) {
+	return outputOf(networkingsuite.NewInterfaceConnectionOp(api).Create(ctx, params))
 }
 
-func (c *InterfaceConnectionDeleteCommand) Run(_ *kong.Context) error {
-	resource, err := parseSRN(c.SRN, interfaceConnectionResource)
-	if err != nil {
-		return err
-	}
-	return runNoOutput(context.Background(), c.runtime, func(ctx context.Context, client *v1.Client) error {
-		return networkingsuite.NewInterfaceConnectionOp(client).Delete(ctx, resource)
-	})
+// InterfaceConnectionDeleteInput は delete-interface-connection の入力です。
+type InterfaceConnectionDeleteInput struct {
+	core.NoRequestJSON
+	SRN string `arg:"" help:"削除するインターフェースコネクションの SRN。"`
+}
+
+// Request は SRN を検証します。
+func (in InterfaceConnectionDeleteInput) Request() (srn.SRN, error) {
+	return parseSRN(in.SRN, interfaceConnectionResource)
+}
+
+// Call は接続を解除します。出力はありません。
+func (InterfaceConnectionDeleteInput) Call(ctx context.Context, api *v1.Client, resource srn.SRN) (any, error) {
+	return nil, networkingsuite.NewInterfaceConnectionOp(api).Delete(ctx, resource)
 }
 
 type AddressCommands struct {
-	List AddressListCommand `cmd:"" name:"list-addresses" help:"サブネットに割り当てられた IPv4 アドレスを一覧表示します。例: skr networking-suite-api list-addresses SUBNET-SRN"`
-	Read AddressReadCommand `cmd:"" name:"read-address" help:"SRN を指定して IPv4 アドレスを参照します。例: skr networking-suite-api read-address ADDRESS-SRN"`
+	List core.Command[*v1.Client, networkingsuite.AddressesListParams, AddressListInput] `cmd:"" name:"list-addresses" help:"サブネットに割り当てられた IPv4 アドレスを一覧表示します。例: skr networking-suite-api list-addresses SUBNET-SRN"`
+	Read core.Command[*v1.Client, srn.SRN, AddressReadInput]                             `cmd:"" name:"read-address" help:"SRN を指定して IPv4 アドレスを参照します。例: skr networking-suite-api read-address ADDRESS-SRN"`
 }
 
-func (c *AddressCommands) setRuntime(runtime Runtime) {
-	c.List.runtime = runtime
-	c.Read.runtime = runtime
-}
-
-type AddressListCommand struct {
+// AddressListInput は list-addresses の入力です。
+type AddressListInput struct {
+	core.NoRequestJSON
 	SubnetSRN              string  `arg:"" help:"アドレス一覧を取得するサブネットの SRN。"`
 	InterfaceConnectionSRN *string `name:"interface-connection-srn" help:"任意: 対象のインターフェースコネクション SRN で結果を絞り込みます。"`
-	runtime                Runtime
 }
 
-func (c *AddressListCommand) Run(ctx *kong.Context) error {
-	subnet, err := parseSRN(c.SubnetSRN, subnetResource)
+// Request は SRN を検証して API リクエストを組み立てます。
+func (in AddressListInput) Request() (networkingsuite.AddressesListParams, error) {
+	subnet, err := parseSRN(in.SubnetSRN, subnetResource)
 	if err != nil {
-		return err
+		return networkingsuite.AddressesListParams{}, err
 	}
-	var connection *srn.SRN
-	if c.InterfaceConnectionSRN != nil {
-		parsed, err := parseSRN(*c.InterfaceConnectionSRN, interfaceConnectionResource)
+	params := networkingsuite.AddressesListParams{SubnetSRN: subnet}
+	if in.InterfaceConnectionSRN != nil {
+		connection, err := parseSRN(*in.InterfaceConnectionSRN, interfaceConnectionResource)
 		if err != nil {
-			return fmt.Errorf("--interface-connection-srn: %w", err)
+			return networkingsuite.AddressesListParams{}, fmt.Errorf("--interface-connection-srn: %w", err)
 		}
-		connection = &parsed
+		params.InterfaceConnectionSRN = &connection
 	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) ([]v1.Address, error) {
-		return networkingsuite.NewAddressesOp(client).List(ctx, networkingsuite.AddressesListParams{
-			SubnetSRN:              subnet,
-			InterfaceConnectionSRN: connection,
-		})
-	})
+	return params, nil
 }
 
-type AddressReadCommand struct {
-	SRN     string `arg:"" help:"参照するアドレスの SRN。list-addresses SUBNET-SRN の出力に含まれます。"`
-	runtime Runtime
+// Call は IPv4 アドレスの一覧を取得します。
+func (AddressListInput) Call(ctx context.Context, api *v1.Client, params networkingsuite.AddressesListParams) (any, error) {
+	return outputOf(networkingsuite.NewAddressesOp(api).List(ctx, params))
 }
 
-func (c *AddressReadCommand) Run(ctx *kong.Context) error {
-	resource, err := parseSRN(c.SRN, addressResource)
-	if err != nil {
-		return err
-	}
-	return runValue(ctx, c.runtime, func(ctx context.Context, client *v1.Client) (*v1.Address, error) {
-		return networkingsuite.NewAddressesOp(client).Read(ctx, resource)
-	})
+// AddressReadInput は read-address の入力です。
+type AddressReadInput struct {
+	core.NoRequestJSON
+	SRN string `arg:"" help:"参照するアドレスの SRN。list-addresses SUBNET-SRN の出力に含まれます。"`
+}
+
+// Request は SRN を検証します。
+func (in AddressReadInput) Request() (srn.SRN, error) {
+	return parseSRN(in.SRN, addressResource)
+}
+
+// Call は IPv4 アドレスを参照します。
+func (AddressReadInput) Call(ctx context.Context, api *v1.Client, resource srn.SRN) (any, error) {
+	return outputOf(networkingsuite.NewAddressesOp(api).Read(ctx, resource))
 }

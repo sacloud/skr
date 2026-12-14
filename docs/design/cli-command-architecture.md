@@ -46,6 +46,7 @@ API コマンドのリクエストには `User-Agent: skr/v<version> (<os>/<arch
 - [ADR 0007](../adr/0007-api-request-input.md) に従い、フラグだけで有効な最小リクエストを表せる操作には名前付きフラグを追加します。複雑な入力には `--request` の JSON を残し、両者の併用はエラーにします。任意値の未指定と明示指定、更新時の省略、`null` の意味を保って SDK のリクエスト型に変換します。
 - SDK が出すエラーを呼び出し元へ返し、失敗を成功のような出力に変換しません。認証、endpoint、profile は sacloud-sdk-go の既存の仕組みを使います。
 - 定型的なコマンド登録、SDK 操作への接続、リクエスト受け渡しと出力処理は、明示的に選んだ操作の設定から Go コードを生成します。SDK の公開メソッドを自動的にすべて公開せず、操作名、フラグ、必須入力、ヘルプ、サービス固有の処理は明示します。生成物は SDK の公開シグネチャとモデルに照らして確認し、ヘルプ・入出力・エラー経路をテストします。生成物を手編集せず、SDK 更新時に対象コマンドを再生成して確認します。詳細は [ADR 0016](../adr/0016-generate-low-level-api-commands.md) に記録します。
+- 秘密情報 (パスワード、API キー、秘密鍵、Runbook など) をファイルまたは標準入力から読み込むフラグは、共有の `core.SecretFile` (`internal/core/secret_file.go`) で読み込みます。受け付ける形式 (パスまたは `-`、`@path` または `-`)、空白と改行の除去、空の内容の拒否、読み込むバイト数の上限、エラーにパスを含めるかどうかはフラグごとに異なるため、呼び出し側がフィールドで選びます。標準入力は引数で受け取り、`Call` から読み込む場合は `core.ConsoleFrom(ctx).Stdin` を、`Request` から読み込む場合は `os.Stdin` を渡します。読み込みそのもの (ファイル不在、標準入力の読み込み失敗、改行の扱い、エラーに内容を含めないこと) は `internal/core` のテストで確認し、各 package ではフラグごとの選択と読み込んだ値の検証だけを確認します。
 - コマンドヘルプには、SDK の操作、必要な入力、戻り値、リソース固有の注意点を記載します。API の意味や制約は SDK のドキュメントまたは公式マニュアルで確認できた範囲に限ります。
 
 既存の [API コマンド生成スキル](../../.agents/skills/generate-skr-api-command/SKILL.md)にある、SDK インターフェースを使うこと、コマンドヘルプをユーザーガイドとして扱うこと、sakumock で API 経路を検証することを生成後の品質基準にも適用します。
@@ -89,13 +90,15 @@ IaaS の各操作で対象ゾーンを指定します。フラグまたは JSON 
 
 `skr iaas-api product server` は sacloud-sdk-go v0.7.0 の `api/iaas.ServerPlanAPI` を使い、API route `/product/server` に対応します。設定ファイル名もコマンド階層に合わせ、`api/commands/iaas-product-server.json` とします。`product disk` は同様に `api/iaas.DiskPlanAPI` と `/product/disk` に対応し、設定は `api/commands/iaas-product-disk.json` に置きます。Find / Read の出力は低レベル API の応答モデルを JSON 化し、Find の `Total`、`From`、`Count` と `ServerPlans` / `DiskPlans` の envelope を保持します。SDK 応答モデルがゼロ値を省略するため、Find 出力は専用 envelope でゼロ値のページング情報と空配列も維持します。Find は API の `Filter`、`Sort` と対象ゾーンを JSON で受け付けます。Filter の文字列値は部分一致、配列値は OR 条件です。Sort は `"Name"` (昇順)、`"-Name"` (降順) の文字列配列で、他の IaaS リソースの find と共通の形式です (sacloud-sdk-go v0.7.0 の `search.SortKeys`)。件数と開始位置は個別フラグで指定できます。`--query` で配列を取り出す場合は `.ServerPlans | map(...)` または `.DiskPlans | map(...)` を使います。JSON は API 応答モデルを再エンコードするため、HTTP body のバイト列そのものを保存するものではありません。読み取り専用のライブ E2E は Find の結果を Read し、ID とプラン情報が一致することを確認します。クラウドリソースの作成・変更・削除は行いません。この route と出力の方針は [ADR 0053](../adr/0053-iaas-api-route-and-response-shape.md) に記録しています。詳細は [ServerPlan](../manual/tutorials/iaas-api/server-plan.md) と [DiskPlan](../manual/tutorials/iaas-api/disk-plan.md) のチュートリアルを参照してください。
 
+Product API の Find は、API の `Filter`、`Sort`、`Include`、`Exclude` を JSON のまま受け付けます。対象は `product server`、`product disk`、`product internet`、`product privatehost`、`product license` で、リクエスト型を `internal/iaas/findrequest` で共有します。対象ゾーンを指定する Find は `findrequest.ZoneRequest`、ゾーンを持たない `product license` は `findrequest.Request` を使います。各リソースの package は `FindRequest` をその型の別名として定義します。共有する処理は 2 つです。1 つは、`Filter` の数値を桁落ちさせずに読み込む JSON デコードです。もう 1 つは、API に渡す検索条件への変換です。文字列は部分一致、配列は OR 条件、キー末尾の `>=`、`<=`、`>`、`<` は比較演算子として扱います。この処理のテストは `internal/iaas/findrequest` に置き、各リソースの package では SDK の呼び出しと応答の envelope だけを確認します。検索条件を `Names` などの個別の項目に限定する Find は対象外で、各リソースの package が独自のリクエスト型を持ちます。
+
 ### API コマンドの出力形式
 
 API コマンドの結果は JSON のみで出力し、SDK が返すデータ形状とインデントを維持します。[ADR 0030](../adr/0030-remove-table-output.md) に従い、`--output` と出力形式の選択処理を廃止します。プロファイルの `cli.default_output_type` と `DefaultOutputType` は参照しません。
 
 API コマンドではグローバル `--query` に jq 式を指定できます。クエリは API の結果全体に適用し、複数の結果値は JSON として順に出力します。評価には Go 実装の gojq を使い、外部 jq バイナリには依存しません。`skr http` の生レスポンスには適用しません。グローバル `--query-raw` ([ADR 0087](../adr/0087-query-raw-flag.md)) は `--query` と同じ式を評価し、文字列の結果だけ引用符なしの生文字列で出力します (jq の `-r` に準拠)。文字列以外は `--query` と同じ JSON 出力です。`--query` と `--query-raw` は同時に指定できません。
 
-Runtime は `ValidateOutput(ctx)` と `WriteOutput(ctx, value)` を受け取ります。結果を返す操作ではクエリの構文とコンパイルを API 呼び出し前に検証します。評価に失敗した場合は途中の結果を書き込みません。表示用の E2E 一覧では `map({ID,Name})` などで必要な項目を投影し、空一覧は `[]` として確認します。後始末と安全性検証には必要な識別情報を残します。
+コマンドは共有の型 `core.Runtime` で `ValidateOutput(ctx)` と `WriteOutput(ctx, value)` を受け取り、`PrepareOutput(ctx)` と `Output(ctx, value)` を通じて呼び出します。結果を返す操作ではクエリの構文とコンパイルを API 呼び出し前に検証します。評価に失敗した場合は途中の結果を書き込みません。表示用の E2E 一覧では `map({ID,Name})` などで必要な項目を投影し、空一覧は `[]` として確認します。後始末と安全性検証には必要な識別情報を残します。
 
 `sakumock v0.9.1` に IaaS mock がないため、Switch の CLI テストでは `internal/sakumock/iaas` のインメモリ実装を使用します。この実装は SDK の `api/iaas.APICaller` を満たし、Switch の API 操作をテストします。将来 sakumock に IaaS 対応が追加された場合は、テストで使う API caller を置き換え、CLI と SDK の操作テストを維持します。
 

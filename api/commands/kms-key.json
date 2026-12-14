@@ -52,7 +52,7 @@
       "request_type": "kms.CreateParams",
       "request_by_value": true,
       "response_type": "*v1.CreateKeyResponse",
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "create-key"
     },
     {
@@ -60,6 +60,7 @@
       "help": "KMS キーの名前、説明、タグを更新します。--name が必須です。Description は指定した場合だけリクエストに含まれます。Tags は常にリクエストに含まれ、個別フラグのみでの更新では null (タグのクリア) として送信されます。タグを設定・維持する場合は --request JSON で Tags を指定してください。",
       "method": "Update",
       "request_type": "kms.UpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.Key",
       "arguments": [
@@ -122,7 +123,8 @@
           "help": "設定する状態。active (有効: 暗号化・復号可)、restricted (制限中: 復号のみ可)、suspended (一時停止中: 操作不可) のいずれか。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "v1.ChangeKeyStateRequestStatus",
       "command_name": "change-key-status"
     },
     {
@@ -173,7 +175,8 @@
           "help": "暗号化アルゴリズム。aes-256-gcm、aes-256-cbc、aes-256-kw のいずれか。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "KeyEncryptRequest",
       "command_name": "encrypt-data-with-key"
     },
     {
@@ -195,7 +198,8 @@
           "help": "encrypt-data-with-key の出力にある暗号文 (base64 テキスト)。"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "string",
       "command_name": "decrypt-data-with-key"
     }
   ],

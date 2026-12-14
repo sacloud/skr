@@ -22,10 +22,7 @@ import (
 // initSimpleMQ は手書きの高レベル simplemq コマンド群を配線します (ADR 0100)。
 func (c *cli) initSimpleMQ() {
 	c.SimpleMQ = simplemq.NewCommands(
-		simplemq.Runtime{
-			ValidateOutput: validateOutput,
-			WriteOutput:    writeOutput,
-		},
+		apiRuntime(),
 		func(queueName, apiKeyFile string) (simplemq.MessageAPI, error) {
 			return simplemqapi.NewMessageAPI(queueName, apiKeyFile, c.Trace)
 		},

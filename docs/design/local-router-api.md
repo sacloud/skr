@@ -55,7 +55,7 @@ Create では service 層が不完全な接続設定の送信を黙って省略�
 
 `internal/localrouterapi` のテストは、公開 `iaas.APICaller` を実装するテスト caller で SDK の API 操作経路を検証します。UpdateSettings のアダプターは、未指定の設定が現在値で置き換わること、空配列が一覧の消去になること、マージ結果がスイッチとインターフェースの片側だけになる入力を拒否することを確認します。フラグ経路と JSON 経路が同じリクエストになること、両方の指定が拒否されることも確認します。
 
-`internal/cli` のテストは実際の Kong コマンドパス、`--request` の秘密情報制約、ヘルプの内容を確認します。`test/e2e/local-router` は testing.T ベースのライブシナリオ ([ADR 0062](../adr/0062-e2e-testing-t-based-scenario.md)) です。
+各コマンドは、入力の型 (`CreateInput` など) と共通の実行処理 `core.Command` で構成します ([ADR 0109](../adr/0109-command-contract.md))。Create / Update / UpdateSettings の入力は `core.ProtectedRequestFlag` を埋め込み、`--request` の直接指定を拒否します。入力の型の単体テストは、値を設定して `Request` を直接呼び出し、必須項目、相互排他、`--request` の秘密情報制約、`--id` と JSON の `ID` の照合を確認します。CLI 全体を起動するテストは設けません。`test/e2e/local-router` は testing.T ベースのライブシナリオ ([ADR 0062](../adr/0062-e2e-testing-t-based-scenario.md)) です。
 
 ビルド済み CLI とプロファイルディレクトリの `skr-e2e` プロファイルを確認し、ライブ API に接続する操作を承認した場合のみ、次のコマンドを実行します。
 

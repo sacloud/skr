@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '30 23 * * *'
   workflow_dispatch:
+  # リリース PR (tagpr が作る tagpr-from-* ブランチ) でも実行します。対象の絞り込みは job の if で行います。
+  # リリース PR は Actions のトークンで作られるため自動では始まらず、PR の画面から人が実行を承認します。
+  pull_request:
+    branches:
+      - main
 permissions:
   contents: read
 env:
@@ -10,8 +15,11 @@ env:
 jobs:
   test:
     name: test
+    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'tagpr-from-')
     runs-on: ${{ matrix.os }}
     strategy:
+      # OS ごとの結果を独立に確認するため、1 つの失敗で他の OS を止めません
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest, ubuntu-24.04, ubuntu-22.04]
     steps:
@@ -27,5 +35,25 @@ jobs:
           go-version-file: 'go.mod'
 
       - name: make test
+        if: runner.os != 'Windows'
         run: |
           make test
+
+      # test/ 配下の E2E の helper とチュートリアルの検証は POSIX のシェルとファイル権限に依存するため、
+      # Windows では CLI 本体のテストだけを実行します
+      - name: go test (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          go test ./internal/... ./cmd/... -timeout=60m
+
+      # ビルドしたバイナリが起動し、プロファイルディレクトリを読めることを確認します
+      - name: Smoke test
+        shell: bash
+        run: |
+          go build -o "skr$(go env GOEXE)" ./cmd/skr
+          export SAKURA_PROFILE_DIR="$RUNNER_TEMP/skr-profiles"
+          mkdir -p "$SAKURA_PROFILE_DIR"
+          "./skr$(go env GOEXE)" version
+          "./skr$(go env GOEXE)" config list
+          "./skr$(go env GOEXE)" --help > /dev/null

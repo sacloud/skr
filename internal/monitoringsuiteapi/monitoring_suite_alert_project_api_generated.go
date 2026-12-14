@@ -8,20 +8,20 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type AlertProjectCommands struct {
-	List          AlertProjectListCommand          "cmd:\"\" name:\"list-alert-projects\" help:\"アラートプロジェクトを一覧表示します。ページングができます。\""
-	Create        AlertProjectCreateCommand        "cmd:\"\" name:\"create-alert-project\" help:\"アラートプロジェクトを作成します。\""
-	Read          AlertProjectReadCommand          "cmd:\"\" name:\"read-alert-project\" help:\"ID を指定してアラートプロジェクトを読み取ります。\""
-	Update        AlertProjectUpdateCommand        "cmd:\"\" name:\"patch-alert-project\" help:\"アラートプロジェクトを部分更新します。指定した項目だけをリクエストに含めます。\""
-	Delete        AlertProjectDeleteCommand        "cmd:\"\" name:\"delete-alert-project\" help:\"ID を指定してアラートプロジェクトを削除します。削除前に対象 ID を確認してください。\""
-	ListHistories AlertProjectListHistoriesCommand "cmd:\"\" name:\"list-alert-project-histories\" help:\"アラートプロジェクトのアラート履歴を一覧表示します。状態や重要度、発生日時で絞り込めます。\""
-	ReadHistory   AlertProjectReadHistoryCommand   "cmd:\"\" name:\"read-alert-project-history\" help:\"アラート履歴を 1 件読み取ります。\""
+	List          core.Command[AlertProjectAPI, core.NoRequest, AlertProjectListInput]                              "cmd:\"\" name:\"list-alert-projects\" help:\"アラートプロジェクトを一覧表示します。ページングができます。\""
+	Create        core.Command[AlertProjectAPI, *monitoringsuite.AlertProjectCreateParams, AlertProjectCreateInput] "cmd:\"\" name:\"create-alert-project\" help:\"アラートプロジェクトを作成します。\""
+	Read          core.Command[AlertProjectAPI, core.NoRequest, AlertProjectReadInput]                              "cmd:\"\" name:\"read-alert-project\" help:\"ID を指定してアラートプロジェクトを読み取ります。\""
+	Update        core.Command[AlertProjectAPI, *monitoringsuite.AlertProjectUpdateParams, AlertProjectUpdateInput] "cmd:\"\" name:\"patch-alert-project\" help:\"アラートプロジェクトを部分更新します。指定した項目だけをリクエストに含めます。\""
+	Delete        core.Command[AlertProjectAPI, core.NoRequest, AlertProjectDeleteInput]                            "cmd:\"\" name:\"delete-alert-project\" help:\"ID を指定してアラートプロジェクトを削除します。削除前に対象 ID を確認してください。\""
+	ListHistories core.Command[AlertProjectAPI, core.NoRequest, AlertProjectListHistoriesInput]                     "cmd:\"\" name:\"list-alert-project-histories\" help:\"アラートプロジェクトのアラート履歴を一覧表示します。状態や重要度、発生日時で絞り込めます。\""
+	ReadHistory   core.Command[AlertProjectAPI, core.NoRequest, AlertProjectReadHistoryInput]                       "cmd:\"\" name:\"read-alert-project-history\" help:\"アラート履歴を 1 件読み取ります。\""
 }
 
 type AlertProjectAPI interface {
@@ -36,254 +36,156 @@ type AlertProjectAPI interface {
 
 type AlertProjectAPIFactory func() (AlertProjectAPI, error)
 
-type AlertProjectRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewAlertProjectCommands(runtime AlertProjectRuntime, factory AlertProjectAPIFactory) AlertProjectCommands {
+func NewAlertProjectCommands(runtime core.Runtime, factory AlertProjectAPIFactory) AlertProjectCommands {
 	var commands AlertProjectCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.ListHistories.runtime = runtime
-	commands.ListHistories.factory = factory
-	commands.ReadHistory.runtime = runtime
-	commands.ReadHistory.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.ListHistories, runtime, factory)
+	core.Bind(&commands.ReadHistory, runtime, factory)
 	return commands
 }
 
-type AlertProjectListCommand struct {
-	Count   *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From    *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	factory AlertProjectAPIFactory
-	runtime AlertProjectRuntime
+// AlertProjectListInput は List の入力です。
+type AlertProjectListInput struct {
+	Count *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From  *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	core.NoRequestJSON
 }
 
-func (c *AlertProjectListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.Count, c.From)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertProjectListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type AlertProjectCreateCommand struct {
-	Request     *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Call は API を呼び出します。
+func (in AlertProjectListInput) Call(ctx context.Context, api AlertProjectAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx, in.Count, in.From)
+}
+
+// AlertProjectCreateInput は Create の入力です。
+type AlertProjectCreateInput struct {
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"必須: アラートプロジェクト名。\""
 	Description *string "name:\"description\" help:\"任意: 説明。\""
-	factory     AlertProjectAPIFactory
-	runtime     AlertProjectRuntime
 }
 
-func (c *AlertProjectCreateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertProjectCreateInput) Request() (*monitoringsuite.AlertProjectCreateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &monitoringsuite.AlertProjectCreateParams{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name == nil {
-			return fmt.Errorf("--name が必要です")
+		if in.Name == nil {
+			return nil, fmt.Errorf("--name が必要です")
 		}
-		if c.Name != nil {
-			request.Name = *c.Name
+		if in.Name != nil {
+			request.Name = *in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Create(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type AlertProjectReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"読み取るアラートプロジェクトのリソース ID。list-alert-projects の出力にある ID。\""
-	factory AlertProjectAPIFactory
-	runtime AlertProjectRuntime
+// Call は API を呼び出します。
+func (in AlertProjectCreateInput) Call(ctx context.Context, api AlertProjectAPI, request *monitoringsuite.AlertProjectCreateParams) (any, error) {
+	return api.Create(ctx, *request)
 }
 
-func (c *AlertProjectReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// AlertProjectReadInput は Read の入力です。
+type AlertProjectReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"読み取るアラートプロジェクトのリソース ID。list-alert-projects の出力にある ID。\""
+	core.NoRequestJSON
 }
 
-type AlertProjectUpdateCommand struct {
-	ID          string  "arg:\"\" name:\"id\" help:\"更新するアラートプロジェクトのリソース ID。\""
-	Request     *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertProjectReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in AlertProjectReadInput) Call(ctx context.Context, api AlertProjectAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// AlertProjectUpdateInput は Update の入力です。
+type AlertProjectUpdateInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"更新するアラートプロジェクトのリソース ID。\""
+	core.PlainRequestFlag
 	Name        *string "name:\"name\" help:\"任意: 更新後のアラートプロジェクト名。省略するとリクエストに含まれません。\""
 	Description *string "name:\"description\" help:\"任意: 更新後の説明。省略するとリクエストに含まれません。\""
-	factory     AlertProjectAPIFactory
-	runtime     AlertProjectRuntime
 }
 
-func (c *AlertProjectUpdateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertProjectUpdateInput) Request() (*monitoringsuite.AlertProjectUpdateParams, error) {
 	flagsSet := false
-	flagsSet = flagsSet || c.Name != nil
-	flagsSet = flagsSet || c.Description != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+	flagsSet = flagsSet || in.Name != nil
+	flagsSet = flagsSet || in.Description != nil
 	request := &monitoringsuite.AlertProjectUpdateParams{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
+	decoded, err := in.DecodeRequest(request, flagsSet)
+	if err != nil {
+		return nil, err
+	}
+	if !decoded {
 		if !flagsSet {
-			return fmt.Errorf("--request または個別フラグが必要です")
+			return nil, fmt.Errorf("--request または個別フラグが必要です")
 		}
-		if c.Name != nil {
-			request.Name = c.Name
+		if in.Name != nil {
+			request.Name = in.Name
 		}
-		if c.Description != nil {
-			request.Description = c.Description
+		if in.Description != nil {
+			request.Description = in.Description
 		}
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Update(context.Background(), c.ID, *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type AlertProjectDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除するアラートプロジェクトのリソース ID。\""
-	factory AlertProjectAPIFactory
-	runtime AlertProjectRuntime
+// Call は API を呼び出します。
+func (in AlertProjectUpdateInput) Call(ctx context.Context, api AlertProjectAPI, request *monitoringsuite.AlertProjectUpdateParams) (any, error) {
+	return api.Update(ctx, in.ID, *request)
 }
 
-func (c *AlertProjectDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// AlertProjectDeleteInput は Delete の入力です。
+type AlertProjectDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除するアラートプロジェクトのリソース ID。\""
+	core.NoRequestJSON
 }
 
-type AlertProjectReadHistoryCommand struct {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertProjectDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in AlertProjectDeleteInput) Call(ctx context.Context, api AlertProjectAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
+}
+
+// AlertProjectReadHistoryInput は ReadHistory の入力です。
+type AlertProjectReadHistoryInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	HistoryID uuid.UUID "arg:\"\" name:\"history-id\" help:\"読み取る履歴の UID。list-alert-project-histories の出力にある UID。\""
-	factory   AlertProjectAPIFactory
-	runtime   AlertProjectRuntime
+	core.NoRequestJSON
 }
 
-func (c *AlertProjectReadHistoryCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadHistory(context.Background(), c.ProjectID, c.HistoryID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AlertProjectReadHistoryInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in AlertProjectReadHistoryInput) Call(ctx context.Context, api AlertProjectAPI, _ core.NoRequest) (any, error) {
+	return api.ReadHistory(ctx, in.ProjectID, in.HistoryID)
 }

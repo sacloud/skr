@@ -69,7 +69,7 @@
           "help": "更新する評価ルール ID。例: server-no-public-ip"
         }
       ],
-      "handwritten": true,
+      "handwritten_input": true,
       "command_name": "update-evaluation-rule"
     }
   ],

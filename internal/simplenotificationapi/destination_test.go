@@ -17,12 +17,65 @@ package simplenotificationapi
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	simplenotification "github.com/sacloud/sacloud-sdk-go/api/simple-notification"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
+	clientconfig "github.com/sacloud/skr/internal/saclient"
 	"github.com/stretchr/testify/require"
 )
+
+// --provider-class saknoticedestination で選択した API 操作は、SDK がリクエストの検証で返すエラーにも
+// ファイルから読み込んだ Webhook URL を含めず、検証に失敗したリクエストを送信しません。
+func TestDestinationOperationDoesNotExposeFileValuesOnSDKValidationError(t *testing.T) {
+	t.Setenv("SAKURA_PROFILE_DIR", t.TempDir())
+	t.Setenv("SAKURA_ACCESS_TOKEN", "test-token")
+	t.Setenv("SAKURA_ACCESS_TOKEN_SECRET", "test-secret")
+	t.Setenv("SAKURA_TRACE_MODE", "")
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		calls++
+		http.Error(writer, "unexpected request", http.StatusInternalServerError)
+	}))
+	t.Cleanup(server.Close)
+	client, err := clientconfig.New(false)
+	require.NoError(t, err)
+	apiClient, err := simplenotification.NewClientWithAPIRootURL(client, server.URL+"/api/cloud/1.1/")
+	require.NoError(t, err)
+	api := selectCommonServiceItemOp(v1.CommonServiceItemProviderClassSaknoticedestination, apiClient)
+	require.IsType(t, destinationAdapter{}, api)
+
+	// Type に種別ではない値を指定し、SDK の検証を失敗させます
+	const webhookURL = "https://example.invalid/private-webhook-value"
+	path := filepath.Join(t.TempDir(), "request.json")
+	body := `{"CommonServiceItem":{"Name":"test","Description":"","Tags":[],"Icon":null,"Settings":{"Type":"` + webhookURL + `","Value":"webhook"}}}`
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	requestInput := "@" + path
+
+	t.Run("create", func(t *testing.T) {
+		input := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
+		input.PlainRequestFlag.Request = &requestInput
+		request, err := input.Request()
+		require.NoError(t, err)
+		_, err = input.Call(t.Context(), api, request)
+		require.ErrorContains(t, err, "通知先の作成に失敗しました")
+		require.NotContains(t, err.Error(), webhookURL)
+	})
+	t.Run("update", func(t *testing.T) {
+		input := CommonServiceItemUpdateInput{ProviderClass: "saknoticedestination", ID: "123456789012"}
+		input.PlainRequestFlag.Request = &requestInput
+		request, err := input.Request()
+		require.NoError(t, err)
+		_, err = input.Call(t.Context(), api, request)
+		require.ErrorContains(t, err, "通知先の更新に失敗しました")
+		require.NotContains(t, err.Error(), webhookURL)
+	})
+	require.Zero(t, calls, "検証に失敗したリクエストがサーバーへ送信されました")
+}
 
 func TestDestinationAdapterProtectsAllSDKErrorsAndPreservesClassification(t *testing.T) {
 	opErr := errors.New("saknoticedestination op failed")

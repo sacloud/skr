@@ -7,19 +7,19 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alecthomas/kong"
 	uuid "github.com/google/uuid"
 	monitoringsuite "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/monitoring-suite/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type NotificationRoutingCommands struct {
-	List    NotificationRoutingListCommand    "cmd:\"\" name:\"list-alert-project-notification-routings\" help:\"アラートプロジェクトの通知ルーティングを一覧表示します。通知先で絞り込めます。\""
-	Create  NotificationRoutingCreateCommand  "cmd:\"\" name:\"create-alert-project-notification-routing\" help:\"通知ルーティングを作成します。通知先 UID とアラートのラベル条件 (MatchLabels) は構造を持つため、--request JSON で指定します。\""
-	Read    NotificationRoutingReadCommand    "cmd:\"\" name:\"read-alert-project-notification-routing\" help:\"通知ルーティングを 1 件読み取ります。\""
-	Update  NotificationRoutingUpdateCommand  "cmd:\"\" name:\"patch-alert-project-notification-routing\" help:\"通知ルーティングを部分更新します。通知先 UID と MatchLabels は構造を持つため、--request JSON で指定します。\""
-	Delete  NotificationRoutingDeleteCommand  "cmd:\"\" name:\"delete-alert-project-notification-routing\" help:\"通知ルーティングを削除します。削除前に対象 ID を確認してください。\""
-	Reorder NotificationRoutingReorderCommand "cmd:\"\" name:\"reorder-alert-project-notification-routings\" help:\"通知ルーティングの評価順序を並べ替えます。--request JSON で NotificationRoutingUID と Order の配列を指定します。\""
+	List    core.Command[NotificationRoutingAPI, *monitoringsuite.NotificationRoutingsListParams, NotificationRoutingListInput]    "cmd:\"\" name:\"list-alert-project-notification-routings\" help:\"アラートプロジェクトの通知ルーティングを一覧表示します。通知先で絞り込めます。\""
+	Create  core.Command[NotificationRoutingAPI, *monitoringsuite.NotificationRoutingCreateParams, NotificationRoutingCreateInput] "cmd:\"\" name:\"create-alert-project-notification-routing\" help:\"通知ルーティングを作成します。通知先 UID とアラートのラベル条件 (MatchLabels) は構造を持つため、--request JSON で指定します。\""
+	Read    core.Command[NotificationRoutingAPI, core.NoRequest, NotificationRoutingReadInput]                                     "cmd:\"\" name:\"read-alert-project-notification-routing\" help:\"通知ルーティングを 1 件読み取ります。\""
+	Update  core.Command[NotificationRoutingAPI, *monitoringsuite.NotificationRoutingUpdateParams, NotificationRoutingUpdateInput] "cmd:\"\" name:\"patch-alert-project-notification-routing\" help:\"通知ルーティングを部分更新します。通知先 UID と MatchLabels は構造を持つため、--request JSON で指定します。\""
+	Delete  core.Command[NotificationRoutingAPI, core.NoRequest, NotificationRoutingDeleteInput]                                   "cmd:\"\" name:\"delete-alert-project-notification-routing\" help:\"通知ルーティングを削除します。削除前に対象 ID を確認してください。\""
+	Reorder core.Command[NotificationRoutingAPI, *[]v1.NotificationRoutingOrderRequest, NotificationRoutingReorderInput]           "cmd:\"\" name:\"reorder-alert-project-notification-routings\" help:\"通知ルーティングの評価順序を並べ替えます。--request JSON で NotificationRoutingUID と Order の配列を指定します。\""
 }
 
 type NotificationRoutingAPI interface {
@@ -33,243 +33,152 @@ type NotificationRoutingAPI interface {
 
 type NotificationRoutingAPIFactory func() (NotificationRoutingAPI, error)
 
-type NotificationRoutingRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewNotificationRoutingCommands(runtime NotificationRoutingRuntime, factory NotificationRoutingAPIFactory) NotificationRoutingCommands {
+func NewNotificationRoutingCommands(runtime core.Runtime, factory NotificationRoutingAPIFactory) NotificationRoutingCommands {
 	var commands NotificationRoutingCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.Reorder.runtime = runtime
-	commands.Reorder.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.Reorder, runtime, factory)
 	return commands
 }
 
-type NotificationRoutingListCommand struct {
+// NotificationRoutingListInput は List の入力です。
+type NotificationRoutingListInput struct {
 	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	Count     *int   "name:\"count\" help:\"任意: 1 回の取得件数。\""
-	From      *int   "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
-	Target    *int   "name:\"target\" help:\"任意: 通知先のリソース ID で絞り込みます。\""
-	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	core.NoRequestJSON
+	Count  *int "name:\"count\" help:\"任意: 1 回の取得件数。\""
+	From   *int "name:\"from\" help:\"任意: 取得開始位置 (0 開始)。\""
+	Target *int "name:\"target\" help:\"任意: 通知先のリソース ID で絞り込みます。\""
 }
 
-func (c *NotificationRoutingListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationRoutingListInput) Request() (*monitoringsuite.NotificationRoutingsListParams, error) {
 	request := &monitoringsuite.NotificationRoutingsListParams{}
-	if c.Count != nil {
-		request.Count = c.Count
+	if in.Count != nil {
+		request.Count = in.Count
 	}
-	if c.From != nil {
-		request.From = c.From
+	if in.From != nil {
+		request.From = in.From
 	}
-	if c.Target != nil {
-		request.Target = c.Target
+	if in.Target != nil {
+		request.Target = in.Target
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.ProjectID, *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type NotificationRoutingCreateCommand struct {
-	ProjectID string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	Request   *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+// Call は API を呼び出します。
+func (in NotificationRoutingListInput) Call(ctx context.Context, api NotificationRoutingAPI, request *monitoringsuite.NotificationRoutingsListParams) (any, error) {
+	return api.List(ctx, in.ProjectID, *request)
 }
 
-func (c *NotificationRoutingCreateCommand) Run(ctx *kong.Context) error {
+// NotificationRoutingCreateInput は Create の入力です。
+type NotificationRoutingCreateInput struct {
+	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	core.PlainRequestFlag
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationRoutingCreateInput) Request() (*monitoringsuite.NotificationRoutingCreateParams, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &monitoringsuite.NotificationRoutingCreateParams{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Create(context.Background(), c.ProjectID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type NotificationRoutingReadCommand struct {
+// Call は API を呼び出します。
+func (in NotificationRoutingCreateInput) Call(ctx context.Context, api NotificationRoutingAPI, request *monitoringsuite.NotificationRoutingCreateParams) (any, error) {
+	return api.Create(ctx, in.ProjectID, *request)
+}
+
+// NotificationRoutingReadInput は Read の入力です。
+type NotificationRoutingReadInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"読み取る通知ルーティングの UID。list-alert-project-notification-routings の出力にある UID。\""
-	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	core.NoRequestJSON
 }
 
-func (c *NotificationRoutingReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ProjectID, c.UID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationRoutingReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type NotificationRoutingUpdateCommand struct {
+// Call は API を呼び出します。
+func (in NotificationRoutingReadInput) Call(ctx context.Context, api NotificationRoutingAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ProjectID, in.UID)
+}
+
+// NotificationRoutingUpdateInput は Update の入力です。
+type NotificationRoutingUpdateInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"更新する通知ルーティングの UID。\""
-	Request   *string   "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	core.PlainRequestFlag
 }
 
-func (c *NotificationRoutingUpdateCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationRoutingUpdateInput) Request() (*monitoringsuite.NotificationRoutingUpdateParams, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &monitoringsuite.NotificationRoutingUpdateParams{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.Update(context.Background(), c.ProjectID, c.UID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type NotificationRoutingDeleteCommand struct {
+// Call は API を呼び出します。
+func (in NotificationRoutingUpdateInput) Call(ctx context.Context, api NotificationRoutingAPI, request *monitoringsuite.NotificationRoutingUpdateParams) (any, error) {
+	return api.Update(ctx, in.ProjectID, in.UID, *request)
+}
+
+// NotificationRoutingDeleteInput は Delete の入力です。
+type NotificationRoutingDeleteInput struct {
 	ProjectID string    "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
 	UID       uuid.UUID "arg:\"\" name:\"uid\" help:\"削除する通知ルーティングの UID。\""
-	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+	core.NoRequestJSON
 }
 
-func (c *NotificationRoutingDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ProjectID, c.UID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationRoutingDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type NotificationRoutingReorderCommand struct {
-	ProjectID string  "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
-	Request   *string "help:\"API リクエスト JSON を直接または @path.json で指定します。個別フラグと併用できません。\""
-	factory   NotificationRoutingAPIFactory
-	runtime   NotificationRoutingRuntime
+// Call は API を呼び出します。結果は出力しません。
+func (in NotificationRoutingDeleteInput) Call(ctx context.Context, api NotificationRoutingAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ProjectID, in.UID)
 }
 
-func (c *NotificationRoutingReorderCommand) Run(ctx *kong.Context) error {
+// NotificationRoutingReorderInput は Reorder の入力です。
+type NotificationRoutingReorderInput struct {
+	ProjectID string "arg:\"\" name:\"project-id\" help:\"アラートプロジェクトのリソース ID。\""
+	core.PlainRequestFlag
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in NotificationRoutingReorderInput) Request() (*[]v1.NotificationRoutingOrderRequest, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &[]v1.NotificationRoutingOrderRequest{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return op.Reorder(context.Background(), c.ProjectID, *request)
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
+	}
+	return request, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in NotificationRoutingReorderInput) Call(ctx context.Context, api NotificationRoutingAPI, request *[]v1.NotificationRoutingOrderRequest) (any, error) {
+	return nil, api.Reorder(ctx, in.ProjectID, *request)
 }

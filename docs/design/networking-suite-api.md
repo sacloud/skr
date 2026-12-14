@@ -23,7 +23,7 @@
 
 サブネットグループ／サブネットの Create は、名前、説明、CIDR、リージョンまたはゾーン、親グループ SRN をフラグで構成できます。Update の API 入力は `Name` と `Description` の値型フィールドであるため、フラグ経路では両方を必須にします。`--request` を指定する場合は個別フラグを併用せず、SDK のリクエスト JSON 全体を渡します。直接 JSON、`@path.json`、標準入力 `-` に対応します。
 
-SDK のリクエスト／レスポンスモデルは独自の JSON 実装を持つため、CLI はそれらの `UnmarshalJSON` と `MarshalJSON` を通して JSON を扱います。未知フィールドは SDK のモデル実装に従って無視され、`json.Unmarshal` によって末尾に別の JSON 値がある入力はエラーになります。
+SDK のリクエスト／レスポンスモデルは独自の JSON 実装を持つため、CLI はそれらの `UnmarshalJSON` と `MarshalJSON` を通して JSON を扱います。`--request` の JSON は共通の入力処理で検査し、API リクエストにないフィールドと末尾の余分なデータをエラーにします。項目名の誤りを黙って無視しないためです。`read` の出力を編集して渡す場合は `--allow-unknown-fields` で未知のフィールドを無視できます。
 
 InterfaceConnection Create は SDK のパラメーター型を通して NIC SRN、Subnet SRN、任意の Ephemeral IPv4 address を受け付けます。明示アドレスを省略した場合は SDK の入力値を省略し、自動割り当てを利用します。Address List は接続 SRN を省略可能な絞り込み条件として扱います。
 

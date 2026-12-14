@@ -398,7 +398,7 @@ operationId 機械派生に移行する際、この 2 ドメインでは spec �
 各ドメインのフェーズでは次の手順を踏みます。
 
 1. コマンド構造の変更。生成対象は `api/commands/*.json` の全 operation に `command_name` (operationId から派生した名前) を指定して、`skr <domain>-api <operation>` の形にします。手書きの `Commands` 構造体は、生成したコマンド集合を Kong の `embed` タグでドメイン直下に展開して、リソースごとのグループ階層をなくします。手書きコマンドもコマンド識別子を operation 名の派生形に変更します。
-2. 再生成と追従。`make generate-api` と `make generate-wiring` で生成コードを更新し、手書きの実装とテストを追従させます。
+2. 再生成と追従。`make generate` で生成コードを更新し、手書きの実装とテストを追従させます。
 3. E2E シナリオ (`test/e2e/<domain>-api/`) のコマンド名を更新し、既存の E2E 網羅用 `test/e2e/command-coverage/baseline.txt` の旧パスを新パスへ置き換えます。各パスの実装状況とライブ検証状況を区別し、ライブ再実行は別途行って結果を記録します。
 4. ドキュメントの更新。`docs/design/<domain>-api.md` と `docs/manual/tutorials/<domain>-api.md` のコマンド名と CLI ↔ API 対応を更新します。
 5. CI baseline (移行中は現行パスの許容表として運用) から当該ドメインのエントリを削除します。
@@ -412,7 +412,7 @@ operationId 機械派生に移行する際、この 2 ドメインでは spec �
 2. 対象ドメインが公開する操作の operation 定数一覧を Go コードとして参照し、Kong と同じ camelcase 処理で期待パスを計算します。camelcase 分割は Kong に内蔵された実装 (fatih/camelcase のコピー、Kong の camelcase.go 冒頭で由来を明記) と同じライブラリを利用します。実際のコマンド名は Kong が決定するため、期待パスとの不一致も自動的に検出します。SDK の更新で operation が改名・削除された場合はコンパイルエラーとして検出します。新規コマンドを追加するときは、対応する operation 定数を一覧に登録します。CLI に公開しない operation は一覧に登録しません。
 3. 対象ドメインごとに、末端パスの集合が期待パスの集合と一致することを検証します。余分なコマンドや未整備のコマンドも検出します。
 
-移行中に使っていた baseline (現行パスと operation 定数の対応表) は、移行完了に合わせて廃止しました。生成されたコマンドと設定の一致は、既存の再生成フロー (`make generate-api` / `make generate-wiring` とその差分検証) が担保します。
+移行中に使っていた baseline (現行パスと operation 定数の対応表) は、移行完了に合わせて廃止しました。生成されたコマンドと設定の一致は、既存の再生成フロー (`make generate` とその差分検証) が担保します。
 
 ## 影響
 

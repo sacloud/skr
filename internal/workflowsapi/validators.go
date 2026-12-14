@@ -126,7 +126,7 @@ func ValidatePatchWorkflowRequest(request *v1.PatchWorkflowReq) error {
 
 // SetPatchWorkflowTags は --tags の反復入力を API の Tags 配列に変換します。
 // 個別フラグ経路では必ず呼ばれますが、--tags を省略した場合は Tags をリクエストに含めません。
-func SetPatchWorkflowTags(c *WorkflowUpdateCommand, request *v1.PatchWorkflowReq) error {
+func SetPatchWorkflowTags(c *WorkflowUpdateInput, request *v1.PatchWorkflowReq) error {
 	if len(c.Tags) == 0 {
 		return nil
 	}

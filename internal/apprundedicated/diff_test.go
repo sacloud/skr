@@ -15,7 +15,6 @@
 package apprundedicated
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"math/rand"
@@ -100,7 +99,7 @@ func TestUnifiedDiff(t *testing.T) {
 		for i := range labels {
 			labels[i] = fmt.Sprintf("L%02d", i)
 		}
-		for i := 0; i < 200; i++ {
+		for i := range 200 {
 			local := subsetText(rng, labels)
 			remote := subsetText(rng, labels)
 			for _, context := range []int{1, 2, 3, 5} {
@@ -188,12 +187,6 @@ func TestColorizeDiff(t *testing.T) {
 	require.Contains(t, got, colorGreen+"+added"+colorReset)
 	// 文脈行は色を付けません。
 	require.Contains(t, got, " a\n")
-}
-
-func TestColorEnabledRequiresTerminal(t *testing.T) {
-	// bytes.Buffer など標準出力以外の書き込み先では色を付けません。
-	var out bytes.Buffer
-	require.False(t, colorEnabled(&out))
 }
 
 func TestDefinitionText(t *testing.T) {

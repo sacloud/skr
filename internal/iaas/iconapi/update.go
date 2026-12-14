@@ -18,70 +18,54 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alecthomas/kong"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
+	"github.com/sacloud/skr/internal/core"
 )
 
-type UpdateCommand struct {
-	Request *string   `name:"request" help:"UpdateRequest JSON を直接または @path.json で指定します。必須: ID。Name、Tags は API リクエストのフィールドです。省略した項目は空の既定値で送信します。個別フラグとは併用できません。例: --request='{\"ID\":123456789012,\"Name\":\"updated\",\"Tags\":[\"example\"]}'"`
-	ID      *int64    `name:"id" help:"必須: 更新するアイコンの ID (数値)。"`
-	Name    *string   `name:"name" help:"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。"`
-	Tags    *[]string `name:"tags" sep:"," help:"任意: タグ。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。"`
-	factory APIFactory
-	runtime Runtime
+// UpdateInput は Update の入力です。
+type UpdateInput struct {
+	core.PlainRequestFlag `set:"request_help=UpdateRequest JSON を直接または @path.json で指定します。必須: ID。Name、Tags は API リクエストのフィールドです。省略した項目は空の既定値で送信します。個別フラグとは併用できません。例: --request='{\"ID\":123456789012,\"Name\":\"updated\",\"Tags\":[\"example\"]}'"`
+	ID                    *int64    `name:"id" help:"必須: 更新するアイコンの ID (数値)。"`
+	Name                  *string   `name:"name" help:"任意: 新しい名前。未指定時は空の値を API リクエストへ送信します。"`
+	Tags                  *[]string `name:"tags" sep:"," help:"任意: タグ。カンマ区切りで指定します。未指定時は空配列を API リクエストへ送信します。"`
 }
 
-func (c *UpdateCommand) Run(ctx *kong.Context) error {
-	flagsSet := c.ID != nil || c.Name != nil || c.Tags != nil
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
+// Request は、--request の JSON または個別フラグから更新リクエストを組み立てます。
+func (in UpdateInput) Request() (*UpdateRequest, error) {
 	request := &UpdateRequest{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		if c.ID == nil {
-			return fmt.Errorf("--id が必要です (--request JSON も指定できます)")
-		}
-		request.ID = types.ID(*c.ID)
-		if c.Name != nil {
-			request.Name = c.Name
-		}
-		if c.Tags != nil {
-			tags := types.Tags(*c.Tags)
-			request.Tags = &tags
-		}
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	api, err := c.factory()
+	flagsSet := in.ID != nil || in.Name != nil || in.Tags != nil
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := api.UpdateWithContext(context.Background(), request)
+	if decoded {
+		return request, nil
+	}
+	if in.ID == nil {
+		return nil, fmt.Errorf("--id が必要です (--request JSON も指定できます)")
+	}
+	request.ID = types.ID(*in.ID)
+	if in.Name != nil {
+		request.Name = in.Name
+	}
+	if in.Tags != nil {
+		tags := types.Tags(*in.Tags)
+		request.Tags = &tags
+	}
+	return request, nil
+}
+
+// Call はアイコンを更新します。SDK の応答に ID がない場合は、リクエストの ID を補います。
+func (in UpdateInput) Call(ctx context.Context, api API, request *UpdateRequest) (any, error) {
+	result, err := api.UpdateWithContext(ctx, request)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if result == nil {
-		return fmt.Errorf("Icon update returned no result")
+		return nil, fmt.Errorf("Icon update returned no result")
 	}
 	if result.ID.IsEmpty() {
 		result.ID = request.ID
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return result, nil
 }

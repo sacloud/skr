@@ -12,7 +12,7 @@
 
 ## CLI とテストの配置
 
-生成設定は `api/commands/iaas-region.json`、生成コードは `internal/iaas/regionapi/region_api_generated.go` に置きます。SDK factory とルートコマンドは `internal/cli/iaas.go` で接続します。CLI 統合テストは `internal/cli/region_test.go`、確認フラグ付きの読み取り専用ライブ E2E とシナリオテストは `test/e2e/region/` に置きます。
+生成設定は `api/commands/iaas-region.json`、生成コードは `internal/iaas/regionapi/iaas_region_api_generated.go` に置きます。SDK factory とルートコマンドは `internal/cli/iaas.go` で接続します。find の入力の処理 (`--request` の読み込み、個別フラグとの排他) と API 呼び出しのテストは `internal/iaas/regionapi/find_test.go` に置きます。`find` は入力の型 `FindInput` を手書きにし (`handwritten_input`)、`read` は生成します。`internal/cli` の統合テストは置かず、確認フラグ付きの読み取り専用ライブ E2E とシナリオテストは `test/e2e/region/` に置きます。
 
 ## 参照
 

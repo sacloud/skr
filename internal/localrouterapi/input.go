@@ -24,7 +24,7 @@ import (
 	localrouter "github.com/sacloud/sacloud-sdk-go/service/iaas/localrouter"
 )
 
-func createRequestFromFlags(command *CreateCommand) (*localrouter.CreateRequest, error) {
+func createRequestFromFlags(command *CreateInput) (*localrouter.CreateRequest, error) {
 	request := &localrouter.CreateRequest{
 		Name: *command.Name,
 	}
@@ -58,7 +58,7 @@ func createRequestFromFlags(command *CreateCommand) (*localrouter.CreateRequest,
 	return request, nil
 }
 
-func updateRequestFromFlags(command *UpdateCommand) (*localrouter.UpdateRequest, error) {
+func updateRequestFromFlags(command *UpdateInput) (*localrouter.UpdateRequest, error) {
 	request := &localrouter.UpdateRequest{
 		ID: types.ID(*command.ID),
 	}
@@ -101,7 +101,7 @@ func updateRequestFromFlags(command *UpdateCommand) (*localrouter.UpdateRequest,
 	return request, nil
 }
 
-func updateSettingsRequestFromFlags(command *UpdateSettingsCommand) (*UpdateSettingsRequest, error) {
+func updateSettingsRequestFromFlags(command *UpdateSettingsInput) (*UpdateSettingsRequest, error) {
 	request := &UpdateSettingsRequest{
 		ID: types.ID(*command.ID),
 	}
@@ -301,7 +301,7 @@ func parseStaticRoute(input string) (*iaas.LocalRouterStaticRoute, error) {
 
 // buildMonitorLocalRouterCondition は --start と --end を解析して設定する。
 // 未指定時の既定値 (終了時刻が現在、開始時刻がその1時間前) は SDK が適用します。
-func buildMonitorLocalRouterCondition(command *MonitorLocalRouterCommand, request *localrouter.MonitorLocalRouterRequest) error {
+func buildMonitorLocalRouterCondition(command *MonitorLocalRouterInput, request *localrouter.MonitorLocalRouterRequest) error {
 	start, err := parseTime(command.Start, "--start")
 	if err != nil {
 		return err

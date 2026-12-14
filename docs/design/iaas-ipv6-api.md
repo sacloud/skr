@@ -32,7 +32,7 @@
 
 ## CLI とテストの配置
 
-生成設定は `api/commands/iaas-ipv6net.json`、`api/commands/iaas-ipv6addr.json`、`api/commands/iaas-ipaddress.json` に置きます。生成コードは `internal/iaas/ipv6netapi/`、`internal/iaas/ipv6addrapi/`、`internal/iaas/ipaddressapi/` に置きます。SDK factory とルートコマンドは `internal/cli/iaas.go`、配線は生成された `internal/cli/iaas_wiring_generated.go` ([ADR 0068](../adr/0068-generate-cli-wiring.md)) で接続します。ライブ E2E は `test/e2e/ipv6net/`、`test/e2e/ipv6addr/`、`test/e2e/ipaddress/` に置きます。
+生成設定は `api/commands/iaas-ipv6net.json`、`api/commands/iaas-ipv6addr.json`、`api/commands/iaas-ipaddress.json` に置きます。生成コードは `internal/iaas/ipv6netapi/`、`internal/iaas/ipv6addrapi/`、`internal/iaas/ipaddressapi/` に置きます。SDK factory とルートコマンドは `internal/cli/iaas.go`、配線は生成された `internal/cli/iaasapi_wiring_generated.go` ([ADR 0068](../adr/0068-generate-cli-wiring.md)) で接続します。ライブ E2E は `test/e2e/ipv6net/`、`test/e2e/ipv6addr/`、`test/e2e/ipaddress/` に置きます。
 
 ## E2E の状況
 

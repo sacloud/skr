@@ -16,15 +16,13 @@ package simplenotificationapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/simple-notification/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -69,15 +67,6 @@ func (m commonServiceItemAPIMock) ListSource(ctx context.Context) (*v1.ListNotif
 	return m.listSource(ctx)
 }
 
-func newTestRuntime(decode func(string, any) error) CommonServiceItemRuntime {
-	return CommonServiceItemRuntime{
-		DecodeRequest:                 decode,
-		ValidateOutput:                func(*kong.Context) error { return nil },
-		WriteOutput:                   func(*kong.Context, any) error { return nil },
-		SetCreateRequestProviderInput: SetCreateRequestProviderInput,
-	}
-}
-
 func TestParseProviderClassAcceptsKnownClassesOnly(t *testing.T) {
 	for _, test := range []struct {
 		value string
@@ -100,33 +89,17 @@ func TestParseProviderClassAcceptsKnownClassesOnly(t *testing.T) {
 	})
 }
 
-func TestDestinationCreateCommandSetsProviderAndPreservesSettings(t *testing.T) {
+func TestDestinationCreateInputSetsProviderAndPreservesSettings(t *testing.T) {
 	requestJSON := `{"CommonServiceItem":{"Name":"test-destination","Provider":{"Class":"saknoticegroup"},"Settings":{"Type":"email","Value":"example@example.test"}}}`
 	requestFile := filepath.Join(t.TempDir(), "destination.json")
 	require.NoError(t, os.WriteFile(requestFile, []byte(requestJSON), 0o600))
 	requestInput := "@" + requestFile
-	var gotRequest v1.PostCommonServiceItemRequest
-	var output any
-	runtime := newTestRuntime(DecodeRequest)
-	runtime.WriteOutput = func(_ *kong.Context, value any) error {
-		output = value
-		return nil
-	}
-	command := CommonServiceItemCreateCommand{
-		ProviderClass: "saknoticedestination",
-		Request:       &requestInput,
-		runtime:       runtime,
-		factory: func(string) (CommonServiceItemAPI, error) {
-			return commonServiceItemAPIMock{
-				create: func(ctx context.Context, request v1.PostCommonServiceItemRequest) (*v1.CreateCommonServiceItemCreated, error) {
-					require.NotNil(t, ctx, "Create received a nil context")
-					gotRequest = request
-					return &v1.CreateCommonServiceItemCreated{}, nil
-				},
-			}, nil
-		},
-	}
-	require.NoError(t, command.Run(&kong.Context{}))
+	input := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
+	input.PlainRequestFlag.Request = &requestInput
+
+	gotRequest, err := input.Request()
+
+	require.NoError(t, err)
 	require.Equal(t, v1.PostCommonServiceItemRequestCommonServiceItemProviderClassSaknoticedestination, gotRequest.CommonServiceItem.Provider.Class)
 	require.Equal(t, v1.PostCommonServiceItemRequestCommonServiceItemServiceClassCloudSaknoticedestination2, gotRequest.CommonServiceItem.ServiceClass)
 	require.Equal(t, "", gotRequest.CommonServiceItem.Description, "omitted Description should be filled with the default")
@@ -136,19 +109,16 @@ func TestDestinationCreateCommandSetsProviderAndPreservesSettings(t *testing.T) 
 	require.True(t, ok, "Settings is not a destination settings variant")
 	require.Equal(t, v1.CommonServiceItemDestinationSettingsTypeEmail, settings.Type)
 	require.Equal(t, "example@example.test", settings.Value)
-	require.IsType(t, &v1.CreateCommonServiceItemCreated{}, output, "output should be a create response")
 }
 
 func TestCreateCommandRejectsInlineDestinationRequest(t *testing.T) {
 	input := `{"CommonServiceItem":{"Name":"test"}}`
-	command := CommonServiceItemCreateCommand{
-		ProviderClass: "saknoticedestination",
-		Request:       &input,
-		runtime:       newTestRuntime(DecodeRequest),
-	}
-	err := command.Run(&kong.Context{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "@path.json")
+	command := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
+	command.PlainRequestFlag.Request = &input
+
+	_, err := command.Request()
+
+	require.ErrorContains(t, err, "@path.json")
 }
 
 func TestSendMessageFlagAndJSONInputs(t *testing.T) {
@@ -164,29 +134,21 @@ func TestSendMessageFlagAndJSONInputs(t *testing.T) {
 		{name: "JSON", request: &requestJSON},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			input := CommonServiceItemSendMessageInput{ID: "group-123", Message: test.flag}
+			input.PlainRequestFlag.Request = test.request
+			request, err := input.Request()
+			require.NoError(t, err)
+			require.Equal(t, message, request.Message)
+
 			called := false
-			command := CommonServiceItemSendMessageCommand{
-				ID:      "group-123",
-				Request: test.request,
-				Message: test.flag,
-				runtime: CommonServiceItemRuntime{
-					DecodeRequest: func(input string, destination any) error {
-						return json.Unmarshal([]byte(input), destination)
-					},
-					ValidateOutput: func(*kong.Context) error { return nil },
-					WriteOutput:    func(*kong.Context, any) error { return nil },
-				},
-				factory: func(string) (CommonServiceItemAPI, error) {
-					return commonServiceItemAPIMock{sendMessage: func(ctx context.Context, id string, request v1.SendNotificationRequest) (*v1.SendNotificationResponse, error) {
-						called = true
-						require.NotNil(t, ctx)
-						require.Equal(t, "group-123", id)
-						require.Equal(t, message, request.Message)
-						return &v1.SendNotificationResponse{IsOk: true}, nil
-					}}, nil
-				},
-			}
-			require.NoError(t, command.Run(&kong.Context{}))
+			api := commonServiceItemAPIMock{sendMessage: func(ctx context.Context, id string, request v1.SendNotificationRequest) (*v1.SendNotificationResponse, error) {
+				called = true
+				require.Equal(t, "group-123", id)
+				require.Equal(t, message, request.Message)
+				return &v1.SendNotificationResponse{IsOk: true}, nil
+			}}
+			_, err = input.Call(t.Context(), api, request)
+			require.NoError(t, err)
 			require.True(t, called, "SendMessage was not called")
 		})
 	}
@@ -206,10 +168,10 @@ func TestSendMessageRejectsMissingOrMixedInput(t *testing.T) {
 		{name: "mixed input", request: &requestJSON, message: &flag, want: "--request と個別フラグは併用できません"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			command := CommonServiceItemSendMessageCommand{Request: test.request, Message: test.message}
-			err := command.Run(&kong.Context{})
-			require.Error(t, err)
-			require.Contains(t, err.Error(), test.want)
+			input := CommonServiceItemSendMessageInput{Message: test.message}
+			input.PlainRequestFlag.Request = test.request
+			_, err := input.Request()
+			require.ErrorContains(t, err, test.want)
 		})
 	}
 }
@@ -217,69 +179,45 @@ func TestSendMessageRejectsMissingOrMixedInput(t *testing.T) {
 func TestResourceSpecificCommandsRejectOpsWithoutSupport(t *testing.T) {
 	unsupported := unsupportedCommonServiceItemOp{}
 	for _, test := range []struct {
-		name    string
-		command func() error
-		want    string
+		name string
+		call func() error
+		want string
 	}{
 		{
 			name: "read status",
-			command: func() error {
-				command := CommonServiceItemReadStatusCommand{
-					ID:      "id",
-					runtime: newTestRuntime(nil),
-					factory: func(string) (CommonServiceItemAPI, error) { return unsupported, nil },
-				}
-				return command.Run(&kong.Context{})
+			call: func() error {
+				_, err := CommonServiceItemReadStatusInput{ID: "id"}.Call(t.Context(), unsupported, core.NoRequest{})
+				return err
 			},
 			want: "ステータスの確認は通知先",
 		},
 		{
 			name: "send message",
-			command: func() error {
-				message := "test"
-				command := CommonServiceItemSendMessageCommand{
-					ID:      "id",
-					Message: &message,
-					runtime: newTestRuntime(nil),
-					factory: func(string) (CommonServiceItemAPI, error) { return unsupported, nil },
-				}
-				return command.Run(&kong.Context{})
+			call: func() error {
+				_, err := CommonServiceItemSendMessageInput{ID: "id"}.Call(t.Context(), unsupported, &v1.SendNotificationRequest{Message: "test"})
+				return err
 			},
 			want: "メッセージの送信は通知先グループ",
 		},
 		{
 			name: "reorder",
-			command: func() error {
-				requestJSON := `{"Orders":[{"PriorityRank":2,"RoutingID":"123456789013"}]}`
-				command := CommonServiceItemReorderCommand{
-					Request: &requestJSON,
-					runtime: CommonServiceItemRuntime{
-						DecodeRequest:  func(input string, destination any) error { return json.Unmarshal([]byte(input), destination) },
-						ValidateOutput: func(*kong.Context) error { return nil },
-						WriteOutput:    func(*kong.Context, any) error { return nil },
-					},
-					factory: func(string) (CommonServiceItemAPI, error) { return unsupported, nil },
-				}
-				return command.Run(&kong.Context{})
+			call: func() error {
+				_, err := CommonServiceItemReorderInput{}.Call(t.Context(), unsupported, &v1.ReorderNotificationRoutingRequest{})
+				return err
 			},
 			want: "順序の変更はルーティング設定",
 		},
 		{
 			name: "list source",
-			command: func() error {
-				command := CommonServiceItemListSourceCommand{
-					runtime: newTestRuntime(nil),
-					factory: func(string) (CommonServiceItemAPI, error) { return unsupported, nil },
-				}
-				return command.Run(&kong.Context{})
+			call: func() error {
+				_, err := CommonServiceItemListSourceInput{}.Call(t.Context(), unsupported, core.NoRequest{})
+				return err
 			},
 			want: "通知元の一覧はルーティング設定",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := test.command()
-			require.Error(t, err)
-			require.Contains(t, err.Error(), test.want)
+			require.ErrorContains(t, test.call(), test.want)
 		})
 	}
 }
@@ -288,69 +226,30 @@ func TestResourceSpecificCommandsCallOps(t *testing.T) {
 	statusCalled := false
 	reorderCalled := false
 	sourceCalled := false
-	factory := func(string) (CommonServiceItemAPI, error) {
-		return commonServiceItemAPIMock{
-			readStatus: func(ctx context.Context, id string) (*v1.CheckDestinationStatusResponse, error) {
-				statusCalled = true
-				require.Equal(t, "destination-id", id)
-				return &v1.CheckDestinationStatusResponse{}, nil
-			},
-			reorder: func(ctx context.Context, request v1.ReorderNotificationRoutingRequest) (*v1.ReorderNotificationRoutingAccepted, error) {
-				reorderCalled = true
-				return &v1.ReorderNotificationRoutingAccepted{}, nil
-			},
-			listSource: func(ctx context.Context) (*v1.ListNotificationSourcesResponse, error) {
-				sourceCalled = true
-				return &v1.ListNotificationSourcesResponse{}, nil
-			},
-		}, nil
+	api := commonServiceItemAPIMock{
+		readStatus: func(ctx context.Context, id string) (*v1.CheckDestinationStatusResponse, error) {
+			statusCalled = true
+			require.Equal(t, "destination-id", id)
+			return &v1.CheckDestinationStatusResponse{}, nil
+		},
+		reorder: func(ctx context.Context, request v1.ReorderNotificationRoutingRequest) (*v1.ReorderNotificationRoutingAccepted, error) {
+			reorderCalled = true
+			return &v1.ReorderNotificationRoutingAccepted{}, nil
+		},
+		listSource: func(ctx context.Context) (*v1.ListNotificationSourcesResponse, error) {
+			sourceCalled = true
+			return &v1.ListNotificationSourcesResponse{}, nil
+		},
 	}
-	decodeRuntime := CommonServiceItemRuntime{
-		DecodeRequest:  func(input string, destination any) error { return json.Unmarshal([]byte(input), destination) },
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput:    func(*kong.Context, any) error { return nil },
-	}
-	requestJSON := `{"Orders":[{"PriorityRank":2,"RoutingID":"123456789013"},{"PriorityRank":1,"RoutingID":"123456789012"}]}`
-	readStatus := CommonServiceItemReadStatusCommand{ID: "destination-id", runtime: decodeRuntime, factory: factory}
-	reorder := CommonServiceItemReorderCommand{Request: &requestJSON, runtime: decodeRuntime, factory: factory}
-	listSource := CommonServiceItemListSourceCommand{runtime: decodeRuntime, factory: factory}
-	require.NoError(t, readStatus.Run(&kong.Context{}))
-	require.NoError(t, reorder.Run(&kong.Context{}))
-	require.NoError(t, listSource.Run(&kong.Context{}))
+	_, err := CommonServiceItemReadStatusInput{ID: "destination-id"}.Call(t.Context(), api, core.NoRequest{})
+	require.NoError(t, err)
+	_, err = CommonServiceItemReorderInput{}.Call(t.Context(), api, &v1.ReorderNotificationRoutingRequest{})
+	require.NoError(t, err)
+	_, err = CommonServiceItemListSourceInput{}.Call(t.Context(), api, core.NoRequest{})
+	require.NoError(t, err)
 	require.True(t, statusCalled, "ReadStatus was not called")
 	require.True(t, reorderCalled, "Reorder was not called")
 	require.True(t, sourceCalled, "ListSource was not called")
-}
-
-func TestCreateCommandPropagatesDecodeAndAPIErrors(t *testing.T) {
-	requestJSON := `{"CommonServiceItem":{"Name":"test","Description":"","Tags":[],"Icon":null,"Provider":{"Class":"saknoticedestination"},"ServiceClass":"cloud/saknoticedestination/2","Settings":{"Type":"email","Value":"example@example.test"}}}`
-	requestFile := filepath.Join(t.TempDir(), "destination.json")
-	require.NoError(t, os.WriteFile(requestFile, []byte(requestJSON), 0o600))
-	requestInput := "@" + requestFile
-	wantErr := errors.New("provider API failed")
-	command := CommonServiceItemCreateCommand{
-		ProviderClass: "saknoticedestination",
-		Request:       &requestInput,
-		runtime: CommonServiceItemRuntime{
-			DecodeRequest:  func(string, any) error { return errors.New("decode failed") },
-			ValidateOutput: func(*kong.Context) error { return nil },
-			WriteOutput:    func(*kong.Context, any) error { return nil },
-			SetCreateRequestProviderInput: func(*CommonServiceItemCreateCommand, string) (string, error) {
-				return requestJSON, nil
-			},
-		},
-	}
-	err := command.Run(&kong.Context{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "decode failed")
-
-	command.runtime.DecodeRequest = DecodeRequest
-	command.factory = func(string) (CommonServiceItemAPI, error) {
-		return commonServiceItemAPIMock{create: func(context.Context, v1.PostCommonServiceItemRequest) (*v1.CreateCommonServiceItemCreated, error) {
-			return nil, wantErr
-		}}, nil
-	}
-	require.ErrorIs(t, command.Run(&kong.Context{}), wantErr)
 }
 
 func TestDestinationUpdateRequiresFileForSettings(t *testing.T) {
@@ -380,20 +279,11 @@ func TestDestinationUpdateRequiresFileForSettings(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			command := CommonServiceItemUpdateCommand{
-				ProviderClass: "saknoticedestination",
-				ID:            "123456789012",
-				Request:       &test.input,
-				runtime:       newTestRuntime(DecodeRequest),
-				factory: func(string) (CommonServiceItemAPI, error) {
-					return commonServiceItemAPIMock{update: func(ctx context.Context, id string, request v1.PutCommonServiceItemRequest) (*v1.UpdateCommonServiceItemOK, error) {
-						require.Equal(t, "123456789012", id)
-						require.Equal(t, "destination", request.CommonServiceItem.Name)
-						return &v1.UpdateCommonServiceItemOK{}, nil
-					}}, nil
-				},
-			}
-			err := command.Run(&kong.Context{})
+			command := CommonServiceItemUpdateInput{ProviderClass: "saknoticedestination", ID: "123456789012"}
+			command.PlainRequestFlag.Request = &test.input
+
+			request, err := command.Request()
+
 			if test.wantError {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), test.wantMessage)
@@ -401,6 +291,7 @@ func TestDestinationUpdateRequiresFileForSettings(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+			require.Equal(t, "destination", request.CommonServiceItem.Name)
 		})
 	}
 }
@@ -411,46 +302,32 @@ func TestDestinationUpdateProtectsDecodeErrorsAndPreservesCause(t *testing.T) {
 	// メタデータ更新の入力にはメールアドレスや Webhook URL が含まれないため、
 	// デコードエラーはそのまま返します。
 	input := `{"CommonServiceItem":{"Name":123}}`
-	command := CommonServiceItemUpdateCommand{
-		ProviderClass: "saknoticedestination",
-		ID:            "123456789012",
-		Request:       &input,
-		runtime:       newTestRuntime(DecodeRequest),
-	}
-	err := command.Run(&kong.Context{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "decode request JSON")
+	command := CommonServiceItemUpdateInput{ProviderClass: "saknoticedestination", ID: "123456789012"}
+	command.PlainRequestFlag.Request = &input
+	_, err := command.Request()
+	require.ErrorContains(t, err, "decode request JSON")
 
 	// Settings を含むファイル入力のデコードエラーは、入力値を含まないメッセージへ変換します。
 	settingsInput := `{"CommonServiceItem":{"Name":"destination","Settings":{"Type":"webhook","Value":"https://example.test/secret"}}}`
 	settingsFile := filepath.Join(t.TempDir(), "destination.json")
 	require.NoError(t, os.WriteFile(settingsFile, []byte(settingsInput), 0o600))
 	fileInput := "@" + settingsFile
-	command.Request = &fileInput
-	err = command.Run(&kong.Context{})
+	command.PlainRequestFlag.Request = &fileInput
+	_, err = command.Request()
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "https://", "error must not contain request values")
 	require.Contains(t, err.Error(), "通知先リクエストを読み込めません")
 	require.NotNil(t, errors.Unwrap(err), "decode error cause should be preserved")
 }
 
-func TestUpdateCommandPassesInputThrough(t *testing.T) {
+func TestUpdateInputPassesRequestThrough(t *testing.T) {
 	input := `{"CommonServiceItem":{"Name":"updated-group","Description":"kept description","Tags":["kept-tag"],"Icon":null,"Settings":{"Destinations":["123456789012"]}}}`
-	var gotRequest v1.PutCommonServiceItemRequest
-	command := CommonServiceItemUpdateCommand{
-		ProviderClass: "saknoticegroup",
-		ID:            "123456789013",
-		Request:       &input,
-		runtime:       newTestRuntime(DecodeRequest),
-		factory: func(string) (CommonServiceItemAPI, error) {
-			return commonServiceItemAPIMock{update: func(ctx context.Context, id string, request v1.PutCommonServiceItemRequest) (*v1.UpdateCommonServiceItemOK, error) {
-				require.Equal(t, "123456789013", id)
-				gotRequest = request
-				return &v1.UpdateCommonServiceItemOK{}, nil
-			}}, nil
-		},
-	}
-	require.NoError(t, command.Run(&kong.Context{}))
+	command := CommonServiceItemUpdateInput{ProviderClass: "saknoticegroup", ID: "123456789013"}
+	command.PlainRequestFlag.Request = &input
+
+	gotRequest, err := command.Request()
+
+	require.NoError(t, err)
 	require.Equal(t, "updated-group", gotRequest.CommonServiceItem.Name)
 	require.Equal(t, []string{"kept-tag"}, gotRequest.CommonServiceItem.Tags)
 	require.True(t, gotRequest.CommonServiceItem.Icon.IsNull())
@@ -467,16 +344,10 @@ func TestCreateCommandSupportsFileAndPreservesFields(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(input), 0o600))
 	fileInput := "@" + path
 
-	var request v1.PostCommonServiceItemRequest
-	command := CommonServiceItemCreateCommand{
-		ProviderClass: "saknoticegroup",
-		Request:       &fileInput,
-		runtime:       newTestRuntime(DecodeRequest),
-	}
-	// デコード結果を確認するため、変換後の入力を同じ経路でデコードします。
-	adjusted, err := SetCreateRequestProviderInput(&command, fileInput)
+	command := CommonServiceItemCreateInput{ProviderClass: "saknoticegroup"}
+	command.PlainRequestFlag.Request = &fileInput
+	request, err := command.Request()
 	require.NoError(t, err)
-	require.NoError(t, DecodeRequest(adjusted, &request))
 	item := request.CommonServiceItem
 	require.Equal(t, "test-group", item.Name)
 	require.Equal(t, "kept description", item.Description)
@@ -504,83 +375,80 @@ func TestCreateCommandInputErrors(t *testing.T) {
 		{name: "unknown provider class", providerClass: "unknown", input: `{}`, want: "--provider-class"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			command := CommonServiceItemCreateCommand{
-				ProviderClass: test.providerClass,
-				Request:       &test.input,
-				runtime:       newTestRuntime(DecodeRequest),
-			}
-			err := command.Run(&kong.Context{})
-			require.Error(t, err)
-			require.Contains(t, err.Error(), test.want)
+			command := CommonServiceItemCreateInput{ProviderClass: test.providerClass}
+			command.PlainRequestFlag.Request = &test.input
+
+			_, err := command.Request()
+
+			require.ErrorContains(t, err, test.want)
 		})
 	}
 }
 
-func TestReadStatusCommandReportsMissingFactory(t *testing.T) {
-	command := CommonServiceItemReadStatusCommand{ID: "id", runtime: newTestRuntime(nil)}
-	err := command.Run(&kong.Context{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "API クライアントが設定されていません")
-}
-
 func TestReorderCommandRequiresRequest(t *testing.T) {
-	command := CommonServiceItemReorderCommand{runtime: newTestRuntime(nil)}
-	err := command.Run(&kong.Context{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "--request が必要です")
+	_, err := CommonServiceItemReorderInput{}.Request()
+	require.ErrorContains(t, err, "--request が必要です")
 }
 
-func TestWriteOutputIsConfigured(t *testing.T) {
-	command := CommonServiceItemListSourceCommand{
-		factory: func(string) (CommonServiceItemAPI, error) {
-			return commonServiceItemAPIMock{listSource: func(context.Context) (*v1.ListNotificationSourcesResponse, error) {
-				return &v1.ListNotificationSourcesResponse{}, nil
-			}}, nil
-		},
-	}
-	err := command.Run(&kong.Context{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "API 出力処理が設定されていません")
-}
-
-func TestDecodeRequestDispatchesDestinationProtection(t *testing.T) {
-	data, err := json.Marshal(map[string]any{
-		"CommonServiceItem": map[string]any{
-			"Name":     "test",
-			"Provider": map[string]any{"Class": "saknoticedestination"},
-			// 不正な型でデコードエラーを起こし、エラー保護の適用を確認します。
-			"Settings": []string{"unexpected"},
-		},
-	})
-	require.NoError(t, err)
-	err = DecodeRequest(string(data), &v1.PostCommonServiceItemRequest{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "通知先リクエストを読み込めません")
-
-	data, err = json.Marshal(map[string]any{
-		"CommonServiceItem": map[string]any{
-			"Name":     "test",
-			"Provider": map[string]any{"Class": "saknoticegroup"},
-			"Settings": []string{"unexpected"},
-		},
-	})
-	require.NoError(t, err)
-	err = DecodeRequest(string(data), &v1.PostCommonServiceItemRequest{})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "decode request JSON")
-}
-
-func TestRequestInputReadsFileAndStdin(t *testing.T) {
+func TestCreateInputProtectsDestinationDecodeErrors(t *testing.T) {
+	// 不正な型でデコードエラーを起こし、通知先だけエラーを入力値を含まないメッセージへ変換することを確認します。
+	const body = `{"CommonServiceItem":{"Name":"test","Settings":["https://example.test/secret"]}}`
 	path := filepath.Join(t.TempDir(), "request.json")
-	require.NoError(t, os.WriteFile(path, []byte(`{"CommonServiceItem":{"Name":"file"}}`), 0o600))
-	data, err := requestInput("@" + path)
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	fileInput := "@" + path
+
+	destination := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
+	destination.PlainRequestFlag.Request = &fileInput
+	_, err := destination.Request()
+	require.ErrorContains(t, err, "通知先リクエストを読み込めません")
+	require.NotContains(t, err.Error(), "https://")
+	require.NotNil(t, errors.Unwrap(err), "decode error cause should be preserved")
+
+	group := CommonServiceItemCreateInput{ProviderClass: "saknoticegroup"}
+	group.PlainRequestFlag.Request = &fileInput
+	_, err = group.Request()
+	require.ErrorContains(t, err, "decode request JSON")
+}
+
+func TestDestinationInputsReportUnknownFieldsByName(t *testing.T) {
+	// API リクエストにないフィールドのエラーは、名前だけを含むため通知先でも変換せず、回避方法を案内します。
+	const webhookURL = "https://example.test/secret"
+	body := `{"CommonServiceItem":{"Name":"destination","Description":"","Tags":[],"Icon":null,"Settings":{"Type":"webhook","Value":"` + webhookURL + `"},"Unknown":"x"}}`
+	path := filepath.Join(t.TempDir(), "request.json")
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	fileInput := "@" + path
+
+	create := CommonServiceItemCreateInput{ProviderClass: "saknoticedestination"}
+	create.PlainRequestFlag.Request = &fileInput
+	_, err := create.Request()
+	require.ErrorContains(t, err, "CommonServiceItem.Unknown")
+	require.ErrorContains(t, err, "--allow-unknown-fields")
+	require.NotContains(t, err.Error(), webhookURL)
+
+	update := CommonServiceItemUpdateInput{ProviderClass: "saknoticedestination", ID: "123456789012"}
+	update.PlainRequestFlag.Request = &fileInput
+	_, err = update.Request()
+	require.ErrorContains(t, err, "CommonServiceItem.Unknown")
+	require.NotContains(t, err.Error(), webhookURL)
+
+	update.AllowUnknownFields = true
+	request, err := update.Request()
 	require.NoError(t, err)
-	require.Contains(t, string(data), "file")
+	require.Equal(t, "destination", request.CommonServiceItem.Name)
+}
 
-	_, err = requestInput("@" + filepath.Join(t.TempDir(), "missing.json"))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "read request file")
+func TestCreateInputReportsUnknownFieldInsideProvider(t *testing.T) {
+	// Provider の Class を --provider-class で上書きしても、他の未知の項目は検査の対象に残します。
+	body := `{"CommonServiceItem":{"Name":"group","Description":"","Tags":[],"Icon":null,"Settings":{"Destinations":[]},"Provider":{"Class":"saknoticegroup","Extra":"x"}}}`
+	create := CommonServiceItemCreateInput{ProviderClass: "saknoticegroup"}
+	create.PlainRequestFlag.Request = &body
+	_, err := create.Request()
+	require.ErrorContains(t, err, "--allow-unknown-fields")
+}
 
-	_, err = requestInput(fmt.Sprintf("@%s/..\x00", t.TempDir()))
-	require.Error(t, err)
+func TestResourceSpecificInputsFixProviderClass(t *testing.T) {
+	require.Equal(t, string(v1.CommonServiceItemProviderClassSaknoticedestination), CommonServiceItemReadStatusInput{}.FactoryArguments())
+	require.Equal(t, string(v1.CommonServiceItemProviderClassSaknoticegroup), CommonServiceItemSendMessageInput{}.FactoryArguments())
+	require.Equal(t, string(v1.CommonServiceItemProviderClassSaknoticerouting), CommonServiceItemReorderInput{}.FactoryArguments())
+	require.Equal(t, string(v1.CommonServiceItemProviderClassSaknoticerouting), CommonServiceItemListSourceInput{}.FactoryArguments())
 }

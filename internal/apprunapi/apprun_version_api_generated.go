@@ -5,17 +5,16 @@ package apprunapi
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/apprun/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type VersionCommands struct {
-	List   VersionListCommand   "cmd:\"\" name:\"list-application-versions\" help:\"アプリケーションのバージョン一覧を取得します。\""
-	Read   VersionReadCommand   "cmd:\"\" name:\"read-application-version\" help:\"アプリケーションのバージョン詳細を取得します。\""
-	Delete VersionDeleteCommand "cmd:\"\" name:\"delete-application-version\" help:\"アプリケーションのバージョンを削除します。最新バージョン、トラフィックの宛先に指定したバージョン、最後の1件は削除できません。\""
-	Status VersionStatusCommand "cmd:\"\" name:\"read-application-version-status\" help:\"アプリケーションのバージョンステータスを取得します。\""
+	List   core.Command[VersionAPI, *v1.ListApplicationVersionsParams, VersionListInput] "cmd:\"\" name:\"list-application-versions\" help:\"アプリケーションのバージョン一覧を取得します。\""
+	Read   core.Command[VersionAPI, core.NoRequest, VersionReadInput]                    "cmd:\"\" name:\"read-application-version\" help:\"アプリケーションのバージョン詳細を取得します。\""
+	Delete core.Command[VersionAPI, core.NoRequest, VersionDeleteInput]                  "cmd:\"\" name:\"delete-application-version\" help:\"アプリケーションのバージョンを削除します。最新バージョン、トラフィックの宛先に指定したバージョン、最後の1件は削除できません。\""
+	Status core.Command[VersionAPI, core.NoRequest, VersionStatusInput]                  "cmd:\"\" name:\"read-application-version-status\" help:\"アプリケーションのバージョンステータスを取得します。\""
 }
 
 type VersionAPI interface {
@@ -27,155 +26,102 @@ type VersionAPI interface {
 
 type VersionAPIFactory func() (VersionAPI, error)
 
-type VersionRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewVersionCommands(runtime VersionRuntime, factory VersionAPIFactory) VersionCommands {
+func NewVersionCommands(runtime core.Runtime, factory VersionAPIFactory) VersionCommands {
 	var commands VersionCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.Status.runtime = runtime
-	commands.Status.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.Status, runtime, factory)
 	return commands
 }
 
-type VersionListCommand struct {
-	ApplicationID string  "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
-	PageNum       *int    "name:\"page-num\" help:\"取得するページ番号。\""
-	PageSize      *int    "name:\"page-size\" help:\"1ページあたりの項目数。\""
-	SortField     *string "name:\"sort-field\" help:\"並び替えに使うフィールド名。\""
-	SortOrder     *string "name:\"sort-order\" help:\"並び順。asc または desc。\""
-	factory       VersionAPIFactory
-	runtime       VersionRuntime
+// VersionListInput は List の入力です。
+type VersionListInput struct {
+	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
+	core.NoRequestJSON
+	PageNum   *int    "name:\"page-num\" help:\"取得するページ番号。\""
+	PageSize  *int    "name:\"page-size\" help:\"1ページあたりの項目数。\""
+	SortField *string "name:\"sort-field\" help:\"並び替えに使うフィールド名。\""
+	SortOrder *string "name:\"sort-order\" help:\"並び順。asc または desc。\""
 }
 
-func (c *VersionListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in VersionListInput) Request() (*v1.ListApplicationVersionsParams, error) {
 	request := &v1.ListApplicationVersionsParams{}
-	if c.PageNum != nil {
-		value := v1.NewOptInt(*c.PageNum)
+	if in.PageNum != nil {
+		value := v1.NewOptInt(*in.PageNum)
 		request.PageNum = value
 	}
-	if c.PageSize != nil {
-		value := v1.NewOptInt(*c.PageSize)
+	if in.PageSize != nil {
+		value := v1.NewOptInt(*in.PageSize)
 		request.PageSize = value
 	}
-	if c.SortField != nil {
-		value := v1.NewOptString(*c.SortField)
+	if in.SortField != nil {
+		value := v1.NewOptString(*in.SortField)
 		request.SortField = value
 	}
-	if c.SortOrder != nil {
-		value := NewOptVersionSortOrder(*c.SortOrder)
+	if in.SortOrder != nil {
+		value := NewOptVersionSortOrder(*in.SortOrder)
 		request.SortOrder = value
 	}
 	if err := ValidateVersionListRequest(request); err != nil {
-		return err
+		return nil, err
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), c.ApplicationID, request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type VersionReadCommand struct {
+// Call は API を呼び出します。
+func (in VersionListInput) Call(ctx context.Context, api VersionAPI, request *v1.ListApplicationVersionsParams) (any, error) {
+	return api.List(ctx, in.ApplicationID, request)
+}
+
+// VersionReadInput は Read の入力です。
+type VersionReadInput struct {
 	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
 	VersionID     string "name:\"version-id\" help:\"取得するバージョン ID。\" required:\"\""
-	factory       VersionAPIFactory
-	runtime       VersionRuntime
+	core.NoRequestJSON
 }
 
-func (c *VersionReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ApplicationID, c.VersionID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in VersionReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type VersionDeleteCommand struct {
+// Call は API を呼び出します。
+func (in VersionReadInput) Call(ctx context.Context, api VersionAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ApplicationID, in.VersionID)
+}
+
+// VersionDeleteInput は Delete の入力です。
+type VersionDeleteInput struct {
 	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
 	VersionID     string "name:\"version-id\" help:\"削除するバージョン ID。\" required:\"\""
-	factory       VersionAPIFactory
-	runtime       VersionRuntime
+	core.NoRequestJSON
 }
 
-func (c *VersionDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ApplicationID, c.VersionID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in VersionDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type VersionStatusCommand struct {
+// Call は API を呼び出します。結果は出力しません。
+func (in VersionDeleteInput) Call(ctx context.Context, api VersionAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ApplicationID, in.VersionID)
+}
+
+// VersionStatusInput は Status の入力です。
+type VersionStatusInput struct {
 	ApplicationID string "name:\"application-id\" help:\"対象アプリケーション ID。\" required:\"\""
 	VersionID     string "name:\"version-id\" help:\"対象バージョン ID。\" required:\"\""
-	factory       VersionAPIFactory
-	runtime       VersionRuntime
+	core.NoRequestJSON
 }
 
-func (c *VersionStatusCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadStatus(context.Background(), c.ApplicationID, c.VersionID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in VersionStatusInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。
+func (in VersionStatusInput) Call(ctx context.Context, api VersionAPI, _ core.NoRequest) (any, error) {
+	return api.ReadStatus(ctx, in.ApplicationID, in.VersionID)
 }

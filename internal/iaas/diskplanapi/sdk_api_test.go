@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSDKAPIFindUsesLowLevelOperationAndPreservesResponse(t *testing.T) {
@@ -110,3 +111,38 @@ func (caller *apiCaller) Do(_ context.Context, method, uri string, body any) ([]
 }
 
 var _ iaas.APICaller = (*apiCaller)(nil)
+
+// 検索結果が空のときも、応答のエンベロープと空の配列を保ちます。
+// 配列が null になると、--query で配列を前提にした式が失敗します。
+func TestSDKAPIFindKeepsEmptyArrayForEmptyResult(t *testing.T) {
+	for _, response := range []string{
+		`{"Total":0,"From":0,"Count":0,"DiskPlans":[]}`,
+		`{"Total":0,"From":0,"Count":0}`,
+	} {
+		caller := &apiCaller{response: []byte(response)}
+		result, err := NewSDKAPI(caller).FindWithContext(context.Background(), &FindRequest{Zone: "test-zone"})
+		require.NoError(t, err)
+		require.NotNil(t, result.DiskPlans)
+		data, err := json.Marshal(result)
+		require.NoError(t, err)
+		require.JSONEq(t, `{"Total":0,"From":0,"Count":0,"DiskPlans":[]}`, string(data))
+	}
+}
+
+func TestSDKAPIFindReturnsAPIError(t *testing.T) {
+	wantErr := errors.New("DiskPlan Find failure")
+	result, err := NewSDKAPI(&apiCaller{err: wantErr}).FindWithContext(context.Background(), &FindRequest{Zone: "test-zone"})
+	require.ErrorIs(t, err, wantErr)
+	require.Nil(t, result)
+}
+
+func TestSDKAPIReadUsesLowLevelOperation(t *testing.T) {
+	caller := &apiCaller{response: []byte(`{"DiskPlan":{"ID":"17","Name":"test-plan"}}`)}
+	plan, err := NewSDKAPI(caller).ReadWithContext(context.Background(), &ReadRequest{Zone: "test-zone", ID: 17})
+	require.NoError(t, err)
+	require.EqualValues(t, 17, plan.ID)
+	require.Equal(t, "test-plan", plan.Name)
+	require.Len(t, caller.calls, 1)
+	require.Equal(t, "GET", caller.calls[0].method)
+	require.True(t, strings.HasSuffix(caller.calls[0].uri, "/api/cloud/1.1/product/disk/17"), "request URI = %q", caller.calls[0].uri)
+}

@@ -5,18 +5,17 @@ package securitycontrolapi
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/security-control/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type AutomatedActionCommands struct {
-	List   AutomatedActionListCommand   "cmd:\"\" name:\"list-automated-actions\" help:\"自動アクションの一覧を取得します。--page-size、--next、--prev でページングできます。\""
-	Read   AutomatedActionReadCommand   "cmd:\"\" name:\"read-automated-action\" help:\"自動アクション ID を指定してアクション設定を読み取ります。automatedActionId、name、action、executionCondition、isEnabled を出力します。\""
-	Create AutomatedActionCreateCommand "cmd:\"\" name:\"create-automated-action\" help:\"自動アクションを作成します。--request または個別フラグで入力します。アクションの実行先は simpleNotification (--notification-group-id) または workflows (--workflow-id) のどちらか一方で選択します。個別フラグでは name、execution-condition、is-enabled、service-principal-id が必須です。作成可能なアクション数は read-activation の automatedActionLimit で確認できます。\""
-	Update AutomatedActionUpdateCommand "cmd:\"\" name:\"update-automated-action\" help:\"自動アクション ID を指定してアクション設定を置き換えます。--request または個別フラグで入力します。name、action、executionCondition、isEnabled は自動アクション全体を置き換えるため、維持したい項目は参照結果から再指定してください。\""
-	Delete AutomatedActionDeleteCommand "cmd:\"\" name:\"delete-automated-action\" help:\"自動アクション ID を指定してアクションを削除します。削除前に対象 ID を確認してください。\""
+	List   core.Command[AutomatedActionAPI, *v1.ListAutomatedActionsParams, AutomatedActionListInput] "cmd:\"\" name:\"list-automated-actions\" help:\"自動アクションの一覧を取得します。--page-size、--next、--prev でページングできます。\""
+	Read   core.Command[AutomatedActionAPI, core.NoRequest, AutomatedActionReadInput]                 "cmd:\"\" name:\"read-automated-action\" help:\"自動アクション ID を指定してアクション設定を読み取ります。automatedActionId、name、action、executionCondition、isEnabled を出力します。\""
+	Create core.Command[AutomatedActionAPI, *v1.AutomatedActionInput, AutomatedActionCreateInput]     "cmd:\"\" name:\"create-automated-action\" help:\"自動アクションを作成します。--request または個別フラグで入力します。アクションの実行先は simpleNotification (--notification-group-id) または workflows (--workflow-id) のどちらか一方で選択します。個別フラグでは name、execution-condition、is-enabled、service-principal-id が必須です。作成可能なアクション数は read-activation の automatedActionLimit で確認できます。\""
+	Update core.Command[AutomatedActionAPI, *v1.AutomatedActionInput, AutomatedActionUpdateInput]     "cmd:\"\" name:\"update-automated-action\" help:\"自動アクション ID を指定してアクション設定を置き換えます。--request または個別フラグで入力します。name、action、executionCondition、isEnabled は自動アクション全体を置き換えるため、維持したい項目は参照結果から再指定してください。\""
+	Delete core.Command[AutomatedActionAPI, core.NoRequest, AutomatedActionDeleteInput]               "cmd:\"\" name:\"delete-automated-action\" help:\"自動アクション ID を指定してアクションを削除します。削除前に対象 ID を確認してください。\""
 }
 
 type AutomatedActionAPI interface {
@@ -29,115 +28,75 @@ type AutomatedActionAPI interface {
 
 type AutomatedActionAPIFactory func() (AutomatedActionAPI, error)
 
-type AutomatedActionRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewAutomatedActionCommands(runtime AutomatedActionRuntime, factory AutomatedActionAPIFactory) AutomatedActionCommands {
+func NewAutomatedActionCommands(runtime core.Runtime, factory AutomatedActionAPIFactory) AutomatedActionCommands {
 	var commands AutomatedActionCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
 	return commands
 }
 
-type AutomatedActionListCommand struct {
+// AutomatedActionListInput は List の入力です。
+type AutomatedActionListInput struct {
+	core.NoRequestJSON
 	PageSize *int    "name:\"page-size\" help:\"任意: 1 ページの取得件数。\""
 	Next     *string "name:\"next\" help:\"任意: 前回の list 出力の nextPageToken。次ページを取得します。\""
 	Prev     *string "name:\"prev\" help:\"任意: 前回の list 出力の prevPageToken。前ページを取得します。\""
-	factory  AutomatedActionAPIFactory
-	runtime  AutomatedActionRuntime
 }
 
-func (c *AutomatedActionListCommand) Run(ctx *kong.Context) error {
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AutomatedActionListInput) Request() (*v1.ListAutomatedActionsParams, error) {
 	request := &v1.ListAutomatedActionsParams{}
-	if c.PageSize != nil {
-		value := v1.NewOptInt(*c.PageSize)
+	if in.PageSize != nil {
+		value := v1.NewOptInt(*in.PageSize)
 		request.PageSize = value
 	}
-	if c.Next != nil {
-		value := v1.NewOptString(*c.Next)
+	if in.Next != nil {
+		value := v1.NewOptString(*in.Next)
 		request.Next = value
 	}
-	if c.Prev != nil {
-		value := v1.NewOptString(*c.Prev)
+	if in.Prev != nil {
+		value := v1.NewOptString(*in.Prev)
 		request.Prev = value
 	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background(), *request)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type AutomatedActionReadCommand struct {
-	ID      string "arg:\"\" name:\"action-id\" help:\"参照する自動アクション ID。list-automated-actions の出力にある automatedActionId。\""
-	factory AutomatedActionAPIFactory
-	runtime AutomatedActionRuntime
+// Call は API を呼び出します。
+func (in AutomatedActionListInput) Call(ctx context.Context, api AutomatedActionAPI, request *v1.ListAutomatedActionsParams) (any, error) {
+	return api.List(ctx, *request)
 }
 
-func (c *AutomatedActionReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// AutomatedActionReadInput は Read の入力です。
+type AutomatedActionReadInput struct {
+	ID string "arg:\"\" name:\"action-id\" help:\"参照する自動アクション ID。list-automated-actions の出力にある automatedActionId。\""
+	core.NoRequestJSON
 }
 
-type AutomatedActionDeleteCommand struct {
-	ID      string "arg:\"\" name:\"action-id\" help:\"削除する自動アクション ID。list-automated-actions の出力にある automatedActionId。\""
-	factory AutomatedActionAPIFactory
-	runtime AutomatedActionRuntime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AutomatedActionReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *AutomatedActionDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// Call は API を呼び出します。
+func (in AutomatedActionReadInput) Call(ctx context.Context, api AutomatedActionAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
+}
+
+// AutomatedActionDeleteInput は Delete の入力です。
+type AutomatedActionDeleteInput struct {
+	ID string "arg:\"\" name:\"action-id\" help:\"削除する自動アクション ID。list-automated-actions の出力にある automatedActionId。\""
+	core.NoRequestJSON
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in AutomatedActionDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in AutomatedActionDeleteInput) Call(ctx context.Context, api AutomatedActionAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }

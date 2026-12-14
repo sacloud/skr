@@ -30,7 +30,7 @@
 
 ## 検証
 
-`internal/containerregistryapi` の SDK caller test は公開 `iaas.APICaller` を通じて SDK の Container Registry API 操作とレスポンス変換を検証します。`internal/cli` のテストは実際の Kong コマンドパス、JSON の厳密なデコード、パスワードファイル、出力および入力エラーを確認します。`test/e2e/container-registry-api` は testing.T ベースのライブシナリオ ([ADR 0062](../adr/0062-e2e-testing-t-based-scenario.md)) で、ユニークなレジストリ・ユーザーを作成して照合し、今回作成した対象だけを削除します。
+`internal/containerregistryapi` のテストは、入力の型の `Request` (入力の検証と API リクエストの組み立て) と `Call` (API 呼び出し) を fake API で直接確認します。パスワードファイルの読み込みと、秘密情報を含まないエラーもこの package で確認します。SDK の caller test は公開 `iaas.APICaller` を通じて SDK の Container Registry API 操作とレスポンス変換を検証します。JSON の厳密なデコードは `internal/core` のテストで確認し、`internal/cli` には container-registry-api 専用のテストを置きません。`test/e2e/container-registry-api` は testing.T ベースのライブシナリオ ([ADR 0062](../adr/0062-e2e-testing-t-based-scenario.md)) で、ユニークなレジストリ・ユーザーを作成して照合し、今回作成した対象だけを削除します。
 
 ビルド済み CLI とプロファイルディレクトリの `skr-e2e` プロファイルを確認し、ライブ API に接続する操作を承認した場合のみ、次のコマンドを実行します。
 

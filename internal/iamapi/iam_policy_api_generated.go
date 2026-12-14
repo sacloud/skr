@@ -7,17 +7,17 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alecthomas/kong"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type PolicyCommands struct {
-	ReadOrganization   PolicyReadOrganizationCommand   "cmd:\"\" name:\"read-organization-iam-policy\" help:\"組織の IAM ポリシーバインディング（ロールとプリンシパルの割り当て）を一覧表示します。\""
-	UpdateOrganization PolicyUpdateOrganizationCommand "cmd:\"\" name:\"update-organization-iam-policy\" help:\"組織の IAM ポリシーバインディングを置き換えます。現在の割り当て全体を --request に JSON 配列で指定します。read-organization-iam-policy の出力を基に編集してください。\""
-	ReadProject        PolicyReadProjectCommand        "cmd:\"\" name:\"read-project-iam-policy\" help:\"指定したプロジェクトの IAM ポリシーバインディング（ロールとプリンシパルの割り当て）を一覧表示します。\""
-	UpdateProject      PolicyUpdateProjectCommand      "cmd:\"\" name:\"update-project-iam-policy\" help:\"指定したプロジェクトの IAM ポリシーバインディングを置き換えます。現在の割り当て全体を --request に JSON 配列で指定します。read-project-iam-policy の出力を基に編集してください。\""
-	ReadFolder         PolicyReadFolderCommand         "cmd:\"\" name:\"read-folder-iam-policy\" help:\"指定したフォルダの IAM ポリシーバインディング（ロールとプリンシパルの割り当て）を一覧表示します。\""
-	UpdateFolder       PolicyUpdateFolderCommand       "cmd:\"\" name:\"update-folder-iam-policy\" help:\"指定したフォルダの IAM ポリシーバインディングを置き換えます。現在の割り当て全体を --request に JSON 配列で指定します。read-folder-iam-policy の出力を基に編集してください。\""
+	ReadOrganization   core.Command[PolicyAPI, core.NoRequest, PolicyReadOrganizationInput]    "cmd:\"\" name:\"read-organization-iam-policy\" help:\"組織の IAM ポリシーバインディング（ロールとプリンシパルの割り当て）を一覧表示します。\""
+	UpdateOrganization core.Command[PolicyAPI, *[]v1.IamPolicy, PolicyUpdateOrganizationInput] "cmd:\"\" name:\"update-organization-iam-policy\" help:\"組織の IAM ポリシーバインディングを置き換えます。現在の割り当て全体を --request に JSON 配列で指定します。read-organization-iam-policy の出力を基に編集してください。\""
+	ReadProject        core.Command[PolicyAPI, core.NoRequest, PolicyReadProjectInput]         "cmd:\"\" name:\"read-project-iam-policy\" help:\"指定したプロジェクトの IAM ポリシーバインディング（ロールとプリンシパルの割り当て）を一覧表示します。\""
+	UpdateProject      core.Command[PolicyAPI, *[]v1.IamPolicy, PolicyUpdateProjectInput]      "cmd:\"\" name:\"update-project-iam-policy\" help:\"指定したプロジェクトの IAM ポリシーバインディングを置き換えます。現在の割り当て全体を --request に JSON 配列で指定します。read-project-iam-policy の出力を基に編集してください。\""
+	ReadFolder         core.Command[PolicyAPI, core.NoRequest, PolicyReadFolderInput]          "cmd:\"\" name:\"read-folder-iam-policy\" help:\"指定したフォルダの IAM ポリシーバインディング（ロールとプリンシパルの割り当て）を一覧表示します。\""
+	UpdateFolder       core.Command[PolicyAPI, *[]v1.IamPolicy, PolicyUpdateFolderInput]       "cmd:\"\" name:\"update-folder-iam-policy\" help:\"指定したフォルダの IAM ポリシーバインディングを置き換えます。現在の割り当て全体を --request に JSON 配列で指定します。read-folder-iam-policy の出力を基に編集してください。\""
 }
 
 type PolicyAPI interface {
@@ -31,251 +31,134 @@ type PolicyAPI interface {
 
 type PolicyAPIFactory func() (PolicyAPI, error)
 
-type PolicyRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewPolicyCommands(runtime PolicyRuntime, factory PolicyAPIFactory) PolicyCommands {
+func NewPolicyCommands(runtime core.Runtime, factory PolicyAPIFactory) PolicyCommands {
 	var commands PolicyCommands
-	commands.ReadOrganization.runtime = runtime
-	commands.ReadOrganization.factory = factory
-	commands.UpdateOrganization.runtime = runtime
-	commands.UpdateOrganization.factory = factory
-	commands.ReadProject.runtime = runtime
-	commands.ReadProject.factory = factory
-	commands.UpdateProject.runtime = runtime
-	commands.UpdateProject.factory = factory
-	commands.ReadFolder.runtime = runtime
-	commands.ReadFolder.factory = factory
-	commands.UpdateFolder.runtime = runtime
-	commands.UpdateFolder.factory = factory
+	core.Bind(&commands.ReadOrganization, runtime, factory)
+	core.Bind(&commands.UpdateOrganization, runtime, factory)
+	core.Bind(&commands.ReadProject, runtime, factory)
+	core.Bind(&commands.UpdateProject, runtime, factory)
+	core.Bind(&commands.ReadFolder, runtime, factory)
+	core.Bind(&commands.UpdateFolder, runtime, factory)
 	return commands
 }
 
-type PolicyReadOrganizationCommand struct {
-	factory PolicyAPIFactory
-	runtime PolicyRuntime
+// PolicyReadOrganizationInput は ReadOrganization の入力です。
+type PolicyReadOrganizationInput struct {
+	core.NoRequestJSON
 }
 
-func (c *PolicyReadOrganizationCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadOrganizationPolicy(context.Background())
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PolicyReadOrganizationInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type PolicyUpdateOrganizationCommand struct {
-	Request *string "help:\"現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
-	factory PolicyAPIFactory
-	runtime PolicyRuntime
+// Call は API を呼び出します。
+func (in PolicyReadOrganizationInput) Call(ctx context.Context, api PolicyAPI, _ core.NoRequest) (any, error) {
+	return api.ReadOrganizationPolicy(ctx)
 }
 
-func (c *PolicyUpdateOrganizationCommand) Run(ctx *kong.Context) error {
+// PolicyUpdateOrganizationInput は UpdateOrganization の入力です。
+type PolicyUpdateOrganizationInput struct {
+	core.PlainRequestFlag "set:\"request_help=現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PolicyUpdateOrganizationInput) Request() (*[]v1.IamPolicy, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &[]v1.IamPolicy{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.UpdateOrganizationPolicy(context.Background(), *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type PolicyReadProjectCommand struct {
+// Call は API を呼び出します。
+func (in PolicyUpdateOrganizationInput) Call(ctx context.Context, api PolicyAPI, request *[]v1.IamPolicy) (any, error) {
+	return api.UpdateOrganizationPolicy(ctx, *request)
+}
+
+// PolicyReadProjectInput は ReadProject の入力です。
+type PolicyReadProjectInput struct {
 	ProjectID int "arg:\"\" name:\"project-id\" help:\"対象のプロジェクト ID。\""
-	factory   PolicyAPIFactory
-	runtime   PolicyRuntime
+	core.NoRequestJSON
 }
 
-func (c *PolicyReadProjectCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadProjectPolicy(context.Background(), c.ProjectID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PolicyReadProjectInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type PolicyUpdateProjectCommand struct {
-	ProjectID int     "arg:\"\" name:\"project-id\" help:\"対象のプロジェクト ID。\""
-	Request   *string "help:\"現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
-	factory   PolicyAPIFactory
-	runtime   PolicyRuntime
+// Call は API を呼び出します。
+func (in PolicyReadProjectInput) Call(ctx context.Context, api PolicyAPI, _ core.NoRequest) (any, error) {
+	return api.ReadProjectPolicy(ctx, in.ProjectID)
 }
 
-func (c *PolicyUpdateProjectCommand) Run(ctx *kong.Context) error {
+// PolicyUpdateProjectInput は UpdateProject の入力です。
+type PolicyUpdateProjectInput struct {
+	ProjectID             int "arg:\"\" name:\"project-id\" help:\"対象のプロジェクト ID。\""
+	core.PlainRequestFlag "set:\"request_help=現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PolicyUpdateProjectInput) Request() (*[]v1.IamPolicy, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &[]v1.IamPolicy{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.UpdateProjectPolicy(context.Background(), c.ProjectID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
 }
 
-type PolicyReadFolderCommand struct {
+// Call は API を呼び出します。
+func (in PolicyUpdateProjectInput) Call(ctx context.Context, api PolicyAPI, request *[]v1.IamPolicy) (any, error) {
+	return api.UpdateProjectPolicy(ctx, in.ProjectID, *request)
+}
+
+// PolicyReadFolderInput は ReadFolder の入力です。
+type PolicyReadFolderInput struct {
 	FolderID int "arg:\"\" name:\"folder-id\" help:\"対象のフォルダ ID。\""
-	factory  PolicyAPIFactory
-	runtime  PolicyRuntime
+	core.NoRequestJSON
 }
 
-func (c *PolicyReadFolderCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.ReadFolderPolicy(context.Background(), c.FolderID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PolicyReadFolderInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type PolicyUpdateFolderCommand struct {
-	FolderID int     "arg:\"\" name:\"folder-id\" help:\"対象のフォルダ ID。\""
-	Request  *string "help:\"現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
-	factory  PolicyAPIFactory
-	runtime  PolicyRuntime
+// Call は API を呼び出します。
+func (in PolicyReadFolderInput) Call(ctx context.Context, api PolicyAPI, _ core.NoRequest) (any, error) {
+	return api.ReadFolderPolicy(ctx, in.FolderID)
 }
 
-func (c *PolicyUpdateFolderCommand) Run(ctx *kong.Context) error {
+// PolicyUpdateFolderInput は UpdateFolder の入力です。
+type PolicyUpdateFolderInput struct {
+	FolderID              int "arg:\"\" name:\"folder-id\" help:\"対象のフォルダ ID。\""
+	core.PlainRequestFlag "set:\"request_help=現在の割り当ての JSON 配列を直接または @path.json で指定します。各要素は role と principals を持ち、role は type（preset）と id（IAM ロール ID）、principals は type（user など）と id（数値）を指定します。例: --request '[{\\\"role\\\":{\\\"type\\\":\\\"preset\\\",\\\"id\\\":\\\"IAM-ROLE-ID\\\"},\\\"principals\\\":[{\\\"type\\\":\\\"user\\\",\\\"id\\\":123}]}]'\""
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in PolicyUpdateFolderInput) Request() (*[]v1.IamPolicy, error) {
 	flagsSet := false
-	if c.Request != nil && flagsSet {
-		return fmt.Errorf("--request と個別フラグは併用できません")
-	}
 	request := &[]v1.IamPolicy{}
-	if c.Request != nil {
-		if c.runtime.DecodeRequest == nil {
-			return fmt.Errorf("API リクエスト処理が設定されていません")
-		}
-		if err := c.runtime.DecodeRequest(*c.Request, request); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("--request が必要です")
-	}
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
+	decoded, err := in.DecodeRequest(request, flagsSet)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	result, err := op.UpdateFolderPolicy(context.Background(), c.FolderID, *request)
-	if err != nil {
-		return err
+	if !decoded {
+		return nil, fmt.Errorf("--request が必要です")
 	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+	return request, nil
+}
+
+// Call は API を呼び出します。
+func (in PolicyUpdateFolderInput) Call(ctx context.Context, api PolicyAPI, request *[]v1.IamPolicy) (any, error) {
+	return api.UpdateFolderPolicy(ctx, in.FolderID, *request)
 }

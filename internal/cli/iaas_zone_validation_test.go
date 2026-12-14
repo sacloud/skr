@@ -15,15 +15,12 @@
 package cli
 
 import (
-	"bytes"
-	"errors"
 	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/sacloud/skr/internal/apigen"
-	"github.com/sacloud/skr/internal/iaas/serverapi"
 )
 
 // TestIaaSCommonZoneValidation は、単一ゾーンを対象とする IaaS の生成操作すべてで、
@@ -52,35 +49,13 @@ func TestIaaSCommonZoneValidation(t *testing.T) {
 		config, err := apigen.DecodeConfig(data, apigen.ModeIaaS)
 		require.NoError(t, err, "decode %s config", resource.name)
 		for _, operation := range config.Operations {
-			if operation.Handwritten {
+			// handwritten_input の操作は入力の型の Request でゾーンを検証し、その単体テストで確認します。
+			if operation.HandwrittenInput {
 				continue
 			}
 			if !operation.ValidateZone {
 				require.Fail(t, "common zone validation is not enabled", "%s %s", resource.name, operation.Name)
 			}
 		}
-	}
-}
-
-func TestServerBootCommonZoneValidation(t *testing.T) {
-	for _, zone := range []string{"", "all"} {
-		t.Run(zone, func(t *testing.T) {
-			commandLine := newCLI()
-			factoryCalled := false
-			commandLine.IaaSAPI.Server = serverapi.NewCommands(serverapi.Runtime{}, func() (serverapi.API, error) {
-				factoryCalled = true
-				return nil, errors.New("unexpected API setup")
-			})
-			var stdout, stderr bytes.Buffer
-			code := runCLI([]string{"iaas-api", "server", "boot", "--zone", zone, "--id", "123"}, &stdout, &stderr, commandLine)
-			want := "Zone が必要です"
-			if zone == "all" {
-				want = `Zone に "all"`
-			}
-			require.Equal(t, 1, code, "boot should fail with a zone error")
-			require.Empty(t, stdout, "boot zone error should not write output")
-			require.Contains(t, stderr.String(), want, "boot zone error %q", stderr.String())
-			require.False(t, factoryCalled, "the API factory should not be called before zone validation")
-		})
 	}
 }

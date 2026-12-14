@@ -46,6 +46,5 @@
     }
   ],
   "wiring_target": "IAMAPI.IAMRole",
-  "sdk_factory": "iamapi.NewIAMRoleAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewIAMRoleAPI"
 }

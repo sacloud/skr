@@ -17,6 +17,7 @@
 package conventions
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -110,6 +111,125 @@ func TestDomainPackagesDoNotImportCLI(t *testing.T) {
 	}
 	slices.Sort(violations)
 	require.Empty(t, violations, "internal/cli に依存できるのは internal/cli 自身と cmd/、test/ だけです")
+}
+
+// TestKongIsImportedOnlyByCLILayer は、kong を import するのが internal/core と internal/cli だけで
+// あることを確認する。kong は CLI のインターフェースなので、コマンドの package はテストを含めて
+// 依存しない。入力の型は構造体タグでフラグを宣言し、テストは Request と Call を直接呼び出す。
+func TestKongIsImportedOnlyByCLILayer(t *testing.T) {
+	var violations []string
+	checked := 0
+	fset := token.NewFileSet()
+	// 特定のディレクトリに限らず、リポジトリのすべての Go ファイルを対象にする
+	for _, path := range repositoryFiles(t) {
+		if !strings.HasSuffix(path, ".go") {
+			continue
+		}
+		checked++
+		if strings.HasPrefix(path, "internal/core/") || strings.HasPrefix(path, "internal/cli/") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, filepath.Join(repoRoot, path), nil, parser.ImportsOnly)
+		require.NoError(t, err)
+		for _, spec := range file.Imports {
+			importPath, err := strconv.Unquote(spec.Path.Value)
+			require.NoError(t, err)
+			if importPath == "github.com/alecthomas/kong" {
+				violations = append(violations, path)
+			}
+		}
+	}
+	require.NotZero(t, checked)
+	slices.Sort(violations)
+	require.Empty(t, violations, "kong を import できるのは internal/core と internal/cli だけです。テストは Request と Call を直接呼び出してください")
+}
+
+// TestCommandsDoNotDefineRun は、コマンドごとの Run を手書きしていないことを確認する。
+// コマンドは入力の型と共通の実行処理 core.Command で構成し、kong から呼ばれる Run を持つのは
+// core.Command だけにする。入力の型は Request と Call を実装し、kong を使わずにテストできる。
+func TestCommandsDoNotDefineRun(t *testing.T) {
+	var violations []string
+	for _, dir := range []string{"internal", "cmd"} {
+		err := filepath.WalkDir(filepath.Join(repoRoot, dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			rel, err := filepath.Rel(repoRoot, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			if rel == "internal/core/command.go" {
+				return nil
+			}
+			file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			for _, decl := range file.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok || fn.Recv == nil || fn.Name.Name != "Run" {
+					continue
+				}
+				// kong は引数のない Run も呼び出すため、引数に関係なく検出する
+				violations = append(violations, rel)
+			}
+			return nil
+		})
+		require.NoError(t, err)
+	}
+	slices.Sort(violations)
+	require.Empty(t, violations, "コマンドごとの Run は書かず、入力の型と core.Command で構成します")
+}
+
+// TestCommandsDoNotReadOSStdin は、internal/core 以外が os.Stdin を直接参照していないことを確認する。
+// 標準入力は core.Stdin から読み込む。core.Stdin は、最後まで読み込んだあとの読み込みを
+// エラーにするため、複数の項目に - (標準入力) を指定した誤りを検出できる。
+// 子プロセスへ標準入力をそのまま引き継ぐ箇所だけを例外にする。
+func TestCommandsDoNotReadOSStdin(t *testing.T) {
+	allowed := map[string]bool{
+		"internal/secretmanager/exec_other.go": true,
+	}
+	var violations []string
+	for _, dir := range []string{"internal", "cmd"} {
+		err := filepath.WalkDir(filepath.Join(repoRoot, dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			rel, err := filepath.Rel(repoRoot, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			if strings.HasPrefix(rel, "internal/core/") || allowed[rel] {
+				return nil
+			}
+			file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			ast.Inspect(file, func(node ast.Node) bool {
+				selector, ok := node.(*ast.SelectorExpr)
+				if !ok || selector.Sel.Name != "Stdin" {
+					return true
+				}
+				if pkg, ok := selector.X.(*ast.Ident); ok && pkg.Name == "os" {
+					violations = append(violations, rel)
+				}
+				return true
+			})
+			return nil
+		})
+		require.NoError(t, err)
+	}
+	slices.Sort(violations)
+	require.Empty(t, violations, "標準入力は os.Stdin ではなく core.Stdin から読み込みます")
 }
 
 // TestE2ELayout は、E2E の配置と命名を確認する。ディレクトリ名は kebab-case、

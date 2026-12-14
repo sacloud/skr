@@ -312,21 +312,21 @@ func TestCreateWithContextPropagatesAPIErrors(t *testing.T) {
 func TestTransformCreateRequestValidatesIPAddresses(t *testing.T) {
 	t.Run("single ipv4", func(t *testing.T) {
 		request := &CreateRequest{}
-		command := &CreateCommand{IPAddresses: []string{"192.168.0.11"}}
+		command := &CreateInput{IPAddresses: []string{"192.168.0.11"}}
 		require.NoError(t, TransformCreateRequest(command, request))
 		require.Equal(t, []string{"192.168.0.11"}, request.IPAddresses)
 	})
 
 	t.Run("two ipv4 addresses", func(t *testing.T) {
 		request := &CreateRequest{}
-		command := &CreateCommand{IPAddresses: []string{"192.168.0.11", "192.168.0.12"}}
+		command := &CreateInput{IPAddresses: []string{"192.168.0.11", "192.168.0.12"}}
 		require.NoError(t, TransformCreateRequest(command, request))
 		require.Equal(t, []string{"192.168.0.11", "192.168.0.12"}, request.IPAddresses)
 	})
 
 	t.Run("missing ip address", func(t *testing.T) {
 		request := &CreateRequest{}
-		command := &CreateCommand{}
+		command := &CreateInput{}
 		err := TransformCreateRequest(command, request)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "--ip-address が必要です")
@@ -334,7 +334,7 @@ func TestTransformCreateRequestValidatesIPAddresses(t *testing.T) {
 
 	t.Run("three ip addresses", func(t *testing.T) {
 		request := &CreateRequest{}
-		command := &CreateCommand{IPAddresses: []string{"192.168.0.11", "192.168.0.12", "192.168.0.13"}}
+		command := &CreateInput{IPAddresses: []string{"192.168.0.11", "192.168.0.12", "192.168.0.13"}}
 		err := TransformCreateRequest(command, request)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "--ip-address は2個まで指定できます")
@@ -342,7 +342,7 @@ func TestTransformCreateRequestValidatesIPAddresses(t *testing.T) {
 
 	t.Run("ipv6 address", func(t *testing.T) {
 		request := &CreateRequest{}
-		command := &CreateCommand{IPAddresses: []string{"2001:db8::1"}}
+		command := &CreateInput{IPAddresses: []string{"2001:db8::1"}}
 		err := TransformCreateRequest(command, request)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "IPv4 アドレスで指定してください")
@@ -350,7 +350,7 @@ func TestTransformCreateRequestValidatesIPAddresses(t *testing.T) {
 
 	t.Run("not an address", func(t *testing.T) {
 		request := &CreateRequest{}
-		command := &CreateCommand{IPAddresses: []string{"not-an-ip"}}
+		command := &CreateInput{IPAddresses: []string{"not-an-ip"}}
 		err := TransformCreateRequest(command, request)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "IPv4 アドレスで指定してください")

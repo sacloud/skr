@@ -62,38 +62,8 @@
       "method": "Create",
       "request_type": "project.CreateParams",
       "request_by_value": true,
-      "request_help": "プロジェクトコード、名前、説明を含む JSON。直接指定するか @path.json で読み込みます。コード、名前、説明は必須です。",
       "response_type": "*v1.Project",
-      "flags": [
-        {
-          "name": "code",
-          "field": "Code",
-          "type": "string",
-          "help": "必須: プロジェクトコード。",
-          "required": true
-        },
-        {
-          "name": "name",
-          "field": "Name",
-          "type": "string",
-          "help": "必須: プロジェクト名。",
-          "required": true
-        },
-        {
-          "name": "description",
-          "field": "Description",
-          "type": "string",
-          "help": "必須: プロジェクトの説明。",
-          "required": true
-        },
-        {
-          "name": "parent-folder-id",
-          "field": "ParentFolderID",
-          "type": "int",
-          "help": "任意: 親フォルダ ID。",
-          "pointer": true
-        }
-      ],
+      "handwritten_input": true,
       "command_name": "create-project"
     },
     {
@@ -182,6 +152,5 @@
     }
   ],
   "wiring_target": "IAMAPI.Project",
-  "sdk_factory": "iamapi.NewProjectAPI",
-  "decoder": "iamapi.DecodeRequest"
+  "sdk_factory": "iamapi.NewProjectAPI"
 }

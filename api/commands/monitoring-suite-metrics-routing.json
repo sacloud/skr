@@ -60,6 +60,7 @@
       "help": "メトリクスルーティングを作成します。Publisher からメトリクスストレージへメトリクスを転送します。",
       "method": "Create",
       "request_type": "monitoringsuite.MetricsRoutingCreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.MetricsRouting",
       "flags": [
@@ -114,6 +115,7 @@
       "help": "メトリクスルーティングを部分更新します。指定した項目だけをリクエストに含めます。",
       "method": "Update",
       "request_type": "monitoringsuite.MetricsRoutingUpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.MetricsRouting",
       "arguments": [

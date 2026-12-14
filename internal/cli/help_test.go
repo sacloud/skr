@@ -16,9 +16,11 @@ package cli
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/alecthomas/kong"
 	"github.com/stretchr/testify/require"
 )
 
@@ -94,4 +96,38 @@ func TestCommandHelpListsDirectChildrenWithDetail(t *testing.T) {
 	require.NotContains(t, help, "iaas-api server find")
 	// 一覧で省いた詳細は、そのコマンド自身のヘルプに表示します
 	require.Contains(t, help, "SAKURA_ACCESS_TOKEN")
+}
+
+// apprun-dedicated-api のヘルプに SDK の内部型名が現れないことを確認します。
+// 以前のヘルプに表示していた cluster.CreateParams のような表記を、全コマンドで禁止します。
+func TestAppRunDedicatedHelpExcludesSDKTypeNames(t *testing.T) {
+	parser, err := kong.New(newCLI(), kong.Name("skr"))
+	require.NoError(t, err)
+	var root *kong.Node
+	for _, child := range parser.Model.Children {
+		if child.Name == "apprun-dedicated-api" {
+			root = child
+		}
+	}
+	require.NotNil(t, root)
+
+	sdkTypeName := regexp.MustCompile(`(cluster|version|autoscalinggroup|loadbalancer|certificate)\.[A-Z]`)
+	checked := 0
+	var check func(node *kong.Node)
+	check = func(node *kong.Node) {
+		texts := []string{node.Help}
+		for _, flag := range node.Flags {
+			texts = append(texts, flag.Help)
+		}
+		for _, text := range texts {
+			require.NotContains(t, text, "Params", "help should not expose SDK type names: %s", text)
+			require.NotRegexp(t, sdkTypeName, text, "help should not expose SDK type names: %s", text)
+		}
+		checked++
+		for _, child := range node.Children {
+			check(child)
+		}
+	}
+	check(root)
+	require.Greater(t, checked, 1)
 }

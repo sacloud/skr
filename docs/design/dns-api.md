@@ -36,7 +36,7 @@ Create で `--record` を指定しない場合は空のレコード一覧 (`[]`)
 
 ## テストとライブ E2E
 
-`internal/dnsapi/` の単体テストで構造化入力の正常系・異常系と SDK リクエスト変換を確認します。`internal/cli/` のテストでは全コマンド経路、JSON／フラグ相互排他、API エラー伝播、ヘルプを確認します。SDK が生成する API リクエスト本文 (`/commonserviceitem`、`Provider.Class=dns`、`Settings.DNS.ResourceRecordSets`) も確認します。DNS は IaaS API mock に含まれないため、CLI の domain API interface と SDK `APICaller` のテスト double を使います。
+各コマンドは、入力の型 (`FindInput` など) と共通の実行処理 `core.Command` で構成します ([ADR 0109](../adr/0109-command-contract.md))。入力の型は、フラグからのリクエストの組み立て (`Request`) と API の呼び出し (`Call`) を実装し、kong には依存しません。`internal/dnsapi/` の単体テストは、入力の型に値を設定して `Request` を直接呼び出し、リクエストの組み立てと入力の誤りの報告を確認します。CLI 全体を起動するテストは設けません。
 
 `test/e2e/dns/` は testing.T ベースのシナリオテストです ([ADR 0062](../adr/0062-e2e-testing-t-based-scenario.md))。`SKR_E2E=1` を設定して `go test` を実行すると `skr-e2e` プロファイルでライブ実行し、通常の `go test` では実行環境を変更しません。テスト対象の操作は skr CLI と `dig` で実行し、事前確認と後片付けの確認は SDK で静かに実行します。
 

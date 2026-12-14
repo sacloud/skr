@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"syscall"
 )
 
 // replaceProcess はプロセスの置き換えができない環境で、指定したコマンドを
@@ -35,6 +36,8 @@ func replaceProcess(path string, argv []string, environ []string) error {
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
 	}
+	// 共通の実行処理が登録した終了シグナルの通知を解除し、子プロセスの実行中は既定の動作に戻します。
+	signal.Reset(syscall.SIGTERM)
 	// 割り込みは子プロセスにも届くため、子プロセスの終了を待てるよう親では無視します。
 	signal.Ignore(os.Interrupt)
 	defer signal.Reset(os.Interrupt)

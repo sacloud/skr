@@ -21,7 +21,6 @@ import (
 
 	"github.com/sacloud/sacloud-sdk-go/api/iaas"
 	"github.com/sacloud/sacloud-sdk-go/api/iaas/types"
-	"github.com/sacloud/sacloud-sdk-go/service/iaas/dns"
 	"github.com/sacloud/skr/internal/textjson"
 )
 
@@ -31,65 +30,6 @@ var recordSpec = []textjson.Field{
 	{Name: "type", Required: true},
 	{Name: "rdata", Required: true},
 	{Name: "ttl", Required: true},
-}
-
-// createRequestFromFlags は create の個別フラグから SDK リクエストを組み立てます。
-// レコードは未指定でも空配列を送り、ゾーン作成後にレコードを持たない状態を明示します。
-func createRequestFromFlags(c *CreateCommand) (*dns.CreateRequest, error) {
-	records, err := parseDNSRecords(c.Records)
-	if err != nil {
-		return nil, err
-	}
-	if records == nil {
-		// レコード未指定でも空配列を送り、レコードを持たないゾーン作成を明示します
-		records = make(iaas.DNSRecords, 0)
-	}
-	request := &dns.CreateRequest{
-		Name:    *c.Name,
-		Records: records,
-	}
-	if c.Description != nil {
-		request.Description = *c.Description
-	}
-	if c.Tags != nil {
-		request.Tags = types.Tags(*c.Tags)
-	}
-	if c.IconID != nil {
-		request.IconID = types.ID(*c.IconID)
-	}
-	if c.MonitoringSuiteLogEnabled != nil {
-		request.MonitoringSuiteLog = &iaas.MonitoringSuiteLog{Enabled: *c.MonitoringSuiteLogEnabled}
-	}
-	return request, nil
-}
-
-// updateRequestFromFlags は update の個別フラグから SDK リクエストを組み立てます。
-// 未指定の項目は nil のまま維持し、SDK のサービス層が現在値を引き継ぎます。
-// SettingsHash はサービス層が現在値から設定するため、ここでは設定しません。
-func updateRequestFromFlags(c *UpdateCommand) (*dns.UpdateRequest, error) {
-	request := &dns.UpdateRequest{ID: types.ID(*c.ID)}
-	if c.Description != nil {
-		request.Description = c.Description
-	}
-	if c.Tags != nil {
-		tags := types.Tags(*c.Tags)
-		request.Tags = &tags
-	}
-	if c.IconID != nil {
-		iconID := types.ID(*c.IconID)
-		request.IconID = &iconID
-	}
-	if c.Records != nil {
-		records, err := parseDNSRecords(c.Records)
-		if err != nil {
-			return nil, err
-		}
-		request.Records = records
-	}
-	if c.MonitoringSuiteLogEnabled != nil {
-		request.MonitoringSuiteLog = &iaas.MonitoringSuiteLog{Enabled: *c.MonitoringSuiteLogEnabled}
-	}
-	return request, nil
 }
 
 // parseDNSRecords は --record フラグの反復入力を DNS レコード一覧に変換します。

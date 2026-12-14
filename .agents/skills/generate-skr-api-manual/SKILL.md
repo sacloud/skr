@@ -22,7 +22,7 @@ description: 実装済みの skr API コマンドについて、さくらのク�
 
 ## 入力と成果物
 
-[ADR 0049](../../../docs/adr/0049-internet-workflow-options.md) のオプションを説明するときは、次の点に注意します。
+次のオプションを説明するときは、それぞれの点に注意します。
 
 - Server Create の `--nic upstream=SWITCH_ID` は、ゲスト OS の IP アドレスを設定しません。
 - Internet・Server・Disk の Find の `--name` は部分一致検索です。完全一致とは説明しません。

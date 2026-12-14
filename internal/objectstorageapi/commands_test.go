@@ -15,22 +15,20 @@
 package objectstorageapi
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
-	"strings"
 	"testing"
 
-	"github.com/alecthomas/kong"
 	objectstorage "github.com/sacloud/sacloud-sdk-go/api/object-storage"
 	v2 "github.com/sacloud/sacloud-sdk-go/api/object-storage/apis/v2"
+	"github.com/sacloud/skr/internal/core"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBucketCreateUsesSiteBucketAndPlan(t *testing.T) {
 	var got *objectstorage.BucketCreateParams
-	commands := NewCommands(testRuntime(), func(siteID string) (API, error) {
+	factory := APIFactory(func(siteID string) (API, error) {
 		return API{
 			Bucket: &fakeBucketAPI{create: func(_ context.Context, params *objectstorage.BucketCreateParams) (*v2.BucketResponseBody, error) {
 				got = params
@@ -39,39 +37,34 @@ func TestBucketCreateUsesSiteBucketAndPlan(t *testing.T) {
 		}, nil
 	})
 
-	runCommand(t, commands, []string{"create-bucket", "arc02", "test-bucket", "--plan", "example"})
+	_, err := callSite(t, factory, BucketCreateInput{SiteID: "arc02", Bucket: "test-bucket", Plan: new("example")})
+	require.NoError(t, err)
 
-	if got == nil {
-		t.Fatal("Bucket.Create was not called")
-	}
-	if got.SiteId != "arc02" || got.Bucket != "test-bucket" || got.Plan != "example" {
-		t.Fatalf("Bucket.Create params = %#v", got)
-	}
+	require.NotNil(t, got, "Bucket.Create was not called")
+	require.Equal(t, "arc02", got.SiteId)
+	require.Equal(t, "test-bucket", got.Bucket)
+	require.Equal(t, "example", got.Plan)
 }
 
 func TestBucketCreateValidatesSDKSupportedSitesAndPlans(t *testing.T) {
 	for _, test := range []struct {
 		name    string
-		args    []string
+		input   BucketCreateInput
 		wantErr string
 	}{
-		{name: "archive plan required", args: []string{"create-bucket", "arc02", "test-bucket"}, wantErr: "--site-id arc02 では --plan が必要です"},
-		{name: "plan not used on standard site", args: []string{"create-bucket", "isk01", "test-bucket", "--plan", "example"}, wantErr: "--plan はアーカイブプラン用サイト arc02 でのみ指定できます"},
-		{name: "unsupported site", args: []string{"create-bucket", "unknown", "test-bucket"}, wantErr: "バケット作成に対応するサイト ID は isk01、tky01、arc02"},
+		{name: "archive plan required", input: BucketCreateInput{SiteID: "arc02", Bucket: "test-bucket"}, wantErr: "--site-id arc02 では --plan が必要です"},
+		{name: "plan not used on standard site", input: BucketCreateInput{SiteID: "isk01", Bucket: "test-bucket", Plan: new("example")}, wantErr: "--plan はアーカイブプラン用サイト arc02 でのみ指定できます"},
+		{name: "unsupported site", input: BucketCreateInput{SiteID: "unknown", Bucket: "test-bucket"}, wantErr: "バケット作成に対応するサイト ID は isk01、tky01、arc02"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			called := false
-			commands := NewCommands(testRuntime(), func(string) (API, error) {
+			factory := APIFactory(func(string) (API, error) {
 				called = true
 				return API{}, nil
 			})
-			err := runCommandError(t, commands, test.args)
-			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
-				t.Fatalf("error = %v, want %q", err, test.wantErr)
-			}
-			if called {
-				t.Fatal("API factory was called for invalid bucket creation input")
-			}
+			_, err := callSite(t, factory, test.input)
+			require.ErrorContains(t, err, test.wantErr)
+			require.False(t, called, "API factory was called for invalid bucket creation input")
 		})
 	}
 }
@@ -79,7 +72,7 @@ func TestBucketCreateValidatesSDKSupportedSitesAndPlans(t *testing.T) {
 func TestPermissionCreateDecodesSDKRequest(t *testing.T) {
 	var gotName string
 	var gotControls v2.BucketControlsBody
-	commands := NewCommands(testRuntime(), func(string) (API, error) {
+	factory := APIFactory(func(string) (API, error) {
 		return API{
 			Permission: &fakePermissionAPI{create: func(_ context.Context, name string, controls v2.BucketControlsBody) (*v2.PermissionData, error) {
 				gotName = name
@@ -89,26 +82,48 @@ func TestPermissionCreateDecodesSDKRequest(t *testing.T) {
 		}, nil
 	})
 
-	runCommand(t, commands, []string{
-		"create-permission", "isk01",
-		`--request={"display_name":"tutorial","bucket_controls":[{"bucket_name":"example-bucket","can_read":true,"can_write":false}]}`,
+	_, err := callSite(t, factory, PermissionCreateInput{
+		SiteID:           "isk01",
+		PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"display_name":"tutorial","bucket_controls":[{"bucket_name":"example-bucket","can_read":true,"can_write":false}]}`)},
+	})
+	require.NoError(t, err)
+
+	require.Equal(t, "tutorial", gotName)
+	var want v2.BucketControlsBody
+	require.NoError(t, json.Unmarshal([]byte(`[{"bucket_name":"example-bucket","can_read":true,"can_write":false}]`), &want))
+	require.Equal(t, want, gotControls)
+}
+
+func TestPermissionCreateRequiresRequestBeforeAPIFactory(t *testing.T) {
+	called := false
+	factory := APIFactory(func(string) (API, error) {
+		called = true
+		return API{}, nil
 	})
 
-	if gotName != "tutorial" {
-		t.Fatalf("display name = %q, want tutorial", gotName)
-	}
-	var want v2.BucketControlsBody
-	if err := json.Unmarshal([]byte(`[{"bucket_name":"example-bucket","can_read":true,"can_write":false}]`), &want); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(gotControls, want) {
-		t.Fatalf("bucket controls = %#v, want %#v", gotControls, want)
-	}
+	_, err := callSite(t, factory, PermissionCreateInput{SiteID: "isk01"})
+	require.ErrorContains(t, err, "--request が必要です")
+	require.False(t, called, "API factory was called without --request")
+}
+
+func TestPermissionCreateRejectsUnknownRequestFields(t *testing.T) {
+	called := false
+	factory := APIFactory(func(string) (API, error) {
+		called = true
+		return API{}, nil
+	})
+
+	_, err := callSite(t, factory, PermissionCreateInput{
+		SiteID:           "isk01",
+		PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"display_name":"tutorial","bucket_controls":[],"unknown":true}`)},
+	})
+	require.ErrorContains(t, err, "API リクエストにないフィールド")
+	require.False(t, called, "API factory was called for a request with unknown fields")
 }
 
 func TestBucketEncryptionUsesBucketBoundOperation(t *testing.T) {
 	var gotBucket, gotKey string
-	commands := NewCommands(testRuntime(), func(string) (API, error) {
+	factory := APIFactory(func(string) (API, error) {
 		return API{
 			BucketExtra: func(bucket string) objectstorage.BucketExtraAPI {
 				gotBucket = bucket
@@ -120,15 +135,15 @@ func TestBucketEncryptionUsesBucketBoundOperation(t *testing.T) {
 		}, nil
 	})
 
-	runCommand(t, commands, []string{"update-bucket-encryption", "isk01", "example-bucket", "--kms-key-id", "kms-key"})
-	if gotBucket != "example-bucket" || gotKey != "kms-key" {
-		t.Fatalf("bucket = %q, key = %q", gotBucket, gotKey)
-	}
+	_, err := callSite(t, factory, BucketEncryptionEnableInput{SiteID: "isk01", Bucket: "example-bucket", KMSKeyID: "kms-key"})
+	require.NoError(t, err)
+	require.Equal(t, "example-bucket", gotBucket)
+	require.Equal(t, "kms-key", gotKey)
 }
 
 func TestPermissionCreateReturnsSDKError(t *testing.T) {
 	wantErr := errors.New("permission create failed")
-	commands := NewCommands(testRuntime(), func(string) (API, error) {
+	factory := APIFactory(func(string) (API, error) {
 		return API{
 			Permission: &fakePermissionAPI{create: func(context.Context, string, v2.BucketControlsBody) (*v2.PermissionData, error) {
 				return nil, wantErr
@@ -136,13 +151,11 @@ func TestPermissionCreateReturnsSDKError(t *testing.T) {
 		}, nil
 	})
 
-	err := runCommandError(t, commands, []string{
-		"create-permission", "isk01",
-		`--request={"display_name":"tutorial","bucket_controls":[]}`,
+	_, err := callSite(t, factory, PermissionCreateInput{
+		SiteID:           "isk01",
+		PlainRequestFlag: core.PlainRequestFlag{Request: new(`{"display_name":"tutorial","bucket_controls":[]}`)},
 	})
-	if !errors.Is(err, wantErr) {
-		t.Fatalf("error = %v, want %v", err, wantErr)
-	}
+	require.ErrorIs(t, err, wantErr)
 }
 
 type fakeBucketAPI struct {
@@ -177,74 +190,60 @@ func (f *fakeBucketExtraAPI) EnableEncryption(ctx context.Context, keyID string)
 	return f.enableEncryption(ctx, keyID)
 }
 
-func testRuntime() Runtime {
-	return Runtime{
-		DecodeRequest: func(input string, destination any) error {
-			return json.Unmarshal([]byte(input), destination)
-		},
-		ValidateOutput: func(*kong.Context) error { return nil },
-		WriteOutput:    func(*kong.Context, any) error { return nil },
-	}
-}
-
-func runCommand(t *testing.T, commands Commands, args []string) {
+// callSite は、入力からリクエストを組み立て、入力のサイトの API を取得して呼び出します。
+// リクエストの組み立てに失敗した場合は、API を取得しません。
+func callSite[Req any, Op siteInput[Req]](t *testing.T, factory APIFactory, input Op) (any, error) {
 	t.Helper()
-	if err := runCommandError(t, commands, args); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func runCommandError(t *testing.T, commands Commands, args []string) error {
-	t.Helper()
-	var stdout, stderr bytes.Buffer
-	parser, err := kong.New(&commands, kong.Writers(&stdout, &stderr))
+	request, err := input.Request()
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
-	ctx, err := parser.Parse(args)
+	api, err := openAPI(factory, input.site())
 	if err != nil {
-		t.Fatalf("parse command: %v; stderr: %s", err, stderr.String())
+		return nil, err
 	}
-	return ctx.Run()
+	return input.Call(t.Context(), api, request)
 }
 
 func TestFederationOperationsRefuseUnconfirmedBucketSite(t *testing.T) {
-	for _, args := range [][]string{
-		{"delete-bucket", "tky01", "source"},
-		{"read-bucket-replication", "tky01", "source"},
-		{"create-bucket-replication", "tky01", "source", "--target-bucket", "target"},
-		{"delete-bucket-replication", "tky01", "source"},
+	for name, call := range map[string]func(*testing.T, APIFactory) (any, error){
+		"delete-bucket": func(t *testing.T, factory APIFactory) (any, error) {
+			return callSite(t, factory, BucketDeleteInput{SiteID: "tky01", Bucket: "source"})
+		},
+		"read-bucket-replication": func(t *testing.T, factory APIFactory) (any, error) {
+			return callSite(t, factory, BucketReplicationReadInput{SiteID: "tky01", Bucket: "source"})
+		},
+		"create-bucket-replication": func(t *testing.T, factory APIFactory) (any, error) {
+			return callSite(t, factory, BucketReplicationEnableInput{SiteID: "tky01", Bucket: "source", TargetBucket: "target"})
+		},
+		"delete-bucket-replication": func(t *testing.T, factory APIFactory) (any, error) {
+			return callSite(t, factory, BucketReplicationDisableInput{SiteID: "tky01", Bucket: "source"})
+		},
 	} {
 		for _, response := range []string{"[]", "null", `[{"name":"other","resource_id":"11270000000000000000"}]`, `[{"name":"source","resource_id":"11270000000000000000"},{"name":"source","resource_id":"11270000000000000001"}]`, "error"} {
-			t.Run(strings.Join(args, " ")+"/"+response, func(t *testing.T) {
+			t.Run(name+"/"+response, func(t *testing.T) {
 				lookupError := errors.New("bucket list failed")
-				commands := NewCommands(testRuntime(), func(siteID string) (API, error) {
-					if siteID != "tky01" {
-						t.Fatalf("site = %q", siteID)
-					}
+				factory := APIFactory(func(siteID string) (API, error) {
+					require.Equal(t, "tky01", siteID)
 					return API{
 						Bucket: &fakeBucketAPI{list: func(context.Context) ([]v2.BucketListResponseBody, error) {
 							if response == "error" {
 								return nil, lookupError
 							}
 							var buckets []v2.BucketListResponseBody
-							if err := json.Unmarshal([]byte(response), &buckets); err != nil {
-								t.Fatal(err)
-							}
+							require.NoError(t, json.Unmarshal([]byte(response), &buckets))
 							return buckets, nil
 						}},
 						BucketExtra: func(string) objectstorage.BucketExtraAPI {
-							t.Fatal("replication operation opened before site membership was confirmed")
+							require.FailNow(t, "replication operation opened before site membership was confirmed")
 							return nil
 						},
 					}, nil
 				})
-				err := runCommandError(t, commands, args)
-				if err == nil {
-					t.Fatal("unconfirmed bucket site was accepted")
-				}
-				if response == "error" && !errors.Is(err, lookupError) {
-					t.Fatalf("lookup error was lost: %v", err)
+				_, err := call(t, factory)
+				require.Error(t, err, "unconfirmed bucket site was accepted")
+				if response == "error" {
+					require.ErrorIs(t, err, lookupError)
 				}
 			})
 		}

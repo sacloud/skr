@@ -61,6 +61,7 @@
       "help": "ログ計測ルールを作成します。ログの構造化ルールは Matcher の組み合わせで表現するため、--request JSON で指定します。Rule の詳細はモニタリングスイートの API リファレンスを参照してください。",
       "method": "Create",
       "request_type": "monitoringsuite.LogMeasureRuleCreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.LogMeasureRule",
       "arguments": [
@@ -99,6 +100,7 @@
       "help": "ログ計測ルールを部分更新します。--request JSON で指定します。Rule は構造化ルールのため --request JSON でのみ指定でき、既存の Rule は維持されます。Name や Description も --request JSON で指定できます。",
       "method": "Update",
       "request_type": "monitoringsuite.LogMeasureRuleUpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.LogMeasureRule",
       "arguments": [

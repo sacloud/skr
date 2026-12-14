@@ -15,8 +15,8 @@
 package kmsapi
 
 import (
+	"context"
 	"encoding/base64"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,27 +24,23 @@ import (
 	"github.com/stretchr/testify/require"
 
 	v1 "github.com/sacloud/sacloud-sdk-go/api/kms/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
-func TestCreateRequestParams(t *testing.T) {
+func TestKeyCreateInputRequest(t *testing.T) {
 	t.Run("flags only", func(t *testing.T) {
-		name := "my-key"
-		description := "description"
 		plainKeyPath := filepath.Join(t.TempDir(), "plainkey.txt")
 		require.NoError(t, os.WriteFile(plainKeyPath, []byte("c2VjcmV0\n"), 0o600))
-		params, err := createRequestParams(nil, &name, &description, &plainKeyPath, nil)
+		params, err := KeyCreateInput{Name: new("my-key"), Description: new("description"), PlainKeyFile: &plainKeyPath}.Request()
 		require.NoError(t, err)
 		require.Equal(t, "my-key", params.Name)
-		require.NotNil(t, params.Description)
-		require.Equal(t, "description", *params.Description)
-		require.NotNil(t, params.PlainKey)
+		require.Equal(t, new("description"), params.Description)
 		// 前後の空白は正規化される
-		require.Equal(t, "c2VjcmV0", *params.PlainKey)
+		require.Equal(t, new("c2VjcmV0"), params.PlainKey)
 	})
 
 	t.Run("name only", func(t *testing.T) {
-		name := "my-key"
-		params, err := createRequestParams(nil, &name, nil, nil, nil)
+		params, err := KeyCreateInput{Name: new("my-key")}.Request()
 		require.NoError(t, err)
 		require.Equal(t, "my-key", params.Name)
 		require.Nil(t, params.Description)
@@ -52,46 +48,75 @@ func TestCreateRequestParams(t *testing.T) {
 	})
 
 	t.Run("missing name", func(t *testing.T) {
-		_, err := createRequestParams(nil, nil, nil, nil, nil)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "--name が必要です")
+		_, err := KeyCreateInput{}.Request()
+		require.ErrorContains(t, err, "--name が必要です")
+	})
+
+	t.Run("empty plain key file", func(t *testing.T) {
+		plainKeyPath := filepath.Join(t.TempDir(), "plainkey.txt")
+		require.NoError(t, os.WriteFile(plainKeyPath, []byte(" \n"), 0o600))
+		_, err := KeyCreateInput{Name: new("my-key"), PlainKeyFile: &plainKeyPath}.Request()
+		require.ErrorContains(t, err, "--plain-key-file: 内容が空です")
 	})
 
 	t.Run("request json file", func(t *testing.T) {
-		dir := t.TempDir()
-		path := filepath.Join(dir, "create.json")
-		require.NoError(t, os.WriteFile(path, []byte(`{"Name":"from-json","Description":"d","Tags":["env:test"],"PlainKey":"c2VjcmV0"}`), 0o600))
-		decode := func(input string, dest any) error {
-			data, err := os.ReadFile(input[1:])
-			if err != nil {
-				return err
-			}
-			return json.Unmarshal(data, dest)
-		}
-		input := "@" + path
-		params2, err2 := createRequestParams(&input, nil, nil, nil, decode)
-		require.NoError(t, err2)
-		require.Equal(t, "from-json", params2.Name)
-		require.NotNil(t, params2.PlainKey)
-		require.Equal(t, "c2VjcmV0", *params2.PlainKey)
-		require.Equal(t, []string{"env:test"}, params2.Tags)
+		path := filepath.Join(t.TempDir(), "create.json")
+		require.NoError(t, os.WriteFile(path, []byte(`{"Name":"from-json","Tags":["env:test"],"PlainKey":"c2VjcmV0"}`), 0o600))
+		var input KeyCreateInput
+		input.ProtectedRequestFlag.Request = new("@" + path)
+		params, err := input.Request()
+		require.NoError(t, err)
+		require.Equal(t, "from-json", params.Name)
+		require.Equal(t, new("c2VjcmV0"), params.PlainKey)
+		require.Equal(t, []string{"env:test"}, params.Tags)
 	})
 
-	t.Run("rejects inline json", func(t *testing.T) {
-		inline := `{"Name":"my-key","PlainKey":"c2VjcmV0"}`
-		_, err := createRequestParams(&inline, nil, nil, nil, nil)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "@path.json")
+	t.Run("rejects inline json without echoing it", func(t *testing.T) {
+		var input KeyCreateInput
+		input.ProtectedRequestFlag.Request = new(`{"Name":"my-key","PlainKey":"c2VjcmV0"}`)
+		_, err := input.Request()
+		require.ErrorContains(t, err, "@path")
 		require.NotContains(t, err.Error(), "c2VjcmV0")
 	})
+}
 
-	t.Run("rejects flags with request", func(t *testing.T) {
-		input := "-"
-		name := "my-key"
-		_, err := createRequestParams(&input, &name, nil, nil, nil)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "併用できません")
-	})
+func TestKeyEncryptInputRequest(t *testing.T) {
+	dir := t.TempDir()
+	plain := filepath.Join(dir, "plain.txt")
+	require.NoError(t, os.WriteFile(plain, []byte("hello"), 0o600))
+	empty := filepath.Join(dir, "empty.txt")
+	require.NoError(t, os.WriteFile(empty, nil, 0o600))
+
+	request, err := KeyEncryptInput{ID: "1", PlainFile: plain}.Request()
+	require.NoError(t, err)
+	require.Equal(t, KeyEncryptRequest{Plain: []byte("hello"), Algo: v1.EncryptionRequestAlgoAes256Gcm}, request)
+
+	_, err = KeyEncryptInput{ID: "1", PlainFile: empty}.Request()
+	require.ErrorContains(t, err, "plain file is empty")
+
+	_, err = KeyEncryptInput{ID: "1", PlainFile: plain, Algo: "invalid"}.Request()
+	require.Error(t, err)
+
+	_, err = KeyEncryptInput{ID: "1", PlainFile: filepath.Join(dir, "missing.txt")}.Request()
+	require.Error(t, err)
+}
+
+// decryptAPI は、復号の呼び出しだけに応答する KeyAPI です。
+type decryptAPI struct {
+	KeyAPI
+	plain []byte
+}
+
+func (a decryptAPI) Decrypt(_ context.Context, _ string, _ string) ([]byte, error) {
+	return a.plain, nil
+}
+
+func TestKeyDecryptInputCallReturnsRawOutput(t *testing.T) {
+	plain := []byte("binary\x00plain")
+	result, err := KeyDecryptInput{ID: "1"}.Call(t.Context(), decryptAPI{plain: plain}, "cipher")
+	require.NoError(t, err)
+	// 平文は JSON などに整形せず、バイト列のまま書き出します
+	require.Equal(t, core.RawOutput(plain), result)
 }
 
 func TestChangeKeyStateStatus(t *testing.T) {
@@ -162,19 +187,5 @@ func TestDecodeCipherText(t *testing.T) {
 		decoded, err := base64.StdEncoding.DecodeString(cipher)
 		require.NoError(t, err)
 		require.Equal(t, plain, string(decoded))
-	})
-}
-
-func TestReadSecretFile(t *testing.T) {
-	t.Run("file", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "secret.txt")
-		require.NoError(t, os.WriteFile(path, []byte("value\n"), 0o600))
-		data, err := readSecretFile(path)
-		require.NoError(t, err)
-		require.Equal(t, "value\n", string(data))
-	})
-	t.Run("missing file", func(t *testing.T) {
-		_, err := readSecretFile(filepath.Join(t.TempDir(), "missing.txt"))
-		require.Error(t, err)
 	})
 }

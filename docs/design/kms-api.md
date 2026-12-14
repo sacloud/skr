@@ -14,7 +14,7 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 
 ## パッケージと生成
 
-操作の大半は `api/commands/kms-key.json` で明示し、`make generate-api` から `internal/kmsapi/kms_key_api_generated.go` に生成します。生成するのは `list-keys`、`read-key`、`update-key`、`rotate-key`、`schedule-key-destruction` のコマンドと、API interface、factory、Runtime です。即時削除 API は CLI に公開しません。`internal/cli/` の配線は `make generate-wiring` から生成し、設定との一致を `internal/cli/wiring_test.go` で確認します。
+操作の大半は `api/commands/kms-key.json` で明示し、`make generate` から `internal/kmsapi/kms_key_api_generated.go` に生成します。生成するのは `list-keys`、`read-key`、`update-key`、`rotate-key`、`schedule-key-destruction` のコマンドと、API interface、factory です。入力の処理を手書きにする 4 操作は、設定に `handwritten_input` を指定し、入力の型だけを `internal/kmsapi/commands.go` に置きます。即時削除 API は CLI に公開しません。`internal/cli/` の配線は `make generate` から生成し、設定との一致を `internal/apigen` の `TestRepositoryGeneratedFilesAreUpToDate` で確認します。
 
 次の操作は手書きで `internal/kmsapi/commands.go` に実装します。
 
@@ -23,9 +23,9 @@ API エンドポイントは `https://secure.sakura.ad.jp/cloud/zone/{ゾーン�
 - `encrypt-data-with-key`: 平文を引数に含めないため。平文は `--plain-file` (パスまたは `-`) から読み込みます。
 - `decrypt-data-with-key`: 暗号文を引数に含めず、復号結果をバイト列のまま標準出力へ出力するため。
 
-手書き操作でも API interface、factory、Runtime、`Commands` 型のフィールドは生成コードと共有します。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
+手書き操作でも API interface、factory、`Commands` 型のフィールドは生成コードと共有し、Runtime は共有の型 `core.Runtime` を使います。型名全体の衝突は `internal/apigen` の設定検証で拒否します。
 
-生成コードを直接編集せず、設定を変更して再生成します。手書き処理と SDK 呼び出しは `internal/kmsapi/` の単体テストで、CLI 登録とヘルプは `internal/cli/` のテストで確認します。
+生成コードを直接編集せず、設定を変更して再生成します。手書きの入力処理は `internal/kmsapi/` の単体テストで、入力の型に値を設定して `Request` と `Call` を直接呼び出して確認します。
 
 ## 入力と秘密情報
 
@@ -54,7 +54,7 @@ $ SKR_E2E=1 go test ./test/e2e/kms-api/ -run TestScenarioKmsKey
 
 実行には `SKR_E2E` の設定と `skr-e2e` プロファイルが必要です。シナリオは作成前に同名キーが存在しないことを確認し、後片付けでは保持した ID でキーを再取得し、ID・名前・状態が今回作成した対象と一致する場合だけ削除を予約します。
 
-sakumock を使った CLI と SDK の統合テストは `internal/cli/kms_test.go` で、手書き処理の単体テストは `internal/kmsapi/commands_test.go` で確認します。
+手書き処理の単体テストは `internal/kmsapi/commands_test.go` に置きます。CLI を起動して API まで通す確認は、E2E シナリオが担当します。
 
 ## 参考資料
 

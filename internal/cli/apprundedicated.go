@@ -24,12 +24,8 @@ import (
 )
 
 func (c *cli) initAppRunDedicatedAPI() {
-	c.AppRunDedicatedAPI = apprundedicatedapi.NewCommands(apprundedicatedapi.Runtime{
-		NewClient: func() (*v1.Client, error) {
-			return apprundedicatedapi.NewClient(c.Trace)
-		},
-		ValidateOutput: validateOutput,
-		WriteOutput:    writeOutput,
+	c.AppRunDedicatedAPI = apprundedicatedapi.NewCommands(apiRuntime(), func() (*v1.Client, error) {
+		return apprundedicatedapi.NewClient(c.Trace)
 	})
 }
 
@@ -37,11 +33,7 @@ func (c *cli) initAppRunDedicatedAPI() {
 // 出力処理は CLI 共通の実装を、API クライアントは factory 関数で注入します。
 func (c *cli) initAppRunDedicated() {
 	c.AppRunDedicated = apprundedicated.NewCommands(
-		apprundedicated.Runtime{
-			ValidateOutput: validateOutput,
-			WriteOutput:    writeOutput,
-			RejectQuery:    rejectQuery,
-		},
+		apiRuntime(),
 		func() (*apprundedicatedservice.Service, error) {
 			return newAppRunDedicatedService(c.Trace)
 		},

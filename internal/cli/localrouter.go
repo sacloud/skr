@@ -20,12 +20,7 @@ import (
 )
 
 func (c *cli) initLocalRouterAPI() {
-	c.LocalRouterAPI = localrouterapi.NewCommands(localrouterapi.Runtime{
-		DecodeRequest:          decodeRequest,
-		DecodeProtectedRequest: decodeProtectedRequest,
-		ValidateOutput:         validateOutput,
-		WriteOutput:            writeOutput,
-	}, func() (localrouterapi.API, error) {
+	c.LocalRouterAPI = localrouterapi.NewCommands(apiRuntime(), func() (localrouterapi.API, error) {
 		client, err := iaasclient.New(c.Trace)
 		if err != nil {
 			return nil, err

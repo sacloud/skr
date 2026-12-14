@@ -5,7 +5,7 @@ description: dependabot が提案する sakumock (github.com/sacloud/sakumock) �
 
 # sakumock の更新評価
 
-`github.com/sacloud/sakumock` は dependabot が自動でバージョン更新の PR を提案します。dependabot の PR では、依存を上げたうえでビルドとテストが通ることだけでなく、既知の差分の解消を必ず評価してください。sakumock は開発途上です。skr が早期から使う機能ほど、実 API との差分は残りやすい傾向があります ([ADR 0091](../../../docs/adr/0091-split-sakumock-and-sakumockiaas-gap-tracking.md))。
+`github.com/sacloud/sakumock` は dependabot が自動でバージョン更新の PR を提案します。dependabot の PR では、依存を上げたうえでビルドとテストが通ることだけでなく、既知の差分の解消を必ず評価してください。sakumock は開発途上です。skr が早期から使う機能ほど、実 API との差分は残りやすい傾向があります。
 
 差分の記録先は `docs/design/sakumock-gaps.md` です。リポジトリ内実装の IaaS モック (sakumockiaas) は dependabot の対象外で、`docs/design/sakumockiaas-gaps.md` で管理するため、この手順の対象ではありません。
 

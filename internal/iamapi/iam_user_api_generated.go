@@ -5,21 +5,20 @@ package iamapi
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/alecthomas/kong"
 	user "github.com/sacloud/sacloud-sdk-go/api/iam/apis/user"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/iam/apis/v1"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type UserCommands struct {
-	List            UserListCommand            "cmd:\"\" name:\"list-users\" help:\"IAM ユーザーを一覧表示します。--page、--per-page、--ordering で取得範囲と並び順を指定できます。\""
-	Create          UserCreateCommand          "cmd:\"\" name:\"create-user\" help:\"IAM ユーザーを作成します。パスワードは --password-file でファイルまたは標準入力から指定します。\""
-	Read            UserReadCommand            "cmd:\"\" name:\"read-user\" help:\"ID を指定して IAM ユーザーを読み取ります。\""
-	Update          UserUpdateCommand          "cmd:\"\" name:\"update-user\" help:\"IAM ユーザーの名前、説明、パスワードを更新します。名前と説明は必須です。パスワードは --password-file を指定した場合のみ変更します。\""
-	Delete          UserDeleteCommand          "cmd:\"\" name:\"delete-user\" help:\"ID を指定して IAM ユーザーを削除します。\""
-	RegisterEmail   UserRegisterEmailCommand   "cmd:\"\" name:\"register-email\" help:\"ユーザーのメールアドレスを登録します。作成時の --email は SSO の外部 IdP ログインで使うメールアドレスで、この操作とは別の項目です。\""
-	UnregisterEmail UserUnregisterEmailCommand "cmd:\"\" name:\"unregister-email\" help:\"ユーザーのメールアドレスの登録を解除します。\""
+	List            core.Command[UserAPI, *user.ListParams, UserListInput]          "cmd:\"\" name:\"list-users\" help:\"IAM ユーザーを一覧表示します。--page、--per-page、--ordering で取得範囲と並び順を指定できます。\""
+	Create          core.Command[UserAPI, *user.CreateParams, UserCreateInput]      "cmd:\"\" name:\"create-user\" help:\"IAM ユーザーを作成します。パスワードは --password-file でファイルまたは標準入力から指定します。\""
+	Read            core.Command[UserAPI, core.NoRequest, UserReadInput]            "cmd:\"\" name:\"read-user\" help:\"ID を指定して IAM ユーザーを読み取ります。\""
+	Update          core.Command[UserAPI, *user.UpdateParams, UserUpdateInput]      "cmd:\"\" name:\"update-user\" help:\"IAM ユーザーの名前、説明、パスワードを更新します。名前と説明は必須です。パスワードは --password-file を指定した場合のみ変更します。\""
+	Delete          core.Command[UserAPI, core.NoRequest, UserDeleteInput]          "cmd:\"\" name:\"delete-user\" help:\"ID を指定して IAM ユーザーを削除します。\""
+	RegisterEmail   core.Command[UserAPI, core.NoRequest, UserRegisterEmailInput]   "cmd:\"\" name:\"register-email\" help:\"ユーザーのメールアドレスを登録します。作成時の --email は SSO の外部 IdP ログインで使うメールアドレスで、この操作とは別の項目です。\""
+	UnregisterEmail core.Command[UserAPI, core.NoRequest, UserUnregisterEmailInput] "cmd:\"\" name:\"unregister-email\" help:\"ユーザーのメールアドレスの登録を解除します。\""
 }
 
 type UserAPI interface {
@@ -34,109 +33,79 @@ type UserAPI interface {
 
 type UserAPIFactory func() (UserAPI, error)
 
-type UserRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewUserCommands(runtime UserRuntime, factory UserAPIFactory) UserCommands {
+func NewUserCommands(runtime core.Runtime, factory UserAPIFactory) UserCommands {
 	var commands UserCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Update.runtime = runtime
-	commands.Update.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.RegisterEmail.runtime = runtime
-	commands.RegisterEmail.factory = factory
-	commands.UnregisterEmail.runtime = runtime
-	commands.UnregisterEmail.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Update, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.RegisterEmail, runtime, factory)
+	core.Bind(&commands.UnregisterEmail, runtime, factory)
 	return commands
 }
 
-type UserReadCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"list の出力にあるユーザー ID。\""
-	factory UserAPIFactory
-	runtime UserRuntime
+// UserReadInput は Read の入力です。
+type UserReadInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"list の出力にあるユーザー ID。\""
+	core.NoRequestJSON
 }
 
-func (c *UserReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UserReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type UserDeleteCommand struct {
-	ID      int "arg:\"\" name:\"id\" help:\"削除するユーザー ID。\""
-	factory UserAPIFactory
-	runtime UserRuntime
+// Call は API を呼び出します。
+func (in UserReadInput) Call(ctx context.Context, api UserAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
 }
 
-func (c *UserDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// UserDeleteInput は Delete の入力です。
+type UserDeleteInput struct {
+	ID int "arg:\"\" name:\"id\" help:\"削除するユーザー ID。\""
+	core.NoRequestJSON
 }
 
-type UserRegisterEmailCommand struct {
-	UserID  int    "arg:\"\" name:\"user-id\" help:\"メールアドレスを登録するユーザー ID。\""
-	Email   string "name:\"email\" help:\"必須: 登録するメールアドレス。例: user@example.com\" required:\"\""
-	factory UserAPIFactory
-	runtime UserRuntime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UserDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *UserRegisterEmailCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.RegisterEmail(context.Background(), c.UserID, c.Email)
+// Call は API を呼び出します。結果は出力しません。
+func (in UserDeleteInput) Call(ctx context.Context, api UserAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
 }
 
-type UserUnregisterEmailCommand struct {
-	UserID  int "arg:\"\" name:\"user-id\" help:\"メールアドレスの登録を解除するユーザー ID。\""
-	factory UserAPIFactory
-	runtime UserRuntime
+// UserRegisterEmailInput は RegisterEmail の入力です。
+type UserRegisterEmailInput struct {
+	UserID int    "arg:\"\" name:\"user-id\" help:\"メールアドレスを登録するユーザー ID。\""
+	Email  string "name:\"email\" help:\"必須: 登録するメールアドレス。例: user@example.com\" required:\"\""
+	core.NoRequestJSON
 }
 
-func (c *UserUnregisterEmailCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.UnregisterEmail(context.Background(), c.UserID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UserRegisterEmailInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in UserRegisterEmailInput) Call(ctx context.Context, api UserAPI, _ core.NoRequest) (any, error) {
+	return nil, api.RegisterEmail(ctx, in.UserID, in.Email)
+}
+
+// UserUnregisterEmailInput は UnregisterEmail の入力です。
+type UserUnregisterEmailInput struct {
+	UserID int "arg:\"\" name:\"user-id\" help:\"メールアドレスの登録を解除するユーザー ID。\""
+	core.NoRequestJSON
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in UserUnregisterEmailInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in UserUnregisterEmailInput) Call(ctx context.Context, api UserAPI, _ core.NoRequest) (any, error) {
+	return nil, api.UnregisterEmail(ctx, in.UserID)
 }

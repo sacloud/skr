@@ -478,6 +478,15 @@ func TestDeleteRejectsRunningServerWithoutForce(t *testing.T) {
 	require.Equal(t, []string{"read"}, serverOp.calls)
 }
 
+func TestBootRejectsMissingIDBeforeCallingAPI(t *testing.T) {
+	serverOp := &serverAPIFake{}
+	sdk := &sdkAPI{op: serverOp}
+
+	err := sdk.BootWithContext(context.Background(), &BootRequest{Zone: "is1b"})
+	require.ErrorContains(t, err, "ID is required")
+	require.Empty(t, serverOp.calls)
+}
+
 type serverAPIFake struct {
 	iaas.ServerAPI
 	calls                  []string

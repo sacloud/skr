@@ -42,6 +42,7 @@
       "help": "アラートルールを作成します。メトリクスストレージの Query に対する条件と、warning / critical のしきい値を設定します。",
       "method": "Create",
       "request_type": "monitoringsuite.AlertRuleCreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.AlertRule",
       "arguments": [
@@ -159,6 +160,7 @@
       "help": "アラートルールを部分更新します。指定した項目だけをリクエストに含めます。",
       "method": "Update",
       "request_type": "monitoringsuite.AlertRuleUpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.AlertRule",
       "arguments": [

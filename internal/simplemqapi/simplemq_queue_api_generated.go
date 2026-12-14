@@ -5,21 +5,20 @@ package simplemqapi
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/alecthomas/kong"
 	queue "github.com/sacloud/sacloud-sdk-go/api/simplemq/apis/v1/queue"
+	"github.com/sacloud/skr/internal/core"
 )
 
 type QueueCommands struct {
-	List          QueueListCommand          "cmd:\"\" name:\"list-queues\" help:\"キューを一覧表示します。\""
-	Read          QueueReadCommand          "cmd:\"\" name:\"read-queue\" help:\"ID を指定してキューを読み取ります。\""
-	Create        QueueCreateCommand        "cmd:\"\" name:\"create-queue\" help:\"キューを作成します。作成後、rotate-api-key でメッセージ API 用のキーを発行してください。\""
-	Config        QueueConfigCommand        "cmd:\"\" name:\"update-queue\" help:\"キューの設定を更新します。--visibility-timeout-seconds と --expire-seconds を指定するか、--request JSON を指定してください。\""
-	Delete        QueueDeleteCommand        "cmd:\"\" name:\"delete-queue\" help:\"ID を指定してキューを削除します。\""
-	CountMessages QueueCountMessagesCommand "cmd:\"\" name:\"read-message-count\" help:\"キュー内のメッセージ数を取得します。\""
-	RotateAPIKey  QueueRotateAPIKeyCommand  "cmd:\"\" name:\"rotate-api-key\" help:\"メッセージ API キーを発行または再発行し、結果を出力します。APIKey は認証情報として安全に扱ってください。\""
-	ClearMessages QueueClearMessagesCommand "cmd:\"\" name:\"clear-queue\" help:\"キュー内のメッセージをすべて削除します。\""
+	List          core.Command[QueueAPI, core.NoRequest, QueueListInput]             "cmd:\"\" name:\"list-queues\" help:\"キューを一覧表示します。\""
+	Read          core.Command[QueueAPI, core.NoRequest, QueueReadInput]             "cmd:\"\" name:\"read-queue\" help:\"ID を指定してキューを読み取ります。\""
+	Create        core.Command[QueueAPI, queue.CreateQueueRequest, QueueCreateInput] "cmd:\"\" name:\"create-queue\" help:\"キューを作成します。作成後、rotate-api-key でメッセージ API 用のキーを発行してください。\""
+	Config        core.Command[QueueAPI, queue.ConfigQueueRequest, QueueConfigInput] "cmd:\"\" name:\"update-queue\" help:\"キューの設定を更新します。--visibility-timeout-seconds と --expire-seconds を指定するか、--request JSON を指定してください。\""
+	Delete        core.Command[QueueAPI, core.NoRequest, QueueDeleteInput]           "cmd:\"\" name:\"delete-queue\" help:\"ID を指定してキューを削除します。\""
+	CountMessages core.Command[QueueAPI, core.NoRequest, QueueCountMessagesInput]    "cmd:\"\" name:\"read-message-count\" help:\"キュー内のメッセージ数を取得します。\""
+	RotateAPIKey  core.Command[QueueAPI, core.NoRequest, QueueRotateAPIKeyInput]     "cmd:\"\" name:\"rotate-api-key\" help:\"メッセージ API キーを発行または再発行し、結果を出力します。APIKey は認証情報として安全に扱ってください。\""
+	ClearMessages core.Command[QueueAPI, core.NoRequest, QueueClearMessagesInput]    "cmd:\"\" name:\"clear-queue\" help:\"キュー内のメッセージをすべて削除します。\""
 }
 
 type QueueAPI interface {
@@ -35,122 +34,78 @@ type QueueAPI interface {
 
 type QueueAPIFactory func() (QueueAPI, error)
 
-type QueueRuntime struct {
-	DecodeRequest  func(string, any) error
-	ValidateOutput func(*kong.Context) error
-	WriteOutput    func(*kong.Context, any) error
-}
-
-func NewQueueCommands(runtime QueueRuntime, factory QueueAPIFactory) QueueCommands {
+func NewQueueCommands(runtime core.Runtime, factory QueueAPIFactory) QueueCommands {
 	var commands QueueCommands
-	commands.List.runtime = runtime
-	commands.List.factory = factory
-	commands.Read.runtime = runtime
-	commands.Read.factory = factory
-	commands.Create.runtime = runtime
-	commands.Create.factory = factory
-	commands.Config.runtime = runtime
-	commands.Config.factory = factory
-	commands.Delete.runtime = runtime
-	commands.Delete.factory = factory
-	commands.CountMessages.runtime = runtime
-	commands.CountMessages.factory = factory
-	commands.RotateAPIKey.runtime = runtime
-	commands.RotateAPIKey.factory = factory
-	commands.ClearMessages.runtime = runtime
-	commands.ClearMessages.factory = factory
+	core.Bind(&commands.List, runtime, factory)
+	core.Bind(&commands.Read, runtime, factory)
+	core.Bind(&commands.Create, runtime, factory)
+	core.Bind(&commands.Config, runtime, factory)
+	core.Bind(&commands.Delete, runtime, factory)
+	core.Bind(&commands.CountMessages, runtime, factory)
+	core.Bind(&commands.RotateAPIKey, runtime, factory)
+	core.Bind(&commands.ClearMessages, runtime, factory)
 	return commands
 }
 
-type QueueListCommand struct {
-	factory QueueAPIFactory
-	runtime QueueRuntime
+// QueueListInput は List の入力です。
+type QueueListInput struct {
+	core.NoRequestJSON
 }
 
-func (c *QueueListCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.List(context.Background())
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in QueueListInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-type QueueReadCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"list-queues の出力にあるキュー ID。\""
-	factory QueueAPIFactory
-	runtime QueueRuntime
+// Call は API を呼び出します。
+func (in QueueListInput) Call(ctx context.Context, api QueueAPI, _ core.NoRequest) (any, error) {
+	return api.List(ctx)
 }
 
-func (c *QueueReadCommand) Run(ctx *kong.Context) error {
-	if c.runtime.ValidateOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	if err := c.runtime.ValidateOutput(ctx); err != nil {
-		return err
-	}
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	result, err := op.Read(context.Background(), c.ID)
-	if err != nil {
-		return err
-	}
-	if c.runtime.WriteOutput == nil {
-		return fmt.Errorf("API 出力処理が設定されていません")
-	}
-	return c.runtime.WriteOutput(ctx, result)
+// QueueReadInput は Read の入力です。
+type QueueReadInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"list-queues の出力にあるキュー ID。\""
+	core.NoRequestJSON
 }
 
-type QueueDeleteCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"削除するキュー ID。\""
-	factory QueueAPIFactory
-	runtime QueueRuntime
+// Request は入力を検証して API リクエストを組み立てます。
+func (in QueueReadInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
 }
 
-func (c *QueueDeleteCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.Delete(context.Background(), c.ID)
+// Call は API を呼び出します。
+func (in QueueReadInput) Call(ctx context.Context, api QueueAPI, _ core.NoRequest) (any, error) {
+	return api.Read(ctx, in.ID)
 }
 
-type QueueClearMessagesCommand struct {
-	ID      string "arg:\"\" name:\"id\" help:\"メッセージをすべて削除するキュー ID。\""
-	factory QueueAPIFactory
-	runtime QueueRuntime
+// QueueDeleteInput は Delete の入力です。
+type QueueDeleteInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"削除するキュー ID。\""
+	core.NoRequestJSON
 }
 
-func (c *QueueClearMessagesCommand) Run(ctx *kong.Context) error {
-	if c.factory == nil {
-		return fmt.Errorf("API クライアントが設定されていません")
-	}
-	op, err := c.factory()
-	if err != nil {
-		return err
-	}
-	return op.ClearMessages(context.Background(), c.ID)
+// Request は入力を検証して API リクエストを組み立てます。
+func (in QueueDeleteInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in QueueDeleteInput) Call(ctx context.Context, api QueueAPI, _ core.NoRequest) (any, error) {
+	return nil, api.Delete(ctx, in.ID)
+}
+
+// QueueClearMessagesInput は ClearMessages の入力です。
+type QueueClearMessagesInput struct {
+	ID string "arg:\"\" name:\"id\" help:\"メッセージをすべて削除するキュー ID。\""
+	core.NoRequestJSON
+}
+
+// Request は入力を検証して API リクエストを組み立てます。
+func (in QueueClearMessagesInput) Request() (core.NoRequest, error) {
+	return core.NoRequest{}, nil
+}
+
+// Call は API を呼び出します。結果は出力しません。
+func (in QueueClearMessagesInput) Call(ctx context.Context, api QueueAPI, _ core.NoRequest) (any, error) {
+	return nil, api.ClearMessages(ctx, in.ID)
 }

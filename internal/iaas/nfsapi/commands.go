@@ -70,7 +70,7 @@ func (a *nfsAPI) ReadWithContext(ctx context.Context, req *ReadRequest) (*iaas.N
 // TransformCreateRequest は create 操作の反復可能な --ip-address を検証して
 // 作成リクエストの IPAddresses へ設定します。フラグ経路の入力だけが対象で、
 // --request JSON 経路の IPAddresses はここを経由しません。
-func TransformCreateRequest(c *CreateCommand, request *CreateRequest) error {
+func TransformCreateRequest(c *CreateInput, request *CreateRequest) error {
 	if len(c.IPAddresses) == 0 {
 		return fmt.Errorf("--ip-address が必要です")
 	}

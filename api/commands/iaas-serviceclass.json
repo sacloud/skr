@@ -10,6 +10,7 @@
       "help": "指定したゾーンのサービスクラスを検索します。例: skr iaas-api service-class find --zone is1b",
       "method": "FindWithContext",
       "request_type": "FindRequest",
+      "request_input": "plain",
       "response_type": "[]*iaas.ServiceClass",
       "validate_zone": true,
       "request_help": "必須: Zone (単一ゾーン名)。Count と From は個別フラグ、Sort は JSON で指定します。JSON は直接または @path.json で渡せます。--request と個別フラグは併用できません。",

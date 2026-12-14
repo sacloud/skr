@@ -27,7 +27,7 @@ $ skr gslb-api create --name example --health-check-protocol ping \
 
 ## テストとライブ E2E
 
-`internal/gslbapi/` の単体テストで構造化入力の正常系・異常系と SDK リクエスト変換を確認します。`internal/cli/` のテストでは全コマンド経路、JSON／フラグ相互排他、API エラー伝播、ヘルプ、SDK が生成する API リクエスト本文を確認します。sakumock v0.13.0 に IaaS API mock は含まれないため、CLI の domain API interface と SDK `APICaller` のテスト double を使います。
+各コマンドは、入力の型 (`FindInput` など) と共通の実行処理 `core.Command` で構成します ([ADR 0109](../adr/0109-command-contract.md))。`internal/gslbapi/` の単体テストは、入力の型に値を設定して `Request` を直接呼び出し、リクエストの組み立てと入力の誤りの報告を確認します。CLI 全体を起動するテストは設けません。
 
 `test/e2e/gslb/` は testing.T ベースのシナリオテストです（[ADR 0062](../adr/0062-e2e-testing-t-based-scenario.md)）。`SKR_E2E=1` を設定して `go test` を実行すると `skr-e2e` プロファイルでライブ実行し、通常の `go test` では実行環境を変更しません。Server と Disk の作成・起動・SSH 待機・削除と後片付けは `test/e2e/internal/helper` の server 共有処理を使い、GSLB 固有の確認と DNS 待機は `test/e2e/gslb/` に置きます。
 

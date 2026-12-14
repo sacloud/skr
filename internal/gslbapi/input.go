@@ -25,7 +25,7 @@ import (
 	"github.com/sacloud/sacloud-sdk-go/service/iaas/gslb"
 )
 
-func createRequestFromFlags(command *CreateCommand) (*gslb.CreateRequest, error) {
+func createRequestFromFlags(command *CreateInput) (*gslb.CreateRequest, error) {
 	healthCheck, _, err := buildHealthCheck(command.HealthCheckProtocol, command.HealthCheckHostHeader,
 		command.HealthCheckPath, command.HealthCheckResponseCode, command.HealthCheckPort)
 	if err != nil {
@@ -62,7 +62,7 @@ func createRequestFromFlags(command *CreateCommand) (*gslb.CreateRequest, error)
 	return request, nil
 }
 
-func updateRequestFromFlags(command *UpdateCommand) (*gslb.UpdateRequest, error) {
+func updateRequestFromFlags(command *UpdateInput) (*gslb.UpdateRequest, error) {
 	request := &gslb.UpdateRequest{ID: types.ID(*command.ID)}
 	if command.Name != nil {
 		request.Name = command.Name

@@ -55,7 +55,8 @@
       "help": "アラートの通知先を作成します。",
       "method": "Create",
       "response_type": "*v1.NotificationTarget",
-      "handwritten": true,
+      "handwritten_input": true,
+      "handwritten_request_type": "NotificationTargetCreateRequest",
       "arguments": [
         {
           "name": "project-id",
@@ -115,6 +116,7 @@
       "help": "通知先を部分更新します。指定した項目だけをリクエストに含めます。",
       "method": "Update",
       "request_type": "monitoringsuite.NotificationTargetUpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.NotificationTarget",
       "arguments": [

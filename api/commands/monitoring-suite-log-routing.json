@@ -60,6 +60,7 @@
       "help": "ログルーティングを作成します。Publisher からログストレージへログを転送します。",
       "method": "Create",
       "request_type": "monitoringsuite.LogsRoutingCreateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.LogRouting",
       "flags": [
@@ -114,6 +115,7 @@
       "help": "ログルーティングを部分更新します。指定した項目だけをリクエストに含めます。",
       "method": "Update",
       "request_type": "monitoringsuite.LogsRoutingUpdateParams",
+      "request_input": "plain",
       "request_by_value": true,
       "response_type": "*v1.LogRouting",
       "arguments": [
