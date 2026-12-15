@@ -55,8 +55,16 @@ func TestSecretFileReadsPathAndStdin(t *testing.T) {
 	})
 
 	t.Run("@ で始まる指定もパスとして扱います", func(t *testing.T) {
-		_, err := secret.Read("@"+writeSecretFile(t, "value"), nil)
-		require.ErrorIs(t, err, fs.ErrNotExist)
+		// AtPath が false のときは @ を接頭辞として解釈しないため、@ で始まる名前の
+		// ファイルをそのパスで読み込めます。Windows では @ を絶対パスの前に付けると
+		// 不正なパスになるため、相対パスで確認します。
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "@secret.txt"), []byte("value"), 0o600))
+		t.Chdir(dir)
+
+		data, err := secret.Read("@secret.txt", nil)
+		require.NoError(t, err)
+		require.Equal(t, "value", string(data))
 	})
 
 	t.Run("空のファイルは空の内容を返します", func(t *testing.T) {
@@ -180,11 +188,19 @@ func TestSecretFileReadErrors(t *testing.T) {
 	t.Run("HidePath は指定された値と OS のエラーをエラーに含めません", func(t *testing.T) {
 		secret := SecretFile{Flag: "--app", HidePath: true}
 
-		_, err := secret.Read(`{"password":"INLINE-SECRET"}`, nil)
+		// 秘密情報の値を誤って指定しても、値を含まないメッセージにします。
+		// 値が Windows のパスとして不正な文字を含む場合は不在と分類されないため、
+		// パスとして有効な値で不在のケースを確認します。
+		_, err := secret.Read("INLINE-SECRET", nil)
 		require.EqualError(t, err, "--app で指定されたファイルが存在しません")
 
-		// ディレクトリは開けても読み込めないため、不在と権限以外のエラーになります。
-		_, err = secret.Read(t.TempDir(), nil)
+		// 存在しないパスを指定しても、パスと OS のエラーを含まないメッセージにします。
+		path := filepath.Join(t.TempDir(), "missing.txt")
+		_, err = secret.Read(path, nil)
+		require.EqualError(t, err, "--app で指定されたファイルが存在しません")
+
+		// 不在でも権限でもない原因 (例: パスに使えない文字) は、原因を特定しないメッセージにします。
+		_, err = secret.Read("secret\x00.txt", nil)
 		require.EqualError(t, err, "--app で指定されたファイルを読み込めません")
 	})
 }
