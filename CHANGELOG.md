@@ -1,5 +1,71 @@
 # Changelog
 
+## [v0.6.0](https://github.com/sacloud/skr/compare/v0.5.1...v0.6.0) - 2026-12-15
+
+### 🚀 Changes
+- mise.toml と go.mod の Go を 1.27.5 に上げる by @tokuhirom in https://github.com/sacloud/skr/pull/349
+- tests.yaml の lint-go ジョブから govulncheck を独立ジョブに切り出す by @tokuhirom in https://github.com/sacloud/skr/pull/351
+- build: sakumock を v0.17.0 に更新し、sacloud-sdk-go v0.9.0 の新 API に適応する by @tokuhirom in https://github.com/sacloud/skr/pull/348
+- apprun-dedicated create-cluster の待受ポート照合を順序非依存にする by @tokuhirom in https://github.com/sacloud/skr/pull/353
+- TestRunnerHeredocCommand を wc に依存しない形に修正する by @tokuhirom in https://github.com/sacloud/skr/pull/354
+- 生成先を設定から規約で決め、全設定を一括で再生成・検査する (ADR 0104) by @fujiwara in https://github.com/sacloud/skr/pull/356
+- AGENTS.md と Skill から個別の ADR への参照をなくす (ADR 0105) by @fujiwara in https://github.com/sacloud/skr/pull/357
+- コマンド package の Runtime を共有の型 core.Runtime にまとめる (ADR 0106) by @fujiwara in https://github.com/sacloud/skr/pull/358
+- 引数なしの make をビルドだけにする by @fujiwara in https://github.com/sacloud/skr/pull/359
+- ヘルプは 1 つ下の階層だけを一覧にし、最上位をグループに分ける (ADR 0107) by @fujiwara in https://github.com/sacloud/skr/pull/360
+- フレームワークに従えば満たされることを確かめるテストを削除する (ADR 0108) by @fujiwara in https://github.com/sacloud/skr/pull/362
+- main を取り込み、コマンドモデルの照合を削除する by @fujiwara in https://github.com/sacloud/skr/pull/361
+- コマンドを入力の型と共通の実行処理で構成する (ADR 0109) by @fujiwara in https://github.com/sacloud/skr/pull/363
+- ライブ E2E をリリース前と SDK 更新時に実行する (ADR 0110) by @fujiwara in https://github.com/sacloud/skr/pull/364
+- main を取り込む (#362、#364) by @fujiwara in https://github.com/sacloud/skr/pull/365
+- gslbapi を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/366
+- --request の未知のフィールドをエラーにする (ADR 0111) by @fujiwara in https://github.com/sacloud/skr/pull/368
+- localrouterapi を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/369
+- proxylbapi を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/370
+- 生成する API コマンドを入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/371
+- 高レベルコマンドの手本として eventbus を共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/372
+- --request の扱いの宣言を型で必須にする by @fujiwara in https://github.com/sacloud/skr/pull/373
+- 生成コマンドの中の手書き操作を入力の型だけ手書きにできるようにする by @fujiwara in https://github.com/sacloud/skr/pull/374
+- nfs を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/375
+- object-storage-api を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/376
+- networking-suite-api を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/378
+- apprun-dedicated-api を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/379
+- container-registry-api を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/377
+- 利用者とのやり取りを Console で受け渡し、simplemq の手書きの Run をなくす by @fujiwara in https://github.com/sacloud/skr/pull/380
+- iam-api の手書き操作を入力の型に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/382
+- security-control-api の手書き操作を入力の型に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/384
+- iaas-api の icon と database の手書き操作を入力の型に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/386
+- iaas-api の zone・region・product license・server boot の手書き操作を入力の型に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/387
+- secretmanager-api と service-endpoint-gateway-api の手書き操作を入力の型に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/388
+- workflows-api の手書き操作を入力の型に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/381
+- simplemq-api の手書き操作を入力の型に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/383
+- monitoring-suite-api の手書き操作を入力の型に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/385
+- secretmanager を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/389
+- 種別を固定する手書き操作を入力の型に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/390
+- 載せ替え後のレビュー指摘に対応する (database のヘルプ、icon の検索条件のテスト) by @fujiwara in https://github.com/sacloud/skr/pull/391
+- apprun-dedicated の高レベルコマンドを入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/392
+- http と config を入力の型と共通の実行処理に載せ替える by @fujiwara in https://github.com/sacloud/skr/pull/393
+- 生成器から従来の handwritten 指定と、使われない Runtime のデコードを削除する by @fujiwara in https://github.com/sacloud/skr/pull/395
+- 手書きの Run をなくし、規約のテストで検査する by @fujiwara in https://github.com/sacloud/skr/pull/394
+- 秘密情報を含められる --request で、JSON の直接指定を受け付けない by @fujiwara in https://github.com/sacloud/skr/pull/396
+- 日次の CI で Windows のビルドと動作を確認し、リリース PR でも実行する by @fujiwara in https://github.com/sacloud/skr/pull/397
+- IaaS プラン系 5 package の検索条件の処理を共有する by @fujiwara in https://github.com/sacloud/skr/pull/398
+- 秘密情報のファイル読み込みを共通化する by @fujiwara in https://github.com/sacloud/skr/pull/399
+- --request の読み込みとデコードを共通の実装にまとめる by @fujiwara in https://github.com/sacloud/skr/pull/402
+- 標準入力を読み込む項目を 1 回の実行で 1 つに制限する by @fujiwara in https://github.com/sacloud/skr/pull/403
+- internal/cli の CLI 起動テストを整理する by @fujiwara in https://github.com/sacloud/skr/pull/404
+- test ジョブのビルドキャッシュを専用のキーで保存・復元する by @fujiwara in https://github.com/sacloud/skr/pull/405
+- 設計文書の古い記述を現在の構成に合わせる by @fujiwara in https://github.com/sacloud/skr/pull/406
+- コマンドの package のテストから kong への依存をなくす by @fujiwara in https://github.com/sacloud/skr/pull/407
+- 設定の required を SDK 同梱の OpenAPI の定義と照合する by @fujiwara in https://github.com/sacloud/skr/pull/408
+- サービス追加を定型化するための内部構造のリファクタ (feature branch) by @fujiwara in https://github.com/sacloud/skr/pull/355
+- dependabot のバージョン更新 PR を評価するスキルを追加 by @tokuhirom in https://github.com/sacloud/skr/pull/411
+- gomod の dependabot 更新にも cooldown を設定 by @tokuhirom in https://github.com/sacloud/skr/pull/412
+- SecretFile のテストを Windows でも実行できるようにする by @tokuhirom in https://github.com/sacloud/skr/pull/413
+### 📦 Dependency Updates
+- go: bump golang.org/x/term from 0.48.0 to 0.49.0 by @dependabot[bot] in https://github.com/sacloud/skr/pull/409
+- ci: bump jdx/mise-action from 5.5.0 to 5.6.0 by @dependabot[bot] in https://github.com/sacloud/skr/pull/410
+
 ## [v0.5.1](https://github.com/sacloud/skr/compare/v0.5.0...v0.5.1) - 2026-12-08
 
 ### 🚀 Changes
