@@ -7,8 +7,6 @@ description: dependabot が作成したバージョン更新の PR (github_actio
 
 dependabot は、github_actions、gomod、docker の各エコシステムのバージョン更新 PR を日常的に作成します。レビューの目的は、CI の成否や dependabot の動作の確認ではなく、**更新が skr に与える影響の評価**です。評価の結果を PR のコメントとして報告します。
 
-sakumock と sacloud-sdk-go は専用の手順があるため、このスキルの対象外です ([sakumock-update](../sakumock-update/SKILL.md)、[sacloud-sdk-go-update](../sacloud-sdk-go-update/SKILL.md))。
-
 ## 評価手順
 
 1. **変更内容の把握**: PR の差分で、更新される依存、バージョン、変更されるファイルを確認します。
