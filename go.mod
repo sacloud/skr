@@ -13,7 +13,7 @@ require (
 	github.com/sacloud/skr/service/apprun-dedicated-service-go v0.0.0-20261111101751-0fe301d8481e
 	github.com/sacloud/skr/service/eventbus-service-go v0.0.0-00010101000000-000000000000
 	github.com/stretchr/testify v1.12.1
-	github.com/yuin/goldmark v1.8.7
+	github.com/yuin/goldmark v1.8.8
 	golang.org/x/term v0.49.0
 	gopkg.in/yaml.v3 v3.0.1
 )
